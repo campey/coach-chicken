@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.StrokeCap
@@ -230,17 +231,26 @@ internal fun HomeScreen(
                         for (k in 0..2) drawLine(bar, Offset(0f, size.height * (0.2f + 0.3f * k)), Offset(size.width, size.height * (0.2f + 0.3f * k)), 2.5.dp.toPx(), StrokeCap.Round)
                     }
                 }
-                DropdownMenu(menuOpen, { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (onCopyLog != null) "Copy pose log" else "Copy pose log (nothing recorded yet)") },
-                        enabled = onCopyLog != null,
-                        onClick = { menuOpen = false; onCopyLog?.invoke() },
-                    )
-                    DropdownMenuItem(text = { Text("Daily reminder") }, onClick = { menuOpen = false; onReminders() })
-                    DropdownMenuItem(text = { Text("Back up data") }, onClick = { menuOpen = false; onBackup() })
-                    DropdownMenuItem(text = { Text("Restore data") }, onClick = { menuOpen = false; onRestore() })
-                    DropdownMenuItem(text = { Text("A chicken?") }, onClick = { menuOpen = false; onLore() })
-                    DropdownMenuItem(text = { Text("Log an issue") }, onClick = { menuOpen = false; onIssues() })
+                if (menuOpen) {
+                    // a popup under the button, so the panel can be drawn in the HUD style (a DropdownMenu cannot be)
+                    androidx.compose.ui.window.Popup(
+                        alignment = Alignment.TopEnd,
+                        offset = androidx.compose.ui.unit.IntOffset(0, with(LocalDensity.current) { 52.dp.roundToPx() }),
+                        onDismissRequest = { menuOpen = false },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                    ) {
+                        fun go(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
+                        HudMenuPanel(
+                            listOf(
+                                MenuEntry(MenuIcon.LOG, "Copy pose log", onCopyLog != null, go { onCopyLog?.invoke() }),
+                                MenuEntry(MenuIcon.BELL, "Daily reminder", onClick = go(onReminders)),
+                                MenuEntry(MenuIcon.BACKUP, "Back up data", onClick = go(onBackup)),
+                                MenuEntry(MenuIcon.RESTORE, "Restore data", onClick = go(onRestore)),
+                                MenuEntry(MenuIcon.CHICKEN, "A chicken?", onClick = go(onLore)),
+                                MenuEntry(MenuIcon.ISSUE, "Log an issue", onClick = go(onIssues)),
+                            ),
+                        )
+                    }
                 }
             }
         }

@@ -10,6 +10,7 @@ What changed in each release, newest first. The full text of each release, as it
 - Project documentation: architecture, data formats, design and form rules, development, releasing, a device checklist and a roadmap.
 
 ### Changed
+- **The home menu is in the game HUD style** (navy panel, cyan edge, bold italic capitals) with an icon beside every item: clipboard, bell, upload, download, the chicken, and a speech bubble. It was the plain system menu.
 - **Reminders are on by default.** The first time the app opens it asks for the notification permission (once); say no and they turn off, and you can turn them on later from the menu. They were off until turned on in 0.6.0.
 - **The picture in a reminder notification** is the chicken's head on purple, in a circle. The full-length chicken was being cropped by the notification shade.
 - **Reminder notifications are taken down as soon as a plank counts** (you reach 60 s), instead of lingering on the lock screen all day.

@@ -103,7 +103,7 @@ There are two deliberate vocabularies:
   camera frame are green.
 - **Game HUD** (the home screen, the win beat, the done screen). Slanted tiles at one fixed angle, hard offset shadows, bold italic
   capitals, a deep navy backdrop, a bright yellow for the main action, blue for secondary, hot pink for stop, cyan edges; gold for
-  anything to do with the streak. The components are in `app/Hud.kt`.
+  anything to do with the streak. The components are in `app/Hud.kt`; the home menu (`app/HudMenu.kt`) is a HUD panel with an icon tile on every row, drawn in code on a 24-unit grid (no icon library).
 
 The skeleton is drawn as hand-inked bones (wobbly outlines, knobbly ends), in 3D so it can turn, with a skull placed from the
 measured ears and nose. Its colour is the grade: **gold** when perfect, **yellow** when within tolerance, **grey** when not a plank. The side

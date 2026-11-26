@@ -35,6 +35,24 @@ class ScreenshotTest {
         }
     }
 
+    /** The home menu panel (the popup around it cannot be rendered headless): every row with its icon, and the pose-log row disabled. */
+    @Test fun homeMenu() {
+        paparazzi.snapshot {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B1230)).padding(16.dp)) {
+                HudMenuPanel(
+                    listOf(
+                        MenuEntry(MenuIcon.LOG, "Copy pose log", false) {},
+                        MenuEntry(MenuIcon.BELL, "Daily reminder") {},
+                        MenuEntry(MenuIcon.BACKUP, "Back up data") {},
+                        MenuEntry(MenuIcon.RESTORE, "Restore data") {},
+                        MenuEntry(MenuIcon.CHICKEN, "A chicken?") {},
+                        MenuEntry(MenuIcon.ISSUE, "Log an issue") {},
+                    ),
+                )
+            }
+        }
+    }
+
     @Test fun lore() {
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { LoreScreen {} } } }
     }
