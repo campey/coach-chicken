@@ -96,7 +96,16 @@ object Reminders {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        context.getSystemService(NotificationManager::class.java).notify(slot.ordinal + 1, n)
+        context.getSystemService(NotificationManager::class.java).notify(notificationId(slot), n)
+    }
+
+    /** Each slot has its own notification id, so one nudge replaces the last of the same slot and they can be taken down by id. */
+    private fun notificationId(slot: ReminderSlot) = slot.ordinal + 1
+
+    /** Takes down any nudges still showing: once today's plank is done they have nothing left to say. */
+    fun clearShown(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        ReminderSlot.entries.forEach { nm.cancel(notificationId(it)) }
     }
 
     private fun chickenBitmap(context: Context): Bitmap? {

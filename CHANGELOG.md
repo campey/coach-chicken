@@ -10,6 +10,7 @@ What changed in each release, newest first. The full text of each release, as it
 - Project documentation: architecture, data formats, design and form rules, development, releasing, a device checklist and a roadmap.
 
 ### Changed
+- **Reminder notifications are taken down as soon as a plank counts** (you reach 60 s), instead of lingering on the lock screen all day.
 - The README describes Aura Farm, not the Python prototype (which moved to `docs/PROTOTYPE.md`).
 - Local builds default to version 0.6.0 / code 600, so they install over the released app.
 - Build-error logs and a bytecode cache that had been committed are no longer tracked.

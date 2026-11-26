@@ -60,6 +60,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] The streak number is muted before today's plank and gold after. The calendar fits the screen (try a short phone or split screen).
 - [ ] Menu, **Daily reminder**: turning it on asks for the notification permission; the test button delivers a cluck.
 - [ ] Reminders arrive at 6:00 and 13:00 **without opening the app**, are not sent once today's plank is done, and the 21:00 streak saver arrives only if you have a streak. They still arrive after restarting the phone.
+- [ ] **A reminder that is still showing** (use the test button, or wait for a slot, and don't open it) **disappears when a plank reaches 60 s.**
 - [ ] **Back up data**, then on a fresh install (or after clearing storage) **Restore data**: the planks come back. Restoring the same file twice adds nothing.
 - [ ] Restoring a file that is not a backup says so.
 - [ ] **Copy pose log** contains the new `knee_deg` column and the `VIEW` lines.

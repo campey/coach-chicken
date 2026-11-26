@@ -219,6 +219,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         val completed = timeline.isComplete(elapsed)
         store.append(SessionRecord("plank", startedAt, elapsed, completed))
         poseLog.addEvent(cameraMs(), "PLANK_END completed=$completed elapsedMs=$elapsed")
+        if (completed) Reminders.clearShown(getApplication()) // today's plank is in: any reminder still on the shade is stale
         val record = SessionRecord("plank", startedAt, elapsed, completed)
         val recording = if (_state.value.cameraOn && recorder.size > 0) {
             PlankRecording(
