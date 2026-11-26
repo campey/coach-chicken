@@ -53,7 +53,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
 - **Moving a composable between two call sites rebuilds it.** A camera drawn in one place until it faded and in another after it restarted the camera.
 - **`PlankTolerances` comments are the record** of what each number was tuned on. The thigh-line limit (150°) separates a plank (150-180°) from knees-down (108-144°).
 - **Paparazzi cannot run animations, dialogs, the camera or the sensors**: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#screenshot-tests-app).
-- **Reminders** use `AlarmManager`, not WorkManager (which delivered late). They are off by default.
+- **Reminders** use `AlarmManager`, not WorkManager (which delivered late). They are **on by default** (the permission is asked for once, on first launch; refusing it turns them off).
 
 ## Where things are
 

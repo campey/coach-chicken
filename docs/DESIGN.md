@@ -89,10 +89,9 @@ Tapping a day opens that day's cards.
 
 ## Reminders
 
-Three a day: **6:00**, **13:00** and a **21:00 streak saver**. None is sent once today's plank is done, and any reminder still showing is cleared the moment a plank counts, and the streak saver is only
+Three a day: **6:00**, **13:00** and a **21:00 streak saver**. None is sent once today's plank is done (and any still showing is cleared the moment a plank counts); the streak saver is only
 sent to someone with a streak to lose. The copy is plucky and cluck-flavoured, varies by day so a line never repeats back to back, and
-names the streak when it is at stake. **Reminders are off until you turn them on** (menu, then Daily reminder, which also asks for the
-notification permission and has a button to send a test cluck).
+names the streak when it is at stake. **Reminders are on by default**: the first time the app opens it asks for the notification permission once (refusing turns them off, and they can be turned on again from the menu: Daily reminder, which also has a button to send a test cluck).
 
 ## Visual language
 

@@ -3,6 +3,7 @@ package com.coachchicken
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +83,19 @@ class ScreenshotTest {
                         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
                         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
                     }
+                }
+            }
+        }
+    }
+
+    /** The picture on the right of a reminder notification: the chicken's head on purple, in a circle (it used to be cropped). */
+    @Test fun notificationPicture() {
+        paparazzi.snapshot {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.foundation.layout.Row(Modifier.background(androidx.compose.ui.graphics.Color(0xFF202124)).padding(16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                for (px in listOf(192, 96)) {
+                    val bmp = chickenHeadBitmap(context, px)!!
+                    androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size((px / 2).dp))
                 }
             }
         }

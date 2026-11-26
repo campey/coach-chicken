@@ -77,6 +77,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,6 +139,13 @@ class MainActivity : ComponentActivity() {
                         reminderSettings.enabled = granted
                         Reminders.schedule(context)
                         if (!granted) Toast.makeText(context, "Notifications are off for Aura Farm in the phone's settings", Toast.LENGTH_LONG).show()
+                    }
+                    // Reminders are on by default, so the first time the app opens it asks for the permission they need (once).
+                    LaunchedEffect(Unit) {
+                        if (!reminderSettings.askedForPermission && reminderSettings.enabled && !Reminders.notificationsAllowed(context)) {
+                            reminderSettings.askedForPermission = true
+                            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     }
                     val uriHandler = LocalUriHandler.current
                     val day = state.day

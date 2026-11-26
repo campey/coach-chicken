@@ -10,6 +10,8 @@ What changed in each release, newest first. The full text of each release, as it
 - Project documentation: architecture, data formats, design and form rules, development, releasing, a device checklist and a roadmap.
 
 ### Changed
+- **Reminders are on by default.** The first time the app opens it asks for the notification permission (once); say no and they turn off, and you can turn them on later from the menu. They were off until turned on in 0.6.0.
+- **The picture in a reminder notification** is the chicken's head on purple, in a circle. The full-length chicken was being cropped by the notification shade.
 - **Reminder notifications are taken down as soon as a plank counts** (you reach 60 s), instead of lingering on the lock screen all day.
 - The README describes Aura Farm, not the Python prototype (which moved to `docs/PROTOTYPE.md`).
 - Local builds default to version 0.6.0 / code 600, so they install over the released app.

@@ -10,6 +10,8 @@ Record what you tested on at the bottom.
 
 - [ ] The new APK installs **over the previous release**, and the calendar, streak and cards are still there.
 - [ ] A fresh install asks for camera permission when a session starts; refusing it still lets the session run with the buttons.
+- [ ] A fresh install asks for the **notification permission once**, the first time the app opens. Allow it and reminders are on (menu, Daily reminder shows the switch on). Refuse it and reminders are off.
+- [ ] A reminder notification's picture on the right is the chicken's **head on purple** (not cropped), with the AF app icon on the left.
 
 ## 2. Getting ready
 
