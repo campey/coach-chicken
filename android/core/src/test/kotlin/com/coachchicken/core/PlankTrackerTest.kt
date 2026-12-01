@@ -202,4 +202,74 @@ class PlankTrackerTest {
         r.feed(3_100, 6_000, NOT_PLANK)
         assertTrue(r.tracker.smoothed < 0.1f)
     }
+
+    // --- the resume window (an unfinished plank pauses instead of ending) -------------------
+
+    private fun Run.feedOpen(from: Long, to: Long, reading: PoseReading, step: Long = 100) {
+        var t = from
+        while (t <= to) {
+            tracker.update(t, reading, holdOpen = true)?.let { events += t to it }
+            t += step
+        }
+    }
+
+    @Test fun anUnfinishedPlankPausesAndResumesWhenFormComesBack() {
+        val r = Run()
+        r.feedOpen(0, 5_000, PLANK)
+        r.feedOpen(5_100, 9_500, NOT_PLANK) // 4.4 s away: past the 3 s grace
+        r.feedOpen(9_600, 12_000, PLANK)
+        assertEquals(listOf(Event.STARTED, Event.WARNING, Event.PAUSED, Event.RESUMED), r.kinds)
+        assertTrue(r.tracker.active)
+        assertTrue(!r.tracker.isPaused)
+    }
+
+    @Test fun aPauseThatOutlastsTheWindowEndsBackDated() {
+        val r = Run()
+        r.feedOpen(0, 5_000, PLANK)
+        r.feedOpen(5_100, 15_000, NOT_PLANK)
+        assertEquals(listOf(Event.STARTED, Event.WARNING, Event.PAUSED, Event.ENDED), r.kinds)
+        val paused = r.at(Event.PAUSED)
+        assertTrue(r.at(Event.ENDED) - paused in 4_900..5_100, "ended ${r.at(Event.ENDED) - paused} ms after pausing")
+        assertEquals(5_000L, r.tracker.lastEndedLostAtMs, "dated from the last plank frame")
+        assertTrue(!r.tracker.active)
+    }
+
+    @Test fun withoutHoldOpenTheGraceStillEndsThePlank() {
+        val r = Run()
+        r.feed(0, 5_000, PLANK)
+        r.feed(5_100, 15_000, NOT_PLANK)
+        assertEquals(listOf(Event.STARTED, Event.WARNING, Event.ENDED), r.kinds)
+    }
+}
+
+/**
+ * A real 0.6.3 session (cat_run.csv): a good plank, then a cat in front of the camera for ~3.6 s while the plank was held.
+ * The 3 s grace ended it 50 ms before good frames came back; the resume window must carry it on instead.
+ */
+class CatRunReplayTest {
+    private val rows: List<Pair<Long, PoseReading>> = javaClass.classLoader!!.getResource("cat_run.csv")!!.readText().lines()
+        .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("t_ms") }
+        .map { line ->
+            val f = line.split(',')
+            f[0].toLong() to when (f[2]) { "PERFECT", "OK" -> PoseReading.PLANK; "NOT_PLANK" -> PoseReading.NOT_PLANK; else -> PoseReading.NO_BODY }
+        }
+
+    private fun replay(holdOpen: Boolean): List<Pair<Long, Event>> {
+        val t = PlankTracker()
+        return rows.mapNotNull { (ms, reading) -> t.update(ms, reading, holdOpen)?.let { ms to it } }
+    }
+
+    @Test fun theGraceAloneEndsThePlankWhenTheCatWalksIn() {
+        val ended = replay(holdOpen = false).firstOrNull { it.second == Event.ENDED }
+        assertTrue(ended != null && ended.first in 38_000..39_500, "ended at ${ended?.first}")
+    }
+
+    @Test fun theResumeWindowCarriesThePlankOnPastTheCat() {
+        val events = replay(holdOpen = true)
+        assertTrue(events.none { it.second == Event.ENDED }, "events: $events")
+        val paused = events.single { it.second == Event.PAUSED }.first
+        val resumed = events.single { it.second == Event.RESUMED }.first
+        assertTrue(paused in 38_000..39_500, "paused at $paused")
+        assertTrue(resumed - paused < 2_000, "resumed ${resumed - paused} ms after pausing")
+    }
 }

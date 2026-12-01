@@ -53,6 +53,8 @@ data class PoseUi(
     val holdProgress: Float,
     /** While the plank is lapsing and has been warned about: how long until it ends, ms. Otherwise null. */
     val endsInMs: Long? = null,
+    /** While an unfinished plank is paused (the form was lost for longer than the grace): how long is left to come back, ms. */
+    val resumeInMs: Long? = null,
     /** The camera-session clock, the same as the log's t_ms (shown on screen so a screen recording lines up). */
     val logMs: Long = 0,
     /** 0..1 gold glow: builds within seconds while the plank is perfect. */
@@ -184,8 +186,14 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.cameraOn && !tracker.active) tracker.startedExternally()
         sounds.startQuietLoop()
         _state.update { it.copy(phase = Phase.PLANKING, elapsedMs = 0) }
+        startTicker(0L)
+    }
+
+    /** Advance the clock and play the cues, from [fromElapsed] (0 at the start; where it stopped, after a pause). */
+    private fun startTicker(fromElapsed: Long) {
+        ticker?.cancel()
         ticker = viewModelScope.launch {
-            var prev = 0L
+            var prev = fromElapsed
             while (isActive) {
                 delay(TICK_MS)
                 val elapsed = SystemClock.elapsedRealtime() - startedRealtime
@@ -215,7 +223,9 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         // A camera-detected end lets the warning finish on its own; any other end silences it.
         if (endedAtRealtime == null) sounds.stopWarning()
         val now = SystemClock.elapsedRealtime()
-        val elapsed = ((endedAtRealtime ?: now) - startedRealtime).coerceIn(0, now - startedRealtime)
+        // Stopped (or left the app) while paused: the plank ended when the form was lost, so the pause can't complete it.
+        val endAt = endedAtRealtime ?: if (tracker.isPaused) now - tracker.lapseMs(now) else now
+        val elapsed = (endAt - startedRealtime).coerceIn(0, now - startedRealtime)
         val completed = timeline.isComplete(elapsed)
         store.append(SessionRecord("plank", startedAt, elapsed, completed))
         poseLog.addEvent(cameraMs(), "PLANK_END completed=$completed elapsedMs=$elapsed")
@@ -279,7 +289,11 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             val now = SystemClock.elapsedRealtime()
             val grade = if (landmarks == null) PlankGrade.NO_BODY else gradePlank(landmarks, aspect, target = target)
             val isPlank = grade.reading == PoseReading.PLANK
-            val event = tracker.update(now, grade.reading)
+            // An unfinished plank pauses instead of ending when the form is lost for the grace (a cat in front of the
+            // camera looks like getting up), and carries on if the form comes back; see PlankTracker.
+            val holdOpen = before.phase == Phase.PLANKING &&
+                !timeline.isComplete((now - tracker.lapseMs(now) - startedRealtime).coerceAtLeast(0))
+            val event = tracker.update(now, grade.reading, holdOpen)
             val auraNow = aura.update(now, grade == PlankGrade.PERFECT)
 
             // The green goal zone follows you while you settle into position, then freezes once the timer runs.
@@ -309,6 +323,22 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     poseLog.addEvent(cameraMs(), "TRACKER_RECOVERED")
                     sounds.stopWarning()
                 }
+                PlankTracker.Event.PAUSED -> {
+                    poseLog.addEvent(cameraMs(), "TRACKER_PAUSED")
+                    // the clock stops where it is and the loop goes quiet; the warning finishes on its own
+                    ticker?.cancel()
+                    ticker = null
+                    sounds.stopQuietLoop()
+                }
+                PlankTracker.Event.RESUMED -> {
+                    poseLog.addEvent(cameraMs(), "TRACKER_RESUMED")
+                    sounds.stopWarning()
+                    if (before.phase == Phase.PLANKING) {
+                        // the plank carries on as if never lost: the clock still counts from the original start
+                        if (!timeline.isComplete(before.elapsedMs)) sounds.startQuietLoop()
+                        startTicker(before.elapsedMs)
+                    }
+                }
                 PlankTracker.Event.ENDED -> {
                     poseLog.addEvent(cameraMs(), "TRACKER_ENDED")
                     // The plank really ended when you first lost it, not when the grace period ran out.
@@ -322,7 +352,9 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         pose = PoseUi(
-                            landmarks.orEmpty(), aspect, grade, tracker.holdProgress(now), endsIn, cameraMs(),
+                            landmarks.orEmpty(), aspect, grade, tracker.holdProgress(now), endsIn,
+                            resumeInMs = if (tracker.isPaused) tracker.resumeLeftMs(now) else null,
+                            logMs = cameraMs(),
                             aura = auraNow,
                             streak = aura.streak,
                             judgedSide = landmarks?.let { plankMetrics(it, aspect)?.side },

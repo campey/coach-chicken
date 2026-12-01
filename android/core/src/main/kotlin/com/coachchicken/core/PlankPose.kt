@@ -6,7 +6,8 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /** A pose landmark in image-normalised coordinates (0..1, y pointing down). */
-data class Landmark(val x: Float, val y: Float, val visibility: Float = 1f)
+/** [presence]: MediaPipe's separate per-joint score for "this joint is in the picture at all"; logged, not yet used to judge. */
+data class Landmark(val x: Float, val y: Float, val visibility: Float = 1f, val presence: Float = 1f)
 
 /** Indices into MediaPipe's 33-point pose model. */
 object PoseIdx {
@@ -90,6 +91,8 @@ data class PlankMetrics(
      * when no knee can be seen. This is what separates a plank (or knee plank) from being on all fours.
      */
     val kneeLineDeg: Double? = null,
+    /** Lowest MediaPipe presence among the joints used (logged as evidence; see PlankTracker on the cat). */
+    val minPresence: Float = 1f,
 )
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
@@ -165,6 +168,7 @@ fun plankMetrics(
         elbowOffsetRatio = if (torso < 1e-6) Double.MAX_VALUE else abs(px(e) - px(s)) / torso,
         minVisibility = minOf(s.visibility, e.visibility, h.visibility, if (j.lowerCode == 'H') 1f else lowerPoint.visibility),
         kneeLineDeg = kneeLine,
+        minPresence = minOf(s.presence, e.presence, h.presence, if (j.lowerCode == 'H') 1f else lowerPoint.presence),
     )
 }
 

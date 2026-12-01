@@ -34,6 +34,15 @@ Principles, as they have shown up in decisions so far:
    1 s into a lapse a long, building *bwaaaak* starts and the hint shows a countdown; get back into position and it cuts off. If the
    grace runs out, the plank ends back-dated to when you left it. 60 s or more counts and earns the egg; ending earlier is logged as incomplete and
    you stay in the session to try again.
+
+   **The resume window.** A plank that has not reached 60 s does not end when the grace runs out: it **pauses** for **5 s**. The clock
+   stops, the quiet cluck loop stops, and the hint says "Paused. Get back into plank to carry on" with a countdown. Get back into position
+   and the plank carries on as if it had never been lost (the clock still counts from the original start, so the time away counts). Stay
+   away and it ends, back-dated as above. Why: something in front of the camera garbles the pose in a way that looks just like getting up.
+   A real run had a cat walk through for about 3.6 s while the plank was held; MediaPipe fitted a confident kneeling body through the cat
+   (visibility 0.83-0.90, higher than during the good plank), and the 3 s grace ended the plank 50 ms before good frames came back
+   (`core/src/test/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
+   A plank past 60 s still ends after 3 s, so the win is not delayed.
 5. **The win.** A golden egg pops in the field and a banner slides in. Then the screen turns portrait and the plank card is shown, with Share
    and Done.
 

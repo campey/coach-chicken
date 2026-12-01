@@ -7,6 +7,8 @@ What changed in each release, newest first. The full text of each release, as it
 ## [Unreleased]
 
 ### Added
+- **A resume window.** A plank that hasn't reached 60 s no longer ends the moment the 3 s grace runs out: it pauses for 5 s, and if you get back into position it carries on, clock and all. It was added after a cat walked in front of the camera mid-plank and ended it.
+- The pose log has a `min_pres` column: MediaPipe's presence score for the judged joints, logged as evidence for telling "something is in the way" from "you got up".
 - Project documentation: architecture, data formats, design and form rules, development, releasing, a device checklist and a roadmap.
 
 ### Changed

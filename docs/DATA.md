@@ -94,9 +94,11 @@ Each data row is one frame (about 4 a second) and is **raw camera output** (not 
 | `knee_deg` | Angle at the hip between shoulder and **knee**: 180 means the thigh continues the torso. Separates a plank from all fours. Empty when no knee is seen. |
 | `elbow_drop`, `elbow_off` | How far the elbow is below, and sideways of, the shoulder, as a fraction of the torso. |
 | `min_vis` | The lowest MediaPipe visibility among the joints used. |
+| `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
 
-Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`,
+Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+`TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
 on the screen, and the yaw, pitch and roll the scene is using; commas in these numbers are decimal commas in the app's locale).

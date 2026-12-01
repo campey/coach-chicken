@@ -33,7 +33,7 @@ reminders twice. See [docs/RELEASING.md](docs/RELEASING.md#the-package-name-chan
   propped under the shoulders. Hips sagging, piking, or being on all fours or with your knees on the floor do not count.
 - **Gold and aura.** Perfect form turns the skeleton gold and builds a glow and sparkles that grow the longer you hold it.
 - **The chicken coaches**: a quiet cluck throughout, a loud one every 10 s, a squawk at 60 s, and a building *bwaaak* if your
-  form slips for more than a second (you get 3 s to recover).
+  form slips for more than a second (you get 3 s to recover; before the minute is up, the plank then waits another 5 s for you, in case a cat walks past the camera).
 - **A card for every plank**: a replay you can scrub, the form at each moment and a hip-angle graph, shown after the plank
   and from the calendar. You can share it as a picture.
 - **A streak and a calendar** of golden eggs, daily reminders (6:00, 13:00, and a 21:00 streak saver), and backup and restore

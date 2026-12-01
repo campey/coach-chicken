@@ -35,9 +35,12 @@ CameraX ImageAnalysis ──► PoseAnalyzer ──► CoachViewModel.onPose(lan
 - `gradePlank` (`core/PlankPose.kt`) picks the better-seen side of the body, measures it, and grades it. **All thresholds live
   in `PlankTolerances`**, each with a comment saying what real data it was tuned on. See [DESIGN.md](DESIGN.md#what-counts-as-a-plank).
 - `PlankTracker` turns noisy per-frame readings into stable events: a low-pass filtered signal, a 1 s hold to start, a 3 s grace
-  to end, a warning 1 s into a lapse, and recovery. It never sees landmarks, only `NO_BODY` / `NOT_PLANK` / `PLANK`.
+  to end, a warning 1 s into a lapse, and recovery. With `holdOpen` (passed while the plank is short of its goal) the grace pauses
+  the plank instead of ending it (`PAUSED`), and it waits 5 s for the form to come back (`RESUMED`) before `ENDED`. It never sees
+  landmarks, only `NO_BODY` / `NOT_PLANK` / `PLANK`.
 - `CoachViewModel` owns the session. It starts the timer on `STARTED`, starts the building *bwaaak* on `WARNING`, and on `ENDED`
-  ends the plank **back-dated to when you first left it**, not when the grace ran out.
+  ends the plank **back-dated to when you first left it**, not when the grace ran out. On `PAUSED` it stops the clock and the
+  loop; on `RESUMED` it restarts them, counting from the original start.
 
 ## The session state machine
 

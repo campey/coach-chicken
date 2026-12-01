@@ -39,7 +39,7 @@ class RecordedVideoReplayTest {
                 PlankTracker.Event.STARTED -> started = started ?: f.tMs
                 PlankTracker.Event.ENDED -> ended = ended ?: f.tMs
                 PlankTracker.Event.WARNING -> warnings += f.tMs
-                PlankTracker.Event.RECOVERED -> Unit
+                PlankTracker.Event.RECOVERED, PlankTracker.Event.PAUSED, PlankTracker.Event.RESUMED -> Unit
                 null -> Unit
             }
         }

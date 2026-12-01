@@ -284,6 +284,8 @@ private fun CameraLayer(
 private fun statusText(state: UiState, reached: Boolean): String = when {
     state.phase == Phase.PLANKING && reached ->
         if (state.cameraOn) "Goal reached! Keep going, then get up or tap the stop button." else "Goal reached! Keep going, then tap Done."
+    state.phase == Phase.PLANKING && state.pose?.resumeInMs != null ->
+        "Paused. Get back into plank to carry on: ${(state.pose.resumeInMs + 999) / 1000}s"
     state.phase == Phase.PLANKING && state.pose?.endsInMs != null ->
         "Back into plank! Ending in ${(state.pose.endsInMs + 999) / 1000}s"
     state.phase == Phase.PLANKING && state.pose?.hipInZone == false ->
