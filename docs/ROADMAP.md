@@ -10,8 +10,8 @@ These change what gets built, and only the maintainer can make them:
 
 1. **Licence.** There is none, so by default nobody else may reuse the code, which does not suit "collaborators". Common choices are
    MIT or Apache-2.0 (permissive), or GPL-3.0 (changes must stay open). Not chosen yet.
-2. **The next exercise (or two), and timed or counted.** The plank is a timed hold. Push-ups or squats are *reps* and need a different
-   kind of timeline and card. See *Next*.
+2. ~~**The next exercise.**~~ **Decided: push-ups** ([#6](https://github.com/campey/coach-chicken/issues/6)). Still open: the daily goal
+   in reps, whether knee push-ups count, and whether a push-up day keeps the streak.
 3. **Google Play?** Sideloaded APKs from GitHub work today. Play needs the application id to be final (it now is: `com.aurafarm`), a
    privacy policy, a current target SDK, Play App Signing (which changes how the key is held), and a store listing.
 4. **The repository's name.** It is still `coach-chicken`. Renaming it to `aura-farm` keeps old links working (GitHub redirects); the
@@ -39,7 +39,7 @@ a fast one on the JVM (Compose UI test with Robolectric, no emulator) run on eve
 a test-only way to feed recorded frames into `CoachViewModel.onPose`; and, for the emulator tier, **an x86_64 build**, because the app is arm64
 only today and GitHub's emulators are x86. (A development machine without hardware virtualisation cannot run an emulator at all.) **L.**
 
-**A second exercise and the switcher.** The mode strip and the ghost template are ready; the rest is plank-only. Doing it properly means:
+**A second exercise and the switcher: push-ups first** ([#6](https://github.com/campey/coach-chicken/issues/6)). They are counted in reps, so they bring a rep counter and a different card. The mode strip and the ghost template are ready; the rest is plank-only. Doing it properly means:
 move grading, the timeline and the target onto `Exercise`; add `exercise=` to the recording header and show it on the card; make the mode
 strip selectable; give each exercise its own ghost. `sessions.csv` already has an `exercise` column. Candidates, roughly easiest first:
 *high plank* (straight arms: a different elbow rule, same timer), *side plank* (a different body line, the camera view changes),
