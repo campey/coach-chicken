@@ -6,6 +6,10 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-02
+
+A resume window for interrupted planks, reminders on by default, a new home menu.
+
 ### Added
 - **A resume window.** A plank that hasn't reached 60 s no longer ends the moment the 3 s grace runs out: it pauses for 5 s, and if you get back into position it carries on, clock and all. It was added after a cat walked in front of the camera mid-plank and ended it.
 - The pose log has a `min_pres` column: MediaPipe's presence score for the judged joints, logged as evidence for telling "something is in the way" from "you got up".
@@ -17,7 +21,7 @@ What changed in each release, newest first. The full text of each release, as it
 - **The picture in a reminder notification** is the chicken's head on purple, in a circle. The full-length chicken was being cropped by the notification shade.
 - **Reminder notifications are taken down as soon as a plank counts** (you reach 60 s), instead of lingering on the lock screen all day.
 - The README describes Aura Farm, not the Python prototype (which moved to `docs/PROTOTYPE.md`).
-- Local builds default to version 0.6.0 / code 600, so they install over the released app.
+- Local builds default to version 0.7.0 / code 700, so they install over the released app.
 - Build-error logs and a bytecode cache that had been committed are no longer tracked.
 - `tools/make_icon.py` generates the launcher icon (and `tools/make_mascot.py` no longer overwrites it).
 
