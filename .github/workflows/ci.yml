@@ -72,7 +72,8 @@ jobs:
         run: |
           xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
-            CODE_SIGNING_ALLOWED=NO build | tail -40
+            CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 || { grep -E "error:|warning: unable" xcodebuild.log | sort -u | head -60; tail -30 xcodebuild.log; exit 1; }
+          tail -5 xcodebuild.log
           test -d ios/build/Build/Products/Debug-iphonesimulator/AuraFarm.app
       - name: Launch it and take a screenshot
         run: |
