@@ -10,8 +10,8 @@ These change what gets built, and only the maintainer can make them:
 
 1. **Licence.** There is none, so by default nobody else may reuse the code, which does not suit "collaborators". Common choices are
    MIT or Apache-2.0 (permissive), or GPL-3.0 (changes must stay open). Not chosen yet.
-2. ~~**The next exercise.**~~ **Decided: push-ups** ([#6](https://github.com/campey/coach-chicken/issues/6)). Still open: the daily goal
-   in reps, whether knee push-ups count, and whether a push-up day keeps the streak.
+2. ~~**The next exercise.**~~ **Decided: push-ups** ([#6](https://github.com/campey/coach-chicken/issues/6)), as a **push-up counter**
+   that can grow to recognise sets; a push-up session of **at least a minute farms the day**. Still open: whether knee push-ups count, and what ends a set.
 3. **Google Play?** Sideloaded APKs from GitHub work today. Play needs the application id to be final (it now is: `com.aurafarm`), a
    privacy policy, a current target SDK, Play App Signing (which changes how the key is held), and a store listing.
 4. **The repository's name.** It is still `coach-chicken`. Renaming it to `aura-farm` keeps old links working (GitHub redirects); the
