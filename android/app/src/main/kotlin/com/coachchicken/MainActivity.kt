@@ -1,5 +1,6 @@
 package com.coachchicken
 
+import com.coachchicken.core.Landmark
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -102,102 +103,63 @@ class MainActivity : ComponentActivity() {
         Reminders.ensureChannel(this)
         Reminders.schedule(this) // the next daily reminder, if they are on
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) {
-                    val state by coach.state.collectAsStateWithLifecycle()
-                    val context = LocalContext.current
-                    val clipboard = LocalClipboardManager.current
-                    // The session opens either way; without camera permission only the buttons work.
-                    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                        coach.openSession(camera = granted)
-                    }
-                    val onStartSession = {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                        if (granted) coach.openSession(camera = true) else askCamera.launch(Manifest.permission.CAMERA)
-                    }
-                    val copyLog: (() -> Unit)? =
-                        if (coach.hasPoseLog()) ({ clipboard.setText(AnnotatedString(coach.poseLogText())) }) else null
-
-                    var lore by rememberSaveable { mutableStateOf(false) }
-                    var showReminders by rememberSaveable { mutableStateOf(false) }
-                    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-                        if (uri != null) {
-                            val result = runCatching { BackupManager(context).export(uri) }
-                            Toast.makeText(context, result.fold({ "Backed up $it planks" }, { "The backup failed: ${it.message}" }), Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                        if (uri != null) {
-                            val result = runCatching { BackupManager(context).restore(uri) }
-                            val message = result.fold(
-                                { r -> if (r == null) "That file is not an Aura Farm backup" else "Restored ${r.sessionsAdded} planks (${r.replaysAdded} replays)" },
-                                { "The restore failed: ${it.message}" },
-                            )
-                            coach.reloadHome()
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    val reminderSettings = remember { ReminderSettings(context) }
-                    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                        reminderSettings.enabled = granted
-                        Reminders.schedule(context)
-                        if (!granted) Toast.makeText(context, "Notifications are off for Aura Farm in the phone's settings", Toast.LENGTH_LONG).show()
-                    }
-                    // Reminders are on by default, so the first time the app opens it asks for the permission they need (once).
-                    LaunchedEffect(Unit) {
-                        if (!reminderSettings.askedForPermission && reminderSettings.enabled && !Reminders.notificationsAllowed(context)) {
-                            reminderSettings.askedForPermission = true
-                            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    }
-                    val uriHandler = LocalUriHandler.current
-                    val day = state.day
-                    if (showReminders) {
-                        ReminderDialog(
-                            initialEnabled = reminderSettings.enabled,
-                            onDismiss = { showReminders = false },
-                            onTest = { Reminders.scheduleTest(context); Toast.makeText(context, "A test cluck is coming in a minute. Lock your phone!", Toast.LENGTH_LONG).show() },
-                            onSave = { enabled ->
-                                showReminders = false
-                                if (enabled && !Reminders.notificationsAllowed(context)) {
-                                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) // saves once they answer
-                                } else {
-                                    reminderSettings.enabled = enabled
-                                    Reminders.schedule(context)
-                                }
-                            },
-                        )
-                    }
-                    if (lore) {
-                        LoreScreen { lore = false }
-                    } else if (day != null) {
-                        DayScreen(day, coach::closeDay)
-                    } else when (state.phase) {
-                        Phase.READY, Phase.PLANKING -> SessionScreen(
-                            state = state,
-                            onPose = coach::onPose,
-                            onStartPlank = coach::startPlank,
-                            onEnd = { coach.endPlank() },
-                            onClose = coach::closeSession,
-                            onFlip = coach::flipCamera,
-                            onCopyLog = copyLog,
-                            camera = { front, m, onPose -> AndroidCamera(front, m, onPose) },
-                        )
-                        Phase.HOME -> HomeScreen(
-                            state, onStartSession, copyLog,
-                            onLore = { lore = true },
-                            onReminders = { showReminders = true },
-                            onBackup = { exportBackup.launch("aura-farm-backup-${LocalDate.now()}.zip") },
-                            onRestore = { restoreBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-                            onIssues = { uriHandler.openUri(ISSUES_URL) },
-                        ) { coach.openDay(it.date) }
-                        Phase.DONE -> {
-                            val card = state.card ?: CardData(SessionRecord("plank", kotlinx.datetime.Clock.System.now(), state.elapsedMs, true), null)
-                            DoneFlow(card, coach::dismissDone)
-                        }
-                    }
+            val context = LocalContext.current
+            val reminderSettings = remember { ReminderSettings(context) }
+            // The session opens either way; without camera permission only the buttons work.
+            var onCamera by remember { mutableStateOf<(Boolean) -> Unit>({}) }
+            val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> onCamera(granted) }
+            var onNotifications by remember { mutableStateOf<(Boolean) -> Unit>({}) }
+            val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> onNotifications(granted) }
+            val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+                if (uri != null) {
+                    val result = runCatching { BackupManager(context).export(uri) }
+                    Toast.makeText(context, result.fold({ "Backed up $it planks" }, { "The backup failed: ${it.message}" }), Toast.LENGTH_LONG).show()
                 }
             }
+            var restoredHandler by remember { mutableStateOf<() -> Unit>({}) }
+            val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val result = runCatching { BackupManager(context).restore(uri) }
+                    val message = result.fold(
+                        { r -> if (r == null) "That file is not an Aura Farm backup" else "Restored ${r.sessionsAdded} planks (${r.replaysAdded} replays)" },
+                        { "The restore failed: ${it.message}" },
+                    )
+                    restoredHandler()
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            }
+            val host = remember {
+                object : AppHost {
+                    override fun requestCamera(onResult: (Boolean) -> Unit) {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) onResult(true)
+                        else { onCamera = onResult; askCamera.launch(Manifest.permission.CAMERA) }
+                    }
+                    override fun showMessage(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                    override fun exportBackup() = exportBackup.launch("aura-farm-backup-${LocalDate.now()}.zip")
+                    override fun restoreBackup(onRestored: () -> Unit) {
+                        restoredHandler = onRestored
+                        restoreBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                    }
+                    override val reminders = object : ReminderHost {
+                        override var enabled: Boolean
+                            get() = reminderSettings.enabled
+                            set(v) { reminderSettings.enabled = v }
+                        override var askedForPermission: Boolean
+                            get() = reminderSettings.askedForPermission
+                            set(v) { reminderSettings.askedForPermission = v }
+                        override fun notificationsAllowed() = Reminders.notificationsAllowed(context)
+                        override fun askPermission(onResult: (Boolean) -> Unit) {
+                            onNotifications = onResult
+                            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        override fun schedule() = Reminders.schedule(context)
+                        override fun scheduleTest() = Reminders.scheduleTest(context)
+                    }
+                    override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
+                        { front, m, onPose -> AndroidCamera(front, m, onPose) }
+                }
+            }
+            AuraFarmApp(coach, host)
         }
     }
 

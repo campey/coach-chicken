@@ -36,6 +36,9 @@ object OrientationLock {
     var mask: UIInterfaceOrientationMask = UIInterfaceOrientationMaskAllButUpsideDown
         private set
 
+    /** [mask] as a plain number, for Swift: `UIInterfaceOrientationMask(rawValue: UInt(OrientationLock.shared.maskBits))`. */
+    val maskBits: Long get() = mask.toLong()
+
     internal fun apply(lock: ScreenLock?) {
         mask = when (lock) {
             ScreenLock.LANDSCAPE -> UIInterfaceOrientationMaskLandscape

@@ -48,3 +48,46 @@ jobs:
       - run: gradle -p android :core:iosSimulatorArm64Test :core:compileKotlinIosArm64
       # The shared Compose UI, compiled for iOS (the Android side is built by the Android app).
       - run: gradle -p android :ui:iosSimulatorArm64Test :ui:compileKotlinIosArm64
+
+  ios-app:
+    name: iOS app (build, launch on the simulator, screenshot)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/AuraFarm.xcodeproj -scheme AuraFarm -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test -d ios/build/Build/Products/Debug-iphonesimulator/AuraFarm.app
+      - name: Launch it and take a screenshot
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/AuraFarm.app
+          xcrun simctl launch "$UDID" ws.labs.aurafarm
+          sleep 20
+          # still running? (a crash on launch would have ended it)
+          xcrun simctl spawn "$UDID" launchctl list | grep -i aurafarm
+          xcrun simctl io "$UDID" screenshot ios-home.png
+          sips -Z 480 ios-home.png --out ios-home-small.png > /dev/null
+          echo "SCREENSHOT-BASE64-BEGIN"; base64 -i ios-home-small.png; echo "SCREENSHOT-BASE64-END"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshot
+          path: ios-home.png
