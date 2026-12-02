@@ -26,7 +26,7 @@ jobs:
       - run: gradle -p android :core:test
 
   ios-core:
-    name: Core on iOS (build and simulator tests)
+    name: iOS (core tests on the simulator, shared UI build)
     runs-on: macos-latest # a pinned image (macos-14) was retired; latest keeps up
     steps:
       - uses: actions/checkout@v4
@@ -44,3 +44,5 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
       # Only the core module: the app is Android. commonTest runs on the iOS simulator; jvmTest-only tests (fixtures) don't.
       - run: gradle -p android :core:iosSimulatorArm64Test :core:compileKotlinIosArm64
+      # The shared Compose UI, compiled for iOS (the Android side is built by the Android app).
+      - run: gradle -p android :ui:compileKotlinIosSimulatorArm64 :ui:compileKotlinIosArm64

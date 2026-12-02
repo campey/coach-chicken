@@ -1,5 +1,6 @@
 package com.coachchicken
 
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -54,7 +55,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -68,10 +68,6 @@ import com.coachchicken.core.CardTrack
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PoseLog
-import java.time.ZoneId
-import kotlinx.datetime.toJavaInstant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -108,7 +104,7 @@ fun PlankCardView(data: CardData, modifier: Modifier = Modifier, active: Boolean
     val rec = data.recording
     val track = remember(rec) { rec?.let { CardTrack(it) } }
     val whenText = remember(data.record) {
-        DateTimeFormatter.ofPattern("HH:mm EEE dd MMM ''yy", Locale.getDefault()).format(data.record.startedAt.toJavaInstant().atZone(ZoneId.systemDefault()))
+        formatCardTime(data.record.startedAt)
     }
     Column(
         modifier.fillMaxWidth().border(2.dp, CGold, RoundedCornerShape(26.dp)).padding(8.dp),
@@ -139,7 +135,7 @@ private fun Tile(content: @Composable () -> Unit) {
 @Composable
 private fun Header(completed: Boolean, whenText: String, durationS: Double) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(R.drawable.ic_chicken), contentDescription = null, modifier = Modifier.size(width = 22.dp, height = 44.dp))
+        Image(rememberVectorPainter(ChickenArt), contentDescription = null, modifier = Modifier.size(width = 22.dp, height = 44.dp))
         HeaderText(completed, whenText, durationS, Modifier.weight(1f))
     }
 }
@@ -201,7 +197,7 @@ private fun ColumnScope.ReplayTiles(track: CardTrack, data: CardData, whenText: 
         // the mascot fills the left gutter, the full height of the tile; the plot to its right lines up with the hip chart's
         Row(Modifier.height(IntrinsicSize.Min)) {
             Image(
-                painterResource(R.drawable.ic_chicken), contentDescription = null,
+                rememberVectorPainter(ChickenArt), contentDescription = null,
                 modifier = Modifier.width(MascotWidth).fillMaxHeight(), contentScale = ContentScale.Fit,
             )
             Spacer(Modifier.width(Gutter - MascotWidth))

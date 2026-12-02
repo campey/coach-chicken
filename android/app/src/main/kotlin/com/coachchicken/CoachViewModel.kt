@@ -45,59 +45,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
-/** HOME: calendar and Start session. READY: in a session, waiting for the plank. PLANKING: timing. DONE: reached the goal. */
-enum class Phase { HOME, READY, PLANKING, DONE }
-
-/** The latest camera reading, for drawing the skeleton, the goal zone and the status line. */
-data class PoseUi(
-    val landmarks: List<Landmark>,
-    val aspect: Float,
-    val grade: PlankGrade,
-    val holdProgress: Float,
-    /** While the plank is lapsing and has been warned about: how long until it ends, ms. Otherwise null. */
-    val endsInMs: Long? = null,
-    /** While an unfinished plank is paused (the form was lost for longer than the grace): how long is left to come back, ms. */
-    val resumeInMs: Long? = null,
-    /** The camera-session clock, the same as the log's t_ms (shown on screen so a screen recording lines up). */
-    val logMs: Long = 0,
-    /** 0..1 gold glow: builds within seconds while the plank is perfect. */
-    val aura: Float = 0f,
-    /** 0..1 how long the perfect form has been held (slow): drives the glow size and the sparkle count. */
-    val streak: Float = 0f,
-    /** 'L' or 'R': the side of the body the grading and the green zone are judged on; null if no body. */
-    val judgedSide: Char? = null,
-    /** The green goal zone, once a plank has been seen. */
-    val target: PlankTarget? = null,
-    /** Whether the hip is inside [target] (null when there's no target or no body). */
-    val hipInZone: Boolean? = null,
-    /** The head is off the edge of the image: the phone is too close. */
-    val headOutOfFrame: Boolean = false,
-    /** The ankles are not in the shot (the knees or only the hips were usable): the phone is too close for the person's length. */
-    val feetOutOfFrame: Boolean = false,
-)
-
-/** Everything one summary card needs: the logged session, and its replay if one was recorded. */
-data class CardData(val record: SessionRecord, val recording: PlankRecording?)
-
-/** The cards of one past day, opened from the calendar. */
-data class DayView(val date: LocalDate, val cards: List<CardData>)
-
-data class UiState(
-    val phase: Phase = Phase.HOME,
-    /** Plank time so far (while PLANKING) or the length of the plank just finished (DONE). */
-    val elapsedMs: Long = 0,
-    val goalMs: Long = PlankTimeline.DEFAULT_DURATION_MS,
-    val calendar: List<List<CalendarDay>> = emptyList(),
-    val streak: Streak = Streak(0, false),
-    val cameraOn: Boolean = false,
-    val frontCamera: Boolean = true,
-    val pose: PoseUi? = null,
-    /** The card of the plank just finished (shown on the DONE screen). */
-    val card: CardData? = null,
-    /** A past day opened from the calendar, or null. */
-    val day: DayView? = null,
-)
-
 class CoachViewModel(app: Application) : AndroidViewModel(app) {
     private val timeline = PlankTimeline()
     private val store = SessionStore(app)

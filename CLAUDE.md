@@ -11,6 +11,7 @@ Kotlin, Jetpack Compose, CameraX. Start with [README.md](README.md), then [docs/
 ## Layout
 
 - `android/core`: Kotlin Multiplatform (the JVM target today; iOS targets from #7). Rules, maths, file formats. **No Android classes.** Unit tests (`gradle :core:test` runs the JVM ones).
+- `android/ui`: Compose Multiplatform, the screens and drawing shared with iOS (#7). No Android APIs in `commonMain`; platform bits are expect/actual.
 - `android/app`: Compose UI, CameraX, MediaPipe, sensors, notifications, files. Screenshot tests (Paparazzi).
 - `tools/`: Python (stdlib) generators for the icon, mascot and sounds. `docs/`: the documentation. `coach.py`: an old Python prototype, unused.
 

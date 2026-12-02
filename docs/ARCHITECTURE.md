@@ -7,6 +7,8 @@ android/
   core/   Kotlin Multiplatform, no Android classes: the rules, the maths and the file formats. Unit tested on the JVM.
           Targets: jvm (used by the app), iosArm64 and iosSimulatorArm64 (built on macOS only; issue #7).
           Code still using java.* sits in jvmMain while it moves to commonMain.
+  ui/     Compose Multiplatform, the shared screens and drawing (Android and iOS): the HUD, menu, calendar, card, bones,
+          the field scene, the pose overlay. Platform bits (date text) are expect/actual. Being filled in under issue #7.
   app/    Android: Compose UI, CameraX, MediaPipe, sensors, notifications, files. Screenshot tested on the JVM.
 tools/    Python scripts that generate the mascot, the launcher icon and the placeholder sounds
 docs/     these documents

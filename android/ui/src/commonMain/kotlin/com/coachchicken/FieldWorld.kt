@@ -1,11 +1,5 @@
 package com.coachchicken
 
-import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.view.Surface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,8 +26,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import com.coachchicken.core.Scene
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.asin
@@ -48,71 +40,7 @@ import kotlin.math.sin
 data class WorldView(val yaw: Float = 0f, val pitch: Float = 0f, val roll: Float = 0f)
 
 /** Where the sensor and screen facts for the pose log go (set by the view model). */
-object SessionDebug { @Volatile var sink: ((String) -> Unit)? = null }
-
-/** Live phone orientation from the rotation sensor (3 degrees of freedom), steering the field behind the skeleton. */
-@Composable
-fun rememberWorldView(enabled: Boolean): State<WorldView> {
-    val context = LocalContext.current
-    val view = LocalView.current
-    val state = remember { mutableStateOf(WorldView()) }
-    DisposableEffect(enabled) {
-        if (!enabled) return@DisposableEffect onDispose { }
-        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        var heading0: Float? = null
-        var pitch0: Float? = null
-        var smooth = WorldView()
-        var lastLog = 0L
-        val r = FloatArray(9)
-        // moves [cur] towards [target]: ignores tiny sensor noise, and otherwise eases so the scene never twitches
-        fun ease(cur: Float, target: Float): Float {
-            val d = target - cur
-            return if (kotlin.math.abs(d) < 0.35f) cur else cur + (d - 0.35f * kotlin.math.sign(d)) * 0.08f
-        }
-        val listener = object : SensorEventListener {
-            override fun onAccuracyChanged(s: Sensor?, accuracy: Int) = Unit
-            override fun onSensorChanged(e: SensorEvent) {
-                SensorManager.getRotationMatrixFromVector(r, e.values)
-                // the way the screen looks (into the screen, like looking through a window), in east/north/up
-                val de = -r[2]; val dn = -r[5]; val du = -r[8]
-                // which way is up, in the phone's own axes, then in the screen's axes for the current rotation
-                val ux = r[6]; val uy = r[7]
-                val (sx, sy) = when (view.display?.rotation ?: Surface.ROTATION_0) {
-                    Surface.ROTATION_90 -> -uy to ux
-                    Surface.ROTATION_180 -> -ux to -uy
-                    Surface.ROTATION_270 -> uy to -ux
-                    else -> ux to uy
-                }
-                val heading = Math.toDegrees(atan2(de, dn).toDouble()).toFloat()
-                val h0 = heading0 ?: heading.also { heading0 = it }
-                var yaw = heading - h0
-                while (yaw > 180f) yaw -= 360f
-                while (yaw < -180f) yaw += 360f
-                // pitch is measured from where the phone was propped when the session opened (a propped phone leans back,
-                // which would otherwise push the whole horizon off the screen)
-                val pitchAbs = Math.toDegrees(asin(du.coerceIn(-1f, 1f)).toDouble()).toFloat()
-                val p0 = pitch0 ?: pitchAbs.also { pitch0 = it }
-                val pitch = (pitchAbs - p0).coerceIn(-20f, 20f)
-                val rollRaw = Math.toDegrees(atan2(sx, sy).toDouble()).toFloat()
-                val roll = rollRaw.coerceIn(-20f, 20f)
-                smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll))
-                if (smooth != state.value) state.value = smooth
-                val now = android.os.SystemClock.elapsedRealtime()
-                if (now - lastLog > 500) {
-                    lastLog = now
-                    SessionDebug.sink?.invoke(
-                        "VIEW rot=${view.display?.rotation} up_dev=%.2f,%.2f,%.2f screen_up=%.2f,%.2f ".format(r[6], r[7], r[8], sx, sy) +
-                            "yaw=%.0f pitch=%.0f(abs %.0f) roll=%.0f".format(smooth.yaw, smooth.pitch, pitchAbs, smooth.roll),
-                    )
-                }
-            }
-        }
-        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { sm.unregisterListener(listener) }
-    }
-    return state
-}
+object SessionDebug { @kotlin.concurrent.Volatile var sink: ((String) -> Unit)? = null }
 
 // ---- the stages of the start sequence, from one progress number ----------------------------------------------------
 
@@ -120,7 +48,7 @@ private fun clamp01(v: Float) = v.coerceIn(0f, 1f)
 private fun easeOut(t: Float) = 1f - (1f - t) * (1f - t) * (1f - t)
 
 /** progress 0 = looking for you, 0.2 = found, then the camera bounces and zooms away, and 1 = just the avatar in the field. */
-internal class StartStages(progress: Float) {
+class StartStages(progress: Float) {
     /** 0..1: the frame has locked on (turned green). */
     val found = clamp01(progress / 0.12f)
     /** The camera picture's scale: a dip, a pop, then a fast zoom at the viewer. */
@@ -148,7 +76,7 @@ private val Found = Color(0xFF5FD078)
  * everything outside the frame fading quickly to black. The frame turns solid green when [found] reaches 1.
  */
 @Composable
-internal fun PositionOverlay(found: Float, nowSec: () -> Float, modifier: Modifier = Modifier, frameAspect: Float = 4f / 3f) {
+fun PositionOverlay(found: Float, nowSec: () -> Float, modifier: Modifier = Modifier, frameAspect: Float = 4f / 3f) {
     Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val w = size.width; val h = size.height
         // the camera frame is pinned top-left; the dashed target sits in the middle of it
@@ -202,7 +130,7 @@ private val FIELD_PALETTE = listOf(0xFFE0C15F, 0xFF8FB85A, 0xFFC9A64A, 0xFF6EA24
  * move more than far ones), pitch moves the horizon, roll tilts it. Everything is sized from the canvas so it works
  * in either orientation.
  */
-internal fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
+fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
     val w = size.width; val h = size.height
     val k = h / 680f // the scene was drawn for a 680-pixel-high canvas
     val hfov = if (w > h) 80f else 55f
@@ -303,13 +231,13 @@ internal fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
 }
 
 /** Draws the [scene] (the location a plank happens in) steered by [view]. New locations get a branch here. */
-internal fun DrawScope.drawScene(scene: Scene, view: WorldView, nowSec: Float) = when (scene) {
+fun DrawScope.drawScene(scene: Scene, view: WorldView, nowSec: Float) = when (scene) {
     Scene.FARM -> drawFieldWorld(view, nowSec)
 }
 
 /** The scene behind everything, shown as the camera clears away. */
 @Composable
-internal fun SceneWorld(scene: Scene, view: () -> WorldView, nowSec: () -> Float, modifier: Modifier = Modifier) {
+fun SceneWorld(scene: Scene, view: () -> WorldView, nowSec: () -> Float, modifier: Modifier = Modifier) {
     Canvas(modifier) { drawScene(scene, view(), nowSec()) }
 }
 
@@ -318,7 +246,7 @@ internal fun SceneWorld(scene: Scene, view: () -> WorldView, nowSec: () -> Float
  * (given by [camera], which is told how to scale and fade), the dark position layer, and the skeleton on top.
  */
 @Composable
-internal fun StartSequenceLayers(
+fun StartSequenceLayers(
     progress: Float, view: () -> WorldView, nowSec: () -> Float, modifier: Modifier = Modifier, scene: Scene = Scene.FARM, positionAlpha: Float = 1f,
     camera: @Composable (Modifier) -> Unit, pose: @Composable (avatar: Float) -> Unit,
 ) {

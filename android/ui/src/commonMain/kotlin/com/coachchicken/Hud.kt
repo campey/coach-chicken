@@ -33,11 +33,11 @@ import androidx.compose.ui.unit.sp
 // The session's heads-up display, in a game-menu language: slanted tiles, hard offset shadows, bold italic capitals and
 // saturated colours that read at a glance across the room.
 
-internal val HudNavy = Color(0xFF0B1230)
-internal val HudBlue = Color(0xFF2338A8)
-internal val HudCyan = Color(0xFF4FD8FF)
-internal val HudYellow = Color(0xFFFFE000)
-internal val HudPink = Color(0xFFFF3D77)
+val HudNavy = Color(0xFF0B1230)
+val HudBlue = Color(0xFF2338A8)
+val HudCyan = Color(0xFF4FD8FF)
+val HudYellow = Color(0xFFFFE000)
+val HudPink = Color(0xFFFF3D77)
 
 /** A parallelogram whose top edge is shifted right by [lean], so every tile leans at the same angle whatever its size. */
 class SlantShape(private val lean: Dp) : Shape {

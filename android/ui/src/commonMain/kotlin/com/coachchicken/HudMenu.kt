@@ -1,5 +1,6 @@
 package com.coachchicken
 
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -32,7 +33,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -44,14 +44,14 @@ import androidx.compose.ui.unit.sp
 // (very large) extended icon library.
 
 /** The picture at the left of a menu row. */
-internal enum class MenuIcon { LOG, BELL, BACKUP, RESTORE, CHICKEN, ISSUE }
+enum class MenuIcon { LOG, BELL, BACKUP, RESTORE, CHICKEN, ISSUE }
 
 /** One row of the menu. */
-internal class MenuEntry(val icon: MenuIcon, val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
+class MenuEntry(val icon: MenuIcon, val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /** The menu's panel. The popup that shows it lives in the caller; this takes only plain state so a screenshot test can render it. */
 @Composable
-internal fun HudMenuPanel(entries: List<MenuEntry>, modifier: Modifier = Modifier) {
+fun HudMenuPanel(entries: List<MenuEntry>, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(14.dp)
     Box(modifier.width(244.dp)) {
         Box(Modifier.matchParentSize().padding(start = 3.dp, top = 4.dp).clip(shape).background(Color(0xFF05081A)))
@@ -84,9 +84,9 @@ internal fun HudMenuPanel(entries: List<MenuEntry>, modifier: Modifier = Modifie
 }
 
 @Composable
-internal fun MenuIconView(icon: MenuIcon, modifier: Modifier = Modifier, tint: Color = HudCyan) {
+fun MenuIconView(icon: MenuIcon, modifier: Modifier = Modifier, tint: Color = HudCyan) {
     if (icon == MenuIcon.CHICKEN) {
-        androidx.compose.foundation.Image(painterResource(R.drawable.ic_chicken_head), contentDescription = null, modifier = modifier.scale(1.55f)) // the head drawable has blank margin, so scale it up to fill the tile
+        androidx.compose.foundation.Image(rememberVectorPainter(ChickenHeadArt), contentDescription = null, modifier = modifier.scale(1.55f)) // the head drawable has blank margin, so scale it up to fill the tile
         return
     }
     Canvas(modifier) { drawMenuIcon(icon, tint) }

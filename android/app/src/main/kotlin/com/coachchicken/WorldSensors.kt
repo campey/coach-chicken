@@ -1,0 +1,107 @@
+package com.coachchicken
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.view.Surface
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import com.coachchicken.core.Scene
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Live phone orientation from the rotation sensor (3 degrees of freedom), steering the field behind the skeleton. */
+@Composable
+fun rememberWorldView(enabled: Boolean): State<WorldView> {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val state = remember { mutableStateOf(WorldView()) }
+    DisposableEffect(enabled) {
+        if (!enabled) return@DisposableEffect onDispose { }
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        var heading0: Float? = null
+        var pitch0: Float? = null
+        var smooth = WorldView()
+        var lastLog = 0L
+        val r = FloatArray(9)
+        // moves [cur] towards [target]: ignores tiny sensor noise, and otherwise eases so the scene never twitches
+        fun ease(cur: Float, target: Float): Float {
+            val d = target - cur
+            return if (kotlin.math.abs(d) < 0.35f) cur else cur + (d - 0.35f * kotlin.math.sign(d)) * 0.08f
+        }
+        val listener = object : SensorEventListener {
+            override fun onAccuracyChanged(s: Sensor?, accuracy: Int) = Unit
+            override fun onSensorChanged(e: SensorEvent) {
+                SensorManager.getRotationMatrixFromVector(r, e.values)
+                // the way the screen looks (into the screen, like looking through a window), in east/north/up
+                val de = -r[2]; val dn = -r[5]; val du = -r[8]
+                // which way is up, in the phone's own axes, then in the screen's axes for the current rotation
+                val ux = r[6]; val uy = r[7]
+                val (sx, sy) = when (view.display?.rotation ?: Surface.ROTATION_0) {
+                    Surface.ROTATION_90 -> -uy to ux
+                    Surface.ROTATION_180 -> -ux to -uy
+                    Surface.ROTATION_270 -> uy to -ux
+                    else -> ux to uy
+                }
+                val heading = Math.toDegrees(atan2(de, dn).toDouble()).toFloat()
+                val h0 = heading0 ?: heading.also { heading0 = it }
+                var yaw = heading - h0
+                while (yaw > 180f) yaw -= 360f
+                while (yaw < -180f) yaw += 360f
+                // pitch is measured from where the phone was propped when the session opened (a propped phone leans back,
+                // which would otherwise push the whole horizon off the screen)
+                val pitchAbs = Math.toDegrees(asin(du.coerceIn(-1f, 1f)).toDouble()).toFloat()
+                val p0 = pitch0 ?: pitchAbs.also { pitch0 = it }
+                val pitch = (pitchAbs - p0).coerceIn(-20f, 20f)
+                val rollRaw = Math.toDegrees(atan2(sx, sy).toDouble()).toFloat()
+                val roll = rollRaw.coerceIn(-20f, 20f)
+                smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll))
+                if (smooth != state.value) state.value = smooth
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastLog > 500) {
+                    lastLog = now
+                    SessionDebug.sink?.invoke(
+                        "VIEW rot=${view.display?.rotation} up_dev=%.2f,%.2f,%.2f screen_up=%.2f,%.2f ".format(r[6], r[7], r[8], sx, sy) +
+                            "yaw=%.0f pitch=%.0f(abs %.0f) roll=%.0f".format(smooth.yaw, smooth.pitch, pitchAbs, smooth.roll),
+                    )
+                }
+            }
+        }
+        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { sm.unregisterListener(listener) }
+    }
+    return state
+}
+

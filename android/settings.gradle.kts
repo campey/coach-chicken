@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "coach-chicken"
-include(":core", ":app")
+include(":core", ":ui", ":app")

@@ -15,10 +15,10 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /** Ink, fill and highlight colours of a skeleton. The fill carries the grade (gold / yellow / grey). */
-internal class BonePalette(val ink: Color, val fill: Color, val shine: Color)
+class BonePalette(val ink: Color, val fill: Color, val shine: Color)
 
 /** A cheap deterministic hash to a float in 0..1, so every wobble stays the same from frame to frame. */
-internal fun rnd(seed: Int): Float {
+fun rnd(seed: Int): Float {
     var x = seed * -1640531527
     x = x xor (x ushr 15); x *= 0x2c1b3c6d
     x = x xor (x ushr 12); x *= 0x297a2d39
@@ -116,7 +116,7 @@ private fun DrawScope.thinBone(a: Offset, b: Offset, width: Float, pal: BonePale
  * and ulna, and for each leg a femur with a tibia and fibula. The far side of the body is dimmer and thinner.
  * [at] maps a landmark to a screen position; joints below 0.3 visibility are left out.
  */
-internal fun DrawScope.drawBoneSkeleton2D(lms: List<Landmark>, at: (Landmark) -> Offset, judgedSide: Char?, pal: BonePalette) {
+fun DrawScope.drawBoneSkeleton2D(lms: List<Landmark>, at: (Landmark) -> Offset, judgedSide: Char?, pal: BonePalette) {
     fun vis(i: Int) = lms[i].visibility >= 0.3f
     fun pos(i: Int) = at(lms[i])
     val inkW = 2.2.dp.toPx()
@@ -224,7 +224,7 @@ private val SKULL = listOf(
  * nose (measured) when the near ear is visible, otherwise estimated from the nose alone. Parts further from the camera
  * are dimmer and drawn first. Falls back to the flat drawing when the shoulders or hips are missing.
  */
-internal fun DrawScope.drawBoneSkeleton(
+fun DrawScope.drawBoneSkeleton(
     lms: List<Landmark>, at: (Landmark) -> Offset, judgedSide: Char?, pal: BonePalette, yaw: Float = 0f, pitch: Float = 0f,
 ) {
     fun vis(i: Int) = (lms.getOrNull(i)?.visibility ?: 0f) >= 0.3f
