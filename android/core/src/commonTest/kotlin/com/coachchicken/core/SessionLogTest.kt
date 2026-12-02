@@ -1,9 +1,9 @@
 package com.coachchicken.core
 
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -21,20 +21,20 @@ class SessionLogTest {
 
     @Test fun onlyCompletedSessionsCount() {
         val incomplete = rec.copy(startedAt = Instant.parse("2026-11-02T10:00:00Z"), completed = false)
-        val days = completedSessionTimes(listOf(rec, incomplete), ZoneId.of("UTC"))
-        assertEquals(mapOf(LocalDate.of(2026, 11, 3) to listOf(LocalTime.of(23, 30))), days)
+        val days = completedSessionTimes(listOf(rec, incomplete), TimeZone.of("UTC"))
+        assertEquals(mapOf(LocalDate(2026, 11, 3) to listOf(LocalTime(23, 30))), days)
     }
 
     @Test fun daysAndTimesUseLocalZone() {
         // 23:30Z is already the next day in Auckland (UTC+13 in November)
-        val days = completedSessionTimes(listOf(rec), ZoneId.of("Pacific/Auckland"))
-        assertEquals(mapOf(LocalDate.of(2026, 11, 4) to listOf(LocalTime.of(12, 30))), days)
+        val days = completedSessionTimes(listOf(rec), TimeZone.of("Pacific/Auckland"))
+        assertEquals(mapOf(LocalDate(2026, 11, 4) to listOf(LocalTime(12, 30))), days)
     }
 
     @Test fun multipleSessionsInADayAreSortedByTime() {
         val evening = rec.copy(startedAt = Instant.parse("2026-11-03T18:00:00Z"))
         val morning = rec.copy(startedAt = Instant.parse("2026-11-03T07:15:00Z"))
-        val days = completedSessionTimes(listOf(evening, morning), ZoneId.of("UTC"))
-        assertEquals(listOf(LocalTime.of(7, 15), LocalTime.of(18, 0)), days.getValue(LocalDate.of(2026, 11, 3)))
+        val days = completedSessionTimes(listOf(evening, morning), TimeZone.of("UTC"))
+        assertEquals(listOf(LocalTime(7, 15), LocalTime(18, 0)), days.getValue(LocalDate(2026, 11, 3)))
     }
 }

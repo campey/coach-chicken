@@ -1,6 +1,6 @@
 package com.coachchicken.core
 
-import java.time.Instant
+import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

@@ -58,6 +58,7 @@ import com.coachchicken.core.CalendarDay
 import com.coachchicken.core.SessionRecord
 import java.time.Instant
 import java.time.format.DateTimeFormatter
+import kotlinx.datetime.toJavaLocalDate
 import java.util.Locale
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -189,7 +190,7 @@ class MainActivity : ComponentActivity() {
                             onIssues = { uriHandler.openUri(ISSUES_URL) },
                         ) { vm.openDay(it.date) }
                         Phase.DONE -> {
-                            val card = state.card ?: CardData(SessionRecord("plank", Instant.now(), state.elapsedMs, true), null)
+                            val card = state.card ?: CardData(SessionRecord("plank", kotlinx.datetime.Clock.System.now(), state.elapsedMs, true), null)
                             DoneFlow(card, vm::dismissDone)
                         }
                     }
@@ -318,7 +319,7 @@ private fun DayScreen(day: DayView, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text(day.date.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())), style = MaterialTheme.typography.titleLarge)
+                Text(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()).format(day.date.toJavaLocalDate()), style = MaterialTheme.typography.titleLarge)
                 if (day.cards.size > 1) Text("${pager.currentPage + 1} of ${day.cards.size} · swipe up for the others", style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClose) { Text("Close") }

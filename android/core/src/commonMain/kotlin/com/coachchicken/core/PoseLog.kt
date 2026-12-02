@@ -59,7 +59,7 @@ class PoseLog(
         while (lines.size > capacity) lines.removeFirst()
     }
 
-    private fun f(v: Double, digits: Int) = "%.${digits}f".format(java.util.Locale.ROOT, v)
+    private fun f(v: Double, digits: Int) = formatFixed(v, digits)
 
     companion object {
         /** Nose, shoulders, elbows, wrists, hips, knees, ankles, then the rest of the head: eyes, ears, mouth corners. */

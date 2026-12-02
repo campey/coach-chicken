@@ -1,29 +1,35 @@
 package com.coachchicken.core
 
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZonedDateTime
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 
 /** The three daily nudges. The streak saver only goes out to someone with a streak to lose. */
 enum class ReminderSlot(val time: LocalTime) {
-    MORNING(LocalTime.of(6, 0)),
-    MIDDAY(LocalTime.of(13, 0)),
-    STREAK_SAVER(LocalTime.of(21, 0)),
+    MORNING(LocalTime(6, 0)),
+    MIDDAY(LocalTime(13, 0)),
+    STREAK_SAVER(LocalTime(21, 0)),
 }
 
 /** Today's plank done means no more nudges; the streak saver also needs a streak to save. */
 fun shouldSend(slot: ReminderSlot, streak: Streak): Boolean =
     !streak.doneToday && (slot != ReminderSlot.STREAK_SAVER || streak.days > 0)
 
-/** The next slot to fire after [now], and when: the earliest slot time still ahead, else the first one tomorrow. */
-fun nextSlot(now: ZonedDateTime): Pair<ReminderSlot, ZonedDateTime> {
-    val today = now.toLocalDate()
+/** The next slot to fire after [now] in [zone], and when: the earliest slot time still ahead, else the first one tomorrow. */
+fun nextSlot(now: Instant, zone: TimeZone): Pair<ReminderSlot, Instant> {
+    val today = now.toLocalDateTime(zone).date
     for (slot in ReminderSlot.entries) {
-        val at = today.atTime(slot.time).atZone(now.zone)
-        if (at.isAfter(now)) return slot to at
+        val at = LocalDateTime(today, slot.time).toInstant(zone)
+        if (at > now) return slot to at
     }
     val first = ReminderSlot.entries.first()
-    return first to today.plusDays(1).atTime(first.time).atZone(now.zone)
+    return first to LocalDateTime(today.plus(1, DateTimeUnit.DAY), first.time).toInstant(zone)
 }
 
 /** What the notification says. */
@@ -56,7 +62,7 @@ object ReminderCopy {
             ReminderSlot.MIDDAY -> midday
             ReminderSlot.STREAK_SAVER -> saver
         }
-        val t = pool[Math.floorMod(date.toEpochDay(), pool.size.toLong()).toInt()]
-        return if (slot == ReminderSlot.STREAK_SAVER) t.copy(body = t.body.format(streak.days)) else t
+        val t = pool[date.toEpochDays().mod(pool.size)]
+        return if (slot == ReminderSlot.STREAK_SAVER) t.copy(body = t.body.replace("%d", streak.days.toString())) else t
     }
 }

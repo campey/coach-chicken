@@ -38,9 +38,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 
 /** HOME: calendar and Start session. READY: in a session, waiting for the plank. PLANKING: timing. DONE: reached the goal. */
 enum class Phase { HOME, READY, PLANKING, DONE }
@@ -115,20 +118,20 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var ticker: Job? = null
-    private var startedAt: Instant = Instant.now()
+    private var startedAt: Instant = Clock.System.now()
     private var startedRealtime = 0L
 
     /** The sessions on disk changed under us (a restored backup): refresh the calendar and the streak. */
     fun reloadHome() = _state.update { it.copy(calendar = loadCalendar(), streak = loadStreak()) }
 
     private fun loadStreak(): Streak {
-        val zone = ZoneId.systemDefault()
-        return currentStreak(completedSessionTimes(store.readAll(), zone).keys, LocalDate.now(zone))
+        val zone = TimeZone.currentSystemDefault()
+        return currentStreak(completedSessionTimes(store.readAll(), zone).keys, Clock.System.todayIn(zone))
     }
 
     private fun loadCalendar(): List<List<CalendarDay>> {
-        val zone = ZoneId.systemDefault()
-        return buildCalendar(LocalDate.now(zone), completedSessionTimes(store.readAll(), zone))
+        val zone = TimeZone.currentSystemDefault()
+        return buildCalendar(Clock.System.todayIn(zone), completedSessionTimes(store.readAll(), zone))
     }
 
     private fun cameraMs() = SystemClock.elapsedRealtime() - cameraStartedAt
@@ -176,7 +179,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     /** Start timing: the button, or the camera seeing a held plank. */
     fun startPlank() {
         if (_state.value.phase != Phase.READY) return
-        startedAt = Instant.now()
+        startedAt = Clock.System.now()
         startedRealtime = SystemClock.elapsedRealtime()
         poseLog.addEvent(cameraMs(), "PLANK_START")
         plankStartCameraMs = cameraMs()
@@ -261,9 +264,9 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     /** Open the cards of a past day (its completed planks, oldest first). Planks from before replays were saved have none. */
     fun openDay(date: LocalDate) {
         viewModelScope.launch {
-            val zone = ZoneId.systemDefault()
+            val zone = TimeZone.currentSystemDefault()
             val cards = withContext(Dispatchers.IO) {
-                store.readAll().filter { it.completed && it.startedAt.atZone(zone).toLocalDate() == date }
+                store.readAll().filter { it.completed && it.startedAt.toLocalDateTime(zone).date == date }
                     .sortedBy { it.startedAt }
                     .map { CardData(it, runCatching { plankStore.load(it.startedAt) }.getOrNull()) }
             }

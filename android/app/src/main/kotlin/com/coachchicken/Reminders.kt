@@ -20,9 +20,9 @@ import com.coachchicken.core.completedSessionTimes
 import com.coachchicken.core.currentStreak
 import com.coachchicken.core.nextSlot
 import com.coachchicken.core.shouldSend
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 
 /**
  * Whether reminders are on, kept in the app's private preferences. **On unless the person has turned them off** (or refused
@@ -60,8 +60,8 @@ object Reminders {
     fun schedule(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         if (!ReminderSettings(context).enabled) { am.cancel(pending(context, REQ_NEXT, ReminderSlot.MORNING, false)); return }
-        val (slot, at) = nextSlot(ZonedDateTime.now())
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending(context, REQ_NEXT, slot, false))
+        val (slot, at) = nextSlot(Clock.System.now(), TimeZone.currentSystemDefault())
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilliseconds(), pending(context, REQ_NEXT, slot, false))
     }
 
     /** A test: one nudge in a minute, whatever today's state, to check that it arrives with the phone locked. */
@@ -82,8 +82,8 @@ object Reminders {
 
     /** Shows the nudge for [slot] unless today's plank is done (or the streak saver has no streak to save); [force] skips that check. */
     fun fire(context: Context, slot: ReminderSlot, force: Boolean) {
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
+        val zone = TimeZone.currentSystemDefault()
+        val today = Clock.System.todayIn(zone)
         val streak = currentStreak(completedSessionTimes(SessionStore(context).readAll(), zone).keys, today)
         if (!force && !shouldSend(slot, streak)) return
         if (!notificationsAllowed(context)) return

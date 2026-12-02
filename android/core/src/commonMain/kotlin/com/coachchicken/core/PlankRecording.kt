@@ -1,7 +1,6 @@
 package com.coachchicken.core
 
-import java.time.Instant
-import java.util.Locale
+import kotlinx.datetime.Instant
 
 /**
  * One sampled moment of a plank, for replaying it later on the summary card.
@@ -90,7 +89,7 @@ object PlankRecordingCodec {
         }
     }
 
-    private fun f(v: Float, digits: Int) = "%.${digits}f".format(Locale.ROOT, v)
+    private fun f(v: Float, digits: Int) = formatFixed(v.toDouble(), digits)
 }
 
 /**

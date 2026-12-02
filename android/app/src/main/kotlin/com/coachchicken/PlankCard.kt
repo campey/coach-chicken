@@ -69,6 +69,7 @@ import com.coachchicken.core.Landmark
 import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PoseLog
 import java.time.ZoneId
+import kotlinx.datetime.toJavaInstant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -107,7 +108,7 @@ fun PlankCardView(data: CardData, modifier: Modifier = Modifier, active: Boolean
     val rec = data.recording
     val track = remember(rec) { rec?.let { CardTrack(it) } }
     val whenText = remember(data.record) {
-        DateTimeFormatter.ofPattern("HH:mm EEE dd MMM ''yy", Locale.getDefault()).format(data.record.startedAt.atZone(ZoneId.systemDefault()))
+        DateTimeFormatter.ofPattern("HH:mm EEE dd MMM ''yy", Locale.getDefault()).format(data.record.startedAt.toJavaInstant().atZone(ZoneId.systemDefault()))
     }
     Column(
         modifier.fillMaxWidth().border(2.dp, CGold, RoundedCornerShape(26.dp)).padding(8.dp),

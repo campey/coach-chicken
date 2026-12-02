@@ -1,9 +1,10 @@
 package com.coachchicken.core
 
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 data class SessionRecord(
     val exercise: String,
@@ -39,8 +40,8 @@ object SessionCsv {
 }
 
 /** Local start times of completed sessions, grouped by local day (in [zone]), each day's list sorted. */
-fun completedSessionTimes(records: List<SessionRecord>, zone: ZoneId): Map<LocalDate, List<LocalTime>> =
+fun completedSessionTimes(records: List<SessionRecord>, zone: TimeZone): Map<LocalDate, List<LocalTime>> =
     records.filter { it.completed }
-        .map { it.startedAt.atZone(zone) }
-        .groupBy({ it.toLocalDate() }, { it.toLocalTime() })
+        .map { it.startedAt.toLocalDateTime(zone) }
+        .groupBy({ it.date }, { it.time })
         .mapValues { (_, times) -> times.sorted() }

@@ -11,6 +11,10 @@ kotlin {
     iosSimulatorArm64()
 
     sourceSets {
+        commonMain.dependencies {
+            // dates and times on every platform; api, because SessionRecord, the calendar and the reminders expose its types
+            api("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

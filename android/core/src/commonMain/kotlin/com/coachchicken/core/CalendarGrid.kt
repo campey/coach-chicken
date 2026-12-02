@@ -1,9 +1,11 @@
 package com.coachchicken.core
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.temporal.TemporalAdjusters
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 data class CalendarDay(
     val date: LocalDate,
@@ -33,16 +35,16 @@ fun buildCalendar(
     weeks: Int = 5,
 ): List<List<CalendarDay>> {
     require(weeks > 0)
-    val thisWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
-    val first = thisWeekStart.minusWeeks((weeks - 1).toLong())
+    val thisWeekStart = today.minus(today.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY) // back to Sunday (ISO: Monday 1 .. Sunday 7)
+    val first = thisWeekStart.minus(weeks - 1, DateTimeUnit.WEEK)
     return (0 until weeks).map { w ->
         (0 until 7).map { d ->
-            val date = first.plusDays((w * 7 + d).toLong())
+            val date = first.plus(w * 7 + d, DateTimeUnit.DAY)
             CalendarDay(
                 date = date,
                 sessions = sessionsByDay[date].orEmpty(),
                 isToday = date == today,
-                isFuture = date.isAfter(today),
+                isFuture = date > today,
             )
         }
     }
@@ -57,8 +59,8 @@ data class Streak(val days: Int, val doneToday: Boolean)
  */
 fun currentStreak(trainedDays: Set<LocalDate>, today: LocalDate): Streak {
     val doneToday = today in trainedDays
-    var day = if (doneToday) today else today.minusDays(1)
+    var day = if (doneToday) today else today.minus(1, DateTimeUnit.DAY)
     var n = 0
-    while (day in trainedDays) { n++; day = day.minusDays(1) }
+    while (day in trainedDays) { n++; day = day.minus(1, DateTimeUnit.DAY) }
     return Streak(n, doneToday)
 }

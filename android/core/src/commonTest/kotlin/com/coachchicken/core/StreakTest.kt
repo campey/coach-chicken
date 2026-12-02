@@ -1,12 +1,14 @@
 package com.coachchicken.core
 
-import java.time.LocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StreakTest {
-    private val today = LocalDate.of(2026, 11, 4)
-    private fun days(vararg back: Int) = back.map { today.minusDays(it.toLong()) }.toSet()
+    private val today = LocalDate(2026, 11, 4)
+    private fun days(vararg back: Int) = back.map { today.minus(it, DateTimeUnit.DAY) }.toSet()
 
     @Test fun noTrainingIsNoStreak() = assertEquals(Streak(0, false), currentStreak(emptySet(), today))
 
