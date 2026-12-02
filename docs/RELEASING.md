@@ -92,6 +92,35 @@ the source package is not what Android sees, and renaming every file would be a 
 
 **Treat the application id as permanent from here.** Changing it again strands everyone's data behind a manual backup and restore.
 
+## The iPhone app: TestFlight
+
+The **iOS TestFlight** workflow (`.github/workflows/ios-testflight.yml`) builds the iPhone app, signs it and uploads it to
+TestFlight. It runs when `RELEASE` changes on `main` (the same commit as the Android release) and can be started by hand
+(Actions, iOS TestFlight, Run workflow). The version is the `RELEASE` tag without the `v`; the build number is the workflow's run
+number, which always rises, as TestFlight requires.
+
+Signing is Xcode's automatic signing through an **App Store Connect API key**: no certificates or profiles are stored. One-time setup:
+
+1. **Register the bundle ID** `ws.labs.aurafarm` (developer.apple.com: Certificates, Identifiers & Profiles, Identifiers, +, App IDs,
+   explicit). No capabilities are needed (the reminders are local notifications).
+2. **Create the app record** in App Store Connect (Apps, +, New App, iOS, bundle ID `ws.labs.aurafarm`, name Aura Farm).
+3. **Create an API key**: App Store Connect, Users and Access, Integrations, App Store Connect API, +. Give it the **Admin** role
+   (automatic signing creates the distribution certificate and profile in the cloud, which App Manager keys may not be allowed to
+   do). Download the `.p8` (it can only be downloaded once) and note the Key ID and the Issuer ID.
+4. **Add four repository secrets** (Settings, Secrets and variables, Actions):
+
+| Secret | |
+|---|---|
+| `APPLE_TEAM_ID` | developer.apple.com, Membership: the Team ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | the Issuer ID from step 3 |
+| `APP_STORE_CONNECT_KEY_ID` | the Key ID from step 3 |
+| `APP_STORE_CONNECT_API_KEY` | the `.p8` file, base64: `base64 -i AuthKey_XXXX.p8` |
+
+Without them the workflow says so and stops (it doesn't fail). Keep the `.p8` in the password manager; never commit it.
+
+After an upload Apple processes the build for a few minutes. Then, in App Store Connect, TestFlight: add testers (internal testers
+see it at once; external testers need Apple's quick beta review the first time). Testers install the **TestFlight** app and accept.
+
 ## If something goes wrong
 
 - *The workflow failed on the tests:* nothing is published. Fix on a branch, merge, and start again (change `RELEASE` to the same

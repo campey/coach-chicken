@@ -4,7 +4,7 @@ Orientation for AI coding assistants (and a quick read for people). It points at
 
 ## What this is
 
-**Aura Farm** (formerly Coach Chicken) is an Android app that watches you plank with the phone's camera (on-device MediaPipe Pose),
+**Aura Farm** (formerly Coach Chicken) is an Android and iPhone app that watches you plank with the phone's camera (on-device MediaPipe Pose),
 grades your form, times a 60 s hold, draws you as a gold skeleton in a field, and keeps a streak calendar. The mascot, a rubber chicken, is the coach.
 Kotlin, Jetpack Compose, CameraX. Start with [README.md](README.md), then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -13,6 +13,7 @@ Kotlin, Jetpack Compose, CameraX. Start with [README.md](README.md), then [docs/
 - `android/core`: Kotlin Multiplatform (the JVM target today; iOS targets from #7). Rules, maths, file formats. **No Android classes.** Unit tests (`gradle :core:test` runs the JVM ones).
 - `android/ui`: Compose Multiplatform, the screens and drawing shared with iOS (#7). No Android APIs in `commonMain`; platform bits are expect/actual.
 - `android/app`: Compose UI, CameraX, MediaPipe, sensors, notifications, files. Screenshot tests (Paparazzi).
+- `ios/`: the iPhone app's thin Swift host, the iOS camera + MediaPipe (`PoseCamera.swift`); XcodeGen `project.yml` + CocoaPods. Built only on macOS (CI).
 - `tools/`: Python (stdlib) generators for the icon, mascot and sounds. `docs/`: the documentation. `coach.py`: an old Python prototype, unused.
 
 ## Commands

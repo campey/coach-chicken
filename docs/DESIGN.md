@@ -145,6 +145,11 @@ What is **not** simple: the released APK declares the **`INTERNET`** and `ACCESS
 Google's component for sending usage telemetry. **We have not audited what, if anything, it sends.** The honest summary is "our code sends nothing, and a Google
 library we depend on holds the permission to".
 
+**On the iPhone** the same holds for our code (it makes no network requests; the camera picture is processed in memory and not stored),
+and the pose model is MediaPipe's for iOS (the `MediaPipeTasksVision` CocoaPod). **We have not audited what, if anything, that library
+sends either.** iOS has no Internet permission to remove, so the honest summary there is the same: our code sends nothing; a Google
+library we depend on is in the app. The App Store's privacy questions must be answered with that in mind.
+
 You can see this yourself: `aapt dump permissions app-release.apk`, and the merge report at
 `android/app/build/outputs/logs/manifest-merger-release-report.txt` says which library added each permission.
 

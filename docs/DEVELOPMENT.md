@@ -107,6 +107,31 @@ Two things to know:
   keystore from the `RELEASE_KEYSTORE_*` environment variables if they are set, otherwise with your debug key. A build from the CI
   release key will not install over a build from your own debug key (uninstall first, after a backup).
 
+## The iPhone app
+
+The iPhone app is a thin Swift host (`ios/`) around the shared Kotlin: `android/core` (rules, formats) and `android/ui` (every
+screen, the session logic, storage), built into one framework, `AuraFarmUI`. Native Swift does only what has to be native: the
+camera and MediaPipe pose detection (`ios/AuraFarm/PoseCamera.swift`). Everything else iOS-specific is Kotlin in `android/ui/src/iosMain`.
+
+On a Mac (Xcode, XcodeGen, CocoaPods, JDK 17, Gradle 8.14.3):
+
+```
+cd ios
+xcodegen generate     # makes AuraFarm.xcodeproj from project.yml (not committed)
+pod install           # MediaPipeTasksVision; makes AuraFarm.xcworkspace
+open AuraFarm.xcworkspace
+```
+
+The build's first phase runs `gradle :ui:embedAndSignAppleFrameworkForXcode`. To run it on your own iPhone, choose your team under
+Signing & Capabilities.
+
+**Without a Mac** (as in the cloud sessions this project is often worked on from), Kotlin/Native can't build the iOS targets, so:
+
+- `gradle :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata` checks that shared code uses no `java.*` or
+  Android API (the Android build can't tell: it sees the JVM). CI runs it too.
+- Everything iOS is built and tested in CI (`.github/workflows/ci.yml`, on every pull request): the shared tests on the iOS simulator,
+  then the app is built, launched on the simulator and screenshotted (the image is an artifact of the run, and a small copy is in the log).
+
 ## Generated assets (`tools/`)
 
 Standard library only. Run from anywhere.
