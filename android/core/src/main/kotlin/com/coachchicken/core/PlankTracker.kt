@@ -14,6 +14,12 @@ import kotlin.math.exp
  *  - Recovered: [smoothed] climbs back to [recoverAbove] (hysteresis: higher than [lapseBelow]); RECOVERED is
  *    raised if a warning had been given, so it can be silenced.
  *  - Stop: the lapse lasts [endGraceMs]; [lastEndedLostAtMs] is then when the plank was last held.
+ *  - Pause (only when the caller passes `holdOpen`, i.e. the plank has not reached its goal yet): instead of stopping,
+ *    PAUSED, and the plank waits [resumeWindowMs] for the form to come back. If [smoothed] recovers, RESUMED and the
+ *    plank carries on as if never lost; if not, ENDED, back-dated as above. Something in front of the camera can garble
+ *    the pose for longer than the grace while the person is still planking, and the pose model cannot tell: a real
+ *    0.6.3 run (cat_run.csv) had a cat in shot for ~3.6 s with confident but wrong joints (visibility 0.83-0.90), and
+ *    the 3 s grace ended the plank 50 ms before good frames came back.
  */
 class PlankTracker(
     private val startHoldMs: Long = 1_000,
@@ -23,8 +29,10 @@ class PlankTracker(
     private val startAbove: Float = 0.7f,
     private val lapseBelow: Float = 0.45f,
     private val recoverAbove: Float = 0.65f,
+    /** How long a paused plank waits for the form to come back. 5 s: covers the cat (back ~0.8 s after the grace ran out) with room to spare. */
+    val resumeWindowMs: Long = 5_000,
 ) {
-    enum class Event { STARTED, ENDED, WARNING, RECOVERED }
+    enum class Event { STARTED, ENDED, WARNING, RECOVERED, PAUSED, RESUMED }
 
     var active = false
         private set
@@ -43,8 +51,10 @@ class PlankTracker(
     private var lostSince: Long? = null
     private var warned = false
     private var awaitingFirstPlank = false
+    private var pausedSince: Long? = null
 
-    fun update(nowMs: Long, reading: PoseReading): Event? {
+    /** [holdOpen]: if the grace runs out, pause and wait for a comeback instead of ending (see the class comment). */
+    fun update(nowMs: Long, reading: PoseReading, holdOpen: Boolean = false): Event? {
         val inPlank = reading == PoseReading.PLANK
         val x = if (inPlank) 1f else 0f
         val previous = lastUpdateMs
@@ -84,6 +94,25 @@ class PlankTracker(
             return null
         }
 
+        val paused = pausedSince
+        if (paused != null) {
+            if (smoothed >= recoverAbove) {
+                pausedSince = null
+                lostSince = null
+                warned = false
+                return Event.RESUMED
+            }
+            if (nowMs - paused >= resumeWindowMs) {
+                active = false
+                lastEndedLostAtMs = lostSince
+                pausedSince = null
+                lostSince = null
+                warned = false
+                return Event.ENDED
+            }
+            return null
+        }
+
         if (lostSince == null) {
             if (smoothed < lapseBelow) {
                 lostSince = lastPlankAtMs ?: nowMs
@@ -98,6 +127,10 @@ class PlankTracker(
 
         val lost = lostSince
         if (lost != null) {
+            if (nowMs - lost >= endGraceMs && holdOpen) {
+                pausedSince = nowMs
+                return Event.PAUSED
+            }
             if (nowMs - lost >= endGraceMs) {
                 active = false
                 lastEndedLostAtMs = lost
@@ -124,7 +157,13 @@ class PlankTracker(
     }
 
     /** True while a lapse has been warned about and the plank hasn't yet recovered or ended. */
-    val isWarning: Boolean get() = active && warned && lostSince != null
+    val isWarning: Boolean get() = active && warned && lostSince != null && pausedSince == null
+
+    /** True while an unfinished plank is paused, waiting for the form to come back. */
+    val isPaused: Boolean get() = active && pausedSince != null
+
+    /** While paused: how long is left to get back into position (0 when not paused). */
+    fun resumeLeftMs(nowMs: Long): Long = pausedSince?.let { (resumeWindowMs - (nowMs - it)).coerceAtLeast(0) } ?: 0L
 
     /** How long the current lapse has lasted (0 when the plank is fine). */
     fun lapseMs(nowMs: Long): Long = lostSince?.let { nowMs - it } ?: 0L
@@ -145,5 +184,6 @@ class PlankTracker(
         lostSince = null
         warned = false
         awaitingFirstPlank = false
+        pausedSince = null
     }
 }

@@ -48,7 +48,7 @@ class PoseAnalyzer(
                 Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
 
             val result = lm.detectForVideo(BitmapImageBuilder(upright).build(), ts)
-            val points = result.landmarks().firstOrNull()?.map { Landmark(it.x(), it.y(), it.visibility().orElse(0f)) }
+            val points = result.landmarks().firstOrNull()?.map { Landmark(it.x(), it.y(), it.visibility().orElse(0f), it.presence().orElse(0f)) }
             onResult(points, upright.width.toFloat() / upright.height)
         } catch (t: Throwable) {
             Log.w(TAG, "Pose analysis failed", t)

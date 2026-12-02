@@ -41,6 +41,16 @@ class PoseLogTest {
         assertTrue(rows(log).single().startsWith("500,PLANKING,OK,0.00,0.00,0.42,1.000,"), rows(log).single())
     }
 
+    @Test fun theLowestPresenceIsLoggedAfterTheLowestVisibility() {
+        val log = PoseLog()
+        val p = pose().toMutableList().also { it[23] = Landmark(0.50f, 0.54f, visibility = 0.9f, presence = 0.37f) }
+        log.addFrame(0, "PLANKING", p, 1f, PlankGrade.OK)
+        val header = log.render().lines().first { it.startsWith("t_ms,") }.split(',')
+        val row = rows(log).single().split(',')
+        assertEquals("0.37", row[header.indexOf("min_pres")], rows(log).single())
+        assertEquals(header.indexOf("min_vis") + 1, header.indexOf("min_pres"))
+    }
+
     @Test fun framesAreThrottled() {
         val log = PoseLog(minIntervalMs = 250)
         listOf(0L, 100L, 249L, 250L, 400L, 520L).forEach { log.addFrame(it, "IDLE", pose(), 1f, PlankGrade.NOT_PLANK) }

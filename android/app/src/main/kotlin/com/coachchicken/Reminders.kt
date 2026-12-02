@@ -24,12 +24,18 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Whether reminders are on, kept in the app's private preferences. Off until the person turns them on. */
+/**
+ * Whether reminders are on, kept in the app's private preferences. **On unless the person has turned them off** (or refused
+ * the notification permission, which turns them off here too). [askedForPermission] makes sure the permission is only asked for once on its own.
+ */
 class ReminderSettings(context: Context) {
     private val prefs = context.getSharedPreferences("reminder", Context.MODE_PRIVATE)
     var enabled: Boolean
-        get() = prefs.getBoolean("enabled", false)
+        get() = prefs.getBoolean("enabled", true)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
+    var askedForPermission: Boolean
+        get() = prefs.getBoolean("asked", false)
+        set(v) = prefs.edit().putBoolean("asked", v).apply()
 }
 
 /**
@@ -89,25 +95,43 @@ object Reminders {
         )
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setLargeIcon(chickenBitmap(context))
+            .setLargeIcon(chickenHeadBitmap(context, (64 * context.resources.displayMetrics.density).toInt()))
             .setContentTitle(text.title)
             .setContentText(text.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text.body))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        context.getSystemService(NotificationManager::class.java).notify(slot.ordinal + 1, n)
+        context.getSystemService(NotificationManager::class.java).notify(notificationId(slot), n)
     }
 
-    private fun chickenBitmap(context: Context): Bitmap? {
-        val d = ContextCompat.getDrawable(context, R.drawable.ic_chicken) ?: return null
-        val h = (128 * context.resources.displayMetrics.density).toInt().coerceAtMost(256)
-        val w = h * 56 / 110
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, w, h)
-        d.draw(Canvas(bmp))
-        return bmp
+    /** Each slot has its own notification id, so one nudge replaces the last of the same slot and they can be taken down by id. */
+    private fun notificationId(slot: ReminderSlot) = slot.ordinal + 1
+
+    /** Takes down any nudges still showing: once today's plank is done they have nothing left to say. */
+    fun clearShown(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        ReminderSlot.entries.forEach { nm.cancel(notificationId(it)) }
     }
+
+}
+
+/**
+ * The chicken's head on his purple, as a circle: the picture on the right of a notification. (The full-length chicken was
+ * drawn into a tall bitmap that the shade cropped, cutting him off.) The head shot is drawn on a 108-unit canvas for an
+ * adaptive icon whose visible circle is the middle 72 units, so that part is what fills the bitmap.
+ */
+internal fun chickenHeadBitmap(context: Context, sizePx: Int): Bitmap? {
+    val d = ContextCompat.getDrawable(context, R.drawable.ic_chicken_head) ?: return null
+    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val r = sizePx / 2f
+    canvas.clipPath(android.graphics.Path().apply { addCircle(r, r, r, android.graphics.Path.Direction.CW) })
+    canvas.drawColor(ContextCompat.getColor(context, R.color.ic_launcher_background))
+    val s = sizePx / 72f
+    d.setBounds((-18 * s).toInt(), (-18 * s).toInt(), (90 * s).toInt(), (90 * s).toInt())
+    d.draw(canvas)
+    return bmp
 }
 
 /** The alarm going off: show the nudge, then set the next one. */
