@@ -156,7 +156,7 @@ fun plankMetrics(
     val s = j.shoulder; val e = j.elbow; val h = j.hip; val lowerPoint = j.lower
     fun px(l: Landmark) = l.x * aspect
     val torso = hypot((px(s) - px(h)).toDouble(), (s.y - h.y).toDouble())
-    val bodyAngle = Math.toDegrees(atan2(abs(lowerPoint.y - s.y).toDouble(), abs(px(lowerPoint) - px(s)).toDouble()))
+    val bodyAngle = atan2(abs(lowerPoint.y - s.y).toDouble(), abs(px(lowerPoint) - px(s)).toDouble()) * RAD_TO_DEG
     val hipAngle = if (j.lowerCode == 'H') 180.0 else angleAt(px(h), h.y, px(s), s.y, px(lowerPoint), lowerPoint.y)
     val kneeLine = j.knee?.let { angleAt(px(h), h.y, px(s), s.y, px(it), it.y) }
     return PlankMetrics(
@@ -224,6 +224,8 @@ private fun angleAt(vx: Float, vy: Float, ax: Float, ay: Float, bx: Float, by: F
     val wx = (bx - vx).toDouble(); val wy = (by - vy).toDouble()
     val denom = hypot(ux, uy) * hypot(wx, wy)
     if (denom < 1e-9) return 0.0
-    return Math.toDegrees(acos(((ux * wx + uy * wy) / denom).coerceIn(-1.0, 1.0)))
+    return acos(((ux * wx + uy * wy) / denom).coerceIn(-1.0, 1.0)) * RAD_TO_DEG
 }
 
+/** Radians to degrees: the same constant as java.lang.Math.toDegrees, so results are identical on every platform. */
+private const val RAD_TO_DEG = 180.0 / kotlin.math.PI

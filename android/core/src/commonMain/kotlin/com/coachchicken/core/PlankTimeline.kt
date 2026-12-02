@@ -18,7 +18,7 @@ class PlankTimeline(
     /** Cues that fall in the half-open interval (prevMs, nowMs]. */
     fun cuesBetween(prevMs: Long, nowMs: Long): List<Cue> {
         val cues = mutableListOf<Cue>()
-        var t = (Math.floorDiv(prevMs, loudEveryMs) + 1) * loudEveryMs
+        var t = (prevMs.floorDiv(loudEveryMs) + 1) * loudEveryMs
         while (t <= nowMs && t < durationMs) {
             cues += Cue.LOUD_CLUCK
             t += loudEveryMs
