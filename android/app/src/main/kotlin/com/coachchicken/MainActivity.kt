@@ -94,6 +94,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
     private val vm: CoachViewModel by viewModels()
+    private val coach get() = vm.coach
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,19 +104,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
-                    val state by vm.state.collectAsStateWithLifecycle()
+                    val state by coach.state.collectAsStateWithLifecycle()
                     val context = LocalContext.current
                     val clipboard = LocalClipboardManager.current
                     // The session opens either way; without camera permission only the buttons work.
                     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                        vm.openSession(camera = granted)
+                        coach.openSession(camera = granted)
                     }
                     val onStartSession = {
                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                        if (granted) vm.openSession(camera = true) else askCamera.launch(Manifest.permission.CAMERA)
+                        if (granted) coach.openSession(camera = true) else askCamera.launch(Manifest.permission.CAMERA)
                     }
                     val copyLog: (() -> Unit)? =
-                        if (vm.hasPoseLog()) ({ clipboard.setText(AnnotatedString(vm.poseLogText())) }) else null
+                        if (coach.hasPoseLog()) ({ clipboard.setText(AnnotatedString(coach.poseLogText())) }) else null
 
                     var lore by rememberSaveable { mutableStateOf(false) }
                     var showReminders by rememberSaveable { mutableStateOf(false) }
@@ -132,7 +133,7 @@ class MainActivity : ComponentActivity() {
                                 { r -> if (r == null) "That file is not an Aura Farm backup" else "Restored ${r.sessionsAdded} planks (${r.replaysAdded} replays)" },
                                 { "The restore failed: ${it.message}" },
                             )
-                            vm.reloadHome()
+                            coach.reloadHome()
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         }
                     }
@@ -170,15 +171,15 @@ class MainActivity : ComponentActivity() {
                     if (lore) {
                         LoreScreen { lore = false }
                     } else if (day != null) {
-                        DayScreen(day, vm::closeDay)
+                        DayScreen(day, coach::closeDay)
                     } else when (state.phase) {
                         Phase.READY, Phase.PLANKING -> SessionScreen(
                             state = state,
-                            onPose = vm::onPose,
-                            onStartPlank = vm::startPlank,
-                            onEnd = { vm.endPlank() },
-                            onClose = vm::closeSession,
-                            onFlip = vm::flipCamera,
+                            onPose = coach::onPose,
+                            onStartPlank = coach::startPlank,
+                            onEnd = { coach.endPlank() },
+                            onClose = coach::closeSession,
+                            onFlip = coach::flipCamera,
                             onCopyLog = copyLog,
                             camera = { front, m, onPose -> AndroidCamera(front, m, onPose) },
                         )
@@ -189,10 +190,10 @@ class MainActivity : ComponentActivity() {
                             onBackup = { exportBackup.launch("aura-farm-backup-${LocalDate.now()}.zip") },
                             onRestore = { restoreBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                             onIssues = { uriHandler.openUri(ISSUES_URL) },
-                        ) { vm.openDay(it.date) }
+                        ) { coach.openDay(it.date) }
                         Phase.DONE -> {
                             val card = state.card ?: CardData(SessionRecord("plank", kotlinx.datetime.Clock.System.now(), state.elapsedMs, true), null)
-                            DoneFlow(card, vm::dismissDone)
+                            DoneFlow(card, coach::dismissDone)
                         }
                     }
                 }
@@ -203,6 +204,6 @@ class MainActivity : ComponentActivity() {
     // Leaving the foreground winds the session up (no foreground service yet). Rotating is not leaving.
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) vm.onAppStopped()
+        if (!isChangingConfigurations) coach.onAppStopped()
     }
 }

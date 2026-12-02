@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
-      - run: gradle -p android :core:test
+      - run: gradle -p android :core:test :ui:testDebugUnitTest
       # Shared code compiled against the pure Kotlin library: catches java.*/Android calls in commonMain without a Mac.
       - run: gradle -p android :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata
 
@@ -47,4 +47,4 @@ jobs:
       # Only the core module: the app is Android. commonTest runs on the iOS simulator; jvmTest-only tests (fixtures) don't.
       - run: gradle -p android :core:iosSimulatorArm64Test :core:compileKotlinIosArm64
       # The shared Compose UI, compiled for iOS (the Android side is built by the Android app).
-      - run: gradle -p android :ui:compileKotlinIosSimulatorArm64 :ui:compileKotlinIosArm64
+      - run: gradle -p android :ui:iosSimulatorArm64Test :ui:compileKotlinIosArm64

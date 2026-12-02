@@ -84,7 +84,7 @@ object Reminders {
     fun fire(context: Context, slot: ReminderSlot, force: Boolean) {
         val zone = TimeZone.currentSystemDefault()
         val today = Clock.System.todayIn(zone)
-        val streak = currentStreak(completedSessionTimes(SessionStore(context).readAll(), zone).keys, today)
+        val streak = currentStreak(completedSessionTimes(SessionStore(AndroidFiles(context)).readAll(), zone).keys, today)
         if (!force && !shouldSend(slot, streak)) return
         if (!notificationsAllowed(context)) return
         ensureChannel(context)
