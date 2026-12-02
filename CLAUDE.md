@@ -55,6 +55,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main
    ```
    `.worktrees/` is git-ignored. Work and run Gradle inside the worktree; several pieces of work can then run side by side.
+   A new worktree has no `android/local.properties` (git-ignored; it holds `sdk.dir`): copy it from the main checkout, or Gradle can't find the Android SDK.
 3. **A draft pull request straight away**, titled like the issue, body starting `Closes #<n>`, so the work is visible from the start.
    GitHub needs one commit to open a pull request: make the first commit a real one (a failing test, a plan in the docs, the first change), never an empty commit.
 4. **Then work, in the open**: test first on real data (rule 2), the docs in the same change (rule 8), small commits.
