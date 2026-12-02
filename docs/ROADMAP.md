@@ -12,7 +12,7 @@ These change what gets built, and only the maintainer can make them:
    MIT or Apache-2.0 (permissive), or GPL-3.0 (changes must stay open). Not chosen yet.
 2. **The next exercise (or two), and timed or counted.** The plank is a timed hold. Push-ups or squats are *reps* and need a different
    kind of timeline and card. See *Next*.
-3. **Google Play?** Sideloaded APKs from GitHub work today. Play needs the application id to be final (it now is: `com.aurafarm`), a
+3. **Google Play?** Sideloaded APKs from GitHub work today. Play needs the application id to be final (it now is: `ws.labs.aurafarm`, matching iOS), a
    privacy policy, a current target SDK, Play App Signing (which changes how the key is held), and a store listing.
 4. **The repository's name.** It is still `coach-chicken`. Renaming it to `aura-farm` keeps old links working (GitHub redirects); the
    app's "Log an issue" link would follow the redirect.

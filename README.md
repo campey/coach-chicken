@@ -20,7 +20,7 @@ and there are no accounts. (One honest caveat about the Internet permission is i
 Download `aura-farm-vX.Y.Z.apk` from the [latest release](https://github.com/campey/coach-chicken/releases/latest) and open
 it on an Android phone (8.0 or newer, 64-bit ARM). Android will ask you to allow installing from your browser or file manager.
 
-**Coming from Coach Chicken (v0.5 and earlier)?** Aura Farm is a different app to Android (new package `com.aurafarm`), so it
+**Coming from an earlier version with a different package?** Coach Chicken (v0.5 and earlier, `com.coachchicken`) and Aura Farm v0.6-v0.7 (`com.aurafarm`) are different apps to Android from today's (`ws.labs.aurafarm`), so it
 installs *next to* the old one rather than over it. To bring your planks with you: in the old app open the menu and tap
 **Back up data**, install Aura Farm, open its menu and tap **Restore data**, then uninstall the old app so you don't get
 reminders twice. See [docs/RELEASING.md](docs/RELEASING.md#the-package-name-change) for the detail.

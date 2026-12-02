@@ -75,22 +75,26 @@ over it after publishing. Making the workflow use the notes file automatically i
 
 ## The package name change
 
-Up to v0.5.0 the app was **Coach Chicken**, application id `com.coachchicken`. From v0.6.0 it is **Aura Farm**, application id
-**`com.aurafarm`**.
+The application id has changed twice:
 
-Android identifies an app by its application id, so Aura Farm is a *different app* to Android: it installs next to Coach
-Chicken instead of replacing it, has its own empty storage, and cannot read the old app's files. The way across is the backup
-that already existed:
+| Versions | App | Application id |
+|---|---|---|
+| up to v0.5 | Coach Chicken | `com.coachchicken` |
+| v0.6-v0.7 | Aura Farm | `com.aurafarm` |
+| from the release after v0.7 | Aura Farm | **`ws.labs.aurafarm`**: the maintainer's domain (`labs.ws`) reversed, the same as the iOS bundle ID ([#11](https://github.com/campey/coach-chicken/issues/11)) |
 
-1. In Coach Chicken: menu, **Back up data**, and save the zip.
-2. Install Aura Farm.
-3. In Aura Farm: menu, **Restore data**, and choose the zip. It merges and never overwrites.
-4. Check the calendar, then uninstall Coach Chicken (otherwise both apps send reminders).
+Android identifies an app by its application id, so each change makes a *different app* to Android: it installs next to the old
+one instead of replacing it, has its own empty storage, and cannot read the old app's files. The way across is the backup:
+
+1. In the old app: menu, **Back up data**, and save the zip.
+2. Install the new one.
+3. In the new one: menu, **Restore data**, and choose the zip. It merges and never overwrites.
+4. Check the calendar, then uninstall the old app (otherwise both apps send reminders).
 
 Backups from every earlier version restore (the format did not change). The Kotlin package in the source is still `com.coachchicken`:
 the source package is not what Android sees, and renaming every file would be a large change for no user-visible benefit.
 
-**Treat the application id as permanent from here.** Changing it again strands everyone's data behind a manual backup and restore.
+**Treat the application id as permanent from here**, above all once the app is on Google Play, where it can never change. Changing it again strands everyone's data behind a manual backup and restore.
 
 ## If something goes wrong
 

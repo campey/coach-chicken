@@ -116,5 +116,5 @@ via MediaPipe; see [DESIGN.md](DESIGN.md#privacy). The model file (`pose_landmar
 - arm64 only (`abiFilters`): MediaPipe's native libraries are large, so **x86 emulators cannot run the app**.
 - `isMinifyEnabled = false`: MediaPipe and CameraX use reflection, and a 30 MB sideloaded APK is fine.
 - Kotlin and Gradle versions are pinned in `android/build.gradle.kts`; dependency versions in `android/app/build.gradle.kts`.
-- The Kotlin package is still `com.coachchicken` (the old name); the *application id* is `com.aurafarm`. They are different things
+- The Kotlin package is still `com.coachchicken` (the old name); the *application id* is `ws.labs.aurafarm` (the same as the iOS bundle ID). They are different things
   and only the application id is what Android sees. See [RELEASING.md](RELEASING.md#the-package-name-change).
