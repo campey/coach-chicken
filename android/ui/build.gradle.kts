@@ -22,6 +22,11 @@ kotlin {
     }
 
     sourceSets {
+        // iOS code talks to UIKit, Foundation and AVFoundation through Kotlin/Native interop, which is marked experimental
+        matching { it.name.startsWith("ios") }.configureEach {
+            languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi")
+            languageSettings.optIn("kotlinx.cinterop.BetaInteropApi")
+        }
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)

@@ -97,7 +97,7 @@ private class IosApp(private val cam: IosCamera?) {
 
         override fun restoreBackup(onRestored: () -> Unit) {
             val p = RestorePicker { url ->
-                val data = platform.Foundation.NSData.dataWithContentsOfURL(url)
+                val data: platform.Foundation.NSData? = platform.Foundation.NSData(contentsOfURL = url)
                 val result = data?.let { backups.restore(it.toByteArray()) }
                 onRestored()
                 showMessage(if (result == null) "That file is not an Aura Farm backup" else "Restored ${result.sessionsAdded} planks (${result.replaysAdded} replays)")
