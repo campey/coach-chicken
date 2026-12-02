@@ -87,8 +87,9 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         lastTimestamp = timestamp
         let aspect = Float(CVPixelBufferGetWidth(pixels)) / Float(CVPixelBufferGetHeight(pixels))
         guard let result = try? landmarker.detect(videoFrame: image, timestampInMilliseconds: timestamp) else { return }
-        let landmarks: [Landmark]? = result.landmarks.first.map { pose in
-            pose.map { Landmark(x: $0.x, y: $0.y, visibility: $0.visibility?.floatValue ?? 0, presence: $0.presence?.floatValue ?? 0) }
+        // CoreLandmark is the shared Kotlin Landmark (core module); MediaPipe has its own Landmark type
+        let landmarks: [CoreLandmark]? = result.landmarks.first.map { pose in
+            pose.map { CoreLandmark(x: $0.x, y: $0.y, visibility: $0.visibility?.floatValue ?? 0, presence: $0.presence?.floatValue ?? 0) }
         }
         sink.deliver(landmarks: landmarks, aspect: aspect)
     }
