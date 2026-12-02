@@ -43,7 +43,28 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    file format is [DATA.md](docs/DATA.md); the release process is [RELEASING.md](docs/RELEASING.md); a user-visible change is [CHANGELOG.md](CHANGELOG.md).
 9. **Do not claim "no network" or "nothing leaves the phone"** anywhere. Our code makes no requests, but the APK holds the Internet permission through a MediaPipe dependency ([docs/DESIGN.md](docs/DESIGN.md#privacy)).
 10. **Do not invent lore.** The mascot's story is in [docs/DESIGN.md](docs/DESIGN.md#brand); an invented line was removed once.
-11. Open a pull request only when asked.
+11. **Follow the workflow below**: every piece of work starts as an issue, gets its own branch and worktree, and is a draft pull request from the first commit. Never merge, and never mark a pull request ready, without the maintainer's go-ahead.
+
+## Workflow
+
+1. **Issue first.** Open a GitHub issue that says what and why, the plan as a checklist, what is needed from the maintainer, and open questions.
+   Steers from the maintainer go into the issue (quoted), so the issue stays the record. Even a docs-only change, like this workflow, gets one.
+2. **A branch in its own worktree**, named `<issue number>-<short-slug>`, from the latest `main`:
+   ```
+   git fetch origin main
+   git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main
+   ```
+   `.worktrees/` is git-ignored. Work and run Gradle inside the worktree; several pieces of work can then run side by side.
+   A new worktree has no `android/local.properties` (git-ignored; it holds `sdk.dir`): copy it from the main checkout, or Gradle can't find the Android SDK.
+3. **A draft pull request straight away**, titled like the issue, body starting `Closes #<n>`, so the work is visible from the start.
+   GitHub needs one commit to open a pull request: make the first commit a real one (a failing test, a plan in the docs, the first change), never an empty commit.
+4. **Then work, in the open**: test first on real data (rule 2), the docs in the same change (rule 8), small commits.
+   - **Push to the branch as you go** (each working step, not one big push at the end), so others can watch it and comment.
+   - **Keep posting on the issue**: a short comment when something lands (what, how it was checked), when the plan changes, and when you are
+     blocked or need something from the maintainer. Tick the issue's checklist as items land. The issue is where the conversation lives;
+     the pull request is where the code is reviewed.
+5. **Done**: say so on the issue and the pull request, with what was checked and what was not (on a phone, in CI). The maintainer marks it ready and merges;
+   releases are cut from `main` (rule 6). Afterwards remove the worktree: `git worktree remove .worktrees/<n>-<slug>`.
 
 ## Things that have bitten before, or nearly did
 
