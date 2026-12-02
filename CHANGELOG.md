@@ -6,6 +6,9 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+### Changed
+- **New application id: `ws.labs.aurafarm`** (was `com.aurafarm`), the same as the iOS app's. To Android this is a new app: it installs next to the old one. Back up in the old app, restore in the new one, then uninstall the old one.
+
 ## [0.7.0] - 2026-12-02
 
 A resume window for interrupted planks, reminders on by default, a new home menu.

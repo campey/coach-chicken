@@ -14,7 +14,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.aurafarm"
+        applicationId = "ws.labs.aurafarm" // was com.aurafarm (v0.6-v0.7) and com.coachchicken (to v0.5); see RELEASING.md
         minSdk = 26
         targetSdk = 35
         // CI passes these from the release tag: -PversionName=0.7.0 -PversionCode=700 (major*10000 + minor*100 + patch).

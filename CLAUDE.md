@@ -34,7 +34,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    at the end of every plank while all the tests passed. Do not render CameraX; pull the UI into a composable that takes plain state.
 4. **Never break old data.** File formats are in [docs/DATA.md](docs/DATA.md). New fields are optional with a default; old rows keep loading; the
    backup zip is a promise to the user.
-5. **Do not change the application id (`com.aurafarm`).** It strands everyone's data. The Kotlin package `com.coachchicken` is the old name and
+5. **Do not change the application id (`ws.labs.aurafarm`, matching the iOS bundle ID).** It strands everyone's data: it has changed twice (`com.coachchicken`, then `com.aurafarm`), each time costing every user a backup and restore. The Kotlin package `com.coachchicken` is the old name and
    is not what Android sees; leave it.
 6. **Do not edit the `RELEASE` file on a branch**: a change to it on any branch starts a release. Releases are cut from `main` ([docs/RELEASING.md](docs/RELEASING.md)).
 7. **Never commit** signing keys or passwords, logs or backups from real people, videos, or anything personal. `.gitignore` excludes `*.csv` except
