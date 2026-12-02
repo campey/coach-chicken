@@ -1,0 +1,46 @@
+name: CI
+
+# Runs on every pull request (drafts too) and on demand. The JVM job is the fast check; the iOS job is the only place
+# the iOS targets of `core` are built and tested, because Kotlin/Native can't build them on Linux.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jvm:
+    name: Core tests (JVM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - run: gradle -p android :core:test
+
+  ios-core:
+    name: Core on iOS (build and simulator tests)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
+      # Only the core module: the app is Android. commonTest runs on the iOS simulator; jvmTest-only tests (fixtures) don't.
+      - run: gradle -p android :core:iosSimulatorArm64Test :core:compileKotlinIosArm64
