@@ -1,10 +1,12 @@
 # Architecture
 
-Aura Farm is one Android app (`android/app`) on top of one plain-Kotlin library (`android/core`).
+Aura Farm is one Android app (`android/app`) on top of one Kotlin Multiplatform library (`android/core`).
 
 ```
 android/
-  core/   plain Kotlin/JVM, no Android classes: the rules, the maths and the file formats. Unit tested on the JVM.
+  core/   Kotlin Multiplatform, no Android classes: the rules, the maths and the file formats. Unit tested on the JVM.
+          Targets: jvm (used by the app), iosArm64 and iosSimulatorArm64 (built on macOS only; issue #7).
+          Code still using java.* sits in jvmMain while it moves to commonMain.
   app/    Android: Compose UI, CameraX, MediaPipe, sensors, notifications, files. Screenshot tested on the JVM.
 tools/    Python scripts that generate the mascot, the launcher icon and the placeholder sounds
 docs/     these documents
