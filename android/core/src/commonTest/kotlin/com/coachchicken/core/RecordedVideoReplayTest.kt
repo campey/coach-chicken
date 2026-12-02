@@ -17,7 +17,7 @@ class RecordedVideoReplayTest {
     private data class Frame(val tMs: Long, val landmarks: List<Landmark>?)
 
     private fun frames(): List<Frame> {
-        val text = javaClass.getResourceAsStream("/plank_video_landmarks.csv")!!.bufferedReader().readText()
+        val text = readFixture("plank_video_landmarks.csv")
         return text.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.drop(1).map { line ->
             val v = line.split(',')
             val l = MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }

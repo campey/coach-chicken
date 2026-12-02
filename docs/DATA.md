@@ -110,5 +110,5 @@ on the screen, and the yaw, pitch and roll the scene is using; commas in these n
 - New header keys must be optional, with a safe default. `scene` is the model: missing or unknown reads as `farm`.
 - A recording that cannot be parsed returns null and is skipped; one bad file must never stop the others loading.
 - The backup zip is a promise to the user. Test any change against `BackupTest`, and against a real backup if you have one.
-- The real recordings used as test fixtures (`android/core/src/jvmTest/resources`, `android/app/src/test/resources/run.txt`) are
+- The real recordings used as test fixtures (`android/core/src/commonTest/resources`, `android/app/src/test/resources/run.txt`) are
   kept in their original form on purpose: they prove old data still loads.

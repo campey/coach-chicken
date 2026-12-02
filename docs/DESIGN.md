@@ -41,7 +41,7 @@ Principles, as they have shown up in decisions so far:
    away and it ends, back-dated as above. Why: something in front of the camera garbles the pose in a way that looks just like getting up.
    A real run had a cat walk through for about 3.6 s while the plank was held; MediaPipe fitted a confident kneeling body through the cat
    (visibility 0.83-0.90, higher than during the good plank), and the 3 s grace ended the plank 50 ms before good frames came back
-   (`core/src/jvmTest/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
+   (`core/src/commonTest/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
    A plank past 60 s still ends after 3 s, so the win is not delayed.
 5. **The win.** A golden egg pops in the field and a banner slides in. Then the screen turns portrait and the plank card is shown, with Share
    and Done.

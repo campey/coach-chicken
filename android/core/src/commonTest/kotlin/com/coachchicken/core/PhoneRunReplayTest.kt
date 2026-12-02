@@ -18,7 +18,7 @@ class PhoneRunReplayTest {
     private val lapseStarts = mutableListOf<Long>()
 
     init {
-        val lines = javaClass.getResourceAsStream("/phone_run1_verdicts.csv")!!.bufferedReader().readLines()
+        val lines = readFixture("phone_run1_verdicts.csv").lines()
             .filter { it.isNotBlank() && !it.startsWith("#") }.drop(1)
         var tracker = PlankTracker()
         val out = mutableListOf<Out>()

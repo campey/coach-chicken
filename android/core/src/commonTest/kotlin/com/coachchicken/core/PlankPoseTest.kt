@@ -306,7 +306,7 @@ class AllFoursTest {
 class KneesDownRunTest {
     private class Row(val t: Long, val logged: String, val lms: List<Landmark>)
 
-    private val rows: List<Row> = javaClass.classLoader!!.getResource("knees_down_run.csv")!!.readText().lines().filter { it.isNotBlank() }.map { line ->
+    private val rows: List<Row> = readFixture("knees_down_run.csv").lines().filter { it.isNotBlank() }.map { line ->
         val f = line.split(',')
         val v = f.drop(14).map { it.toFloat() }
         val lms = MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }

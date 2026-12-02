@@ -28,7 +28,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
 ## Rules of the house
 
 1. **Decisions go in `core` with a test; drawing, playing, scheduling and storing go in `app`.** If a rule is hard to test, it is in the wrong place.
-2. **Test first, on real data.** The form checks were tuned on real recordings; those are fixtures (`android/core/src/jvmTest/resources`). Write the failing
+2. **Test first, on real data.** The form checks were tuned on real recordings; those are fixtures (`android/core/src/commonTest/resources`). Write the failing
    test from real rows, then change the limit, then run all of `:core:test`. Put the data you used in the comment on the threshold.
 3. **Every new screen or animation gets a screenshot test that renders its first and zero states.** A zero-radius gradient once crashed a phone
    at the end of every plank while all the tests passed. Do not render CameraX; pull the UI into a composable that takes plain state.

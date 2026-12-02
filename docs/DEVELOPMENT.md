@@ -37,8 +37,9 @@ The rule of the codebase: **decisions go in `android/core` with a test; drawing,
 
 ### Unit tests (`core`)
 
-`gradle :core:test`. Many of them **replay real recordings** instead of hand-made poses: they are the reason the form checks can be
-changed without fear. The fixtures live in `android/core/src/jvmTest/resources/` (and `android/app/src/test/resources/run.txt`):
+`gradle :core:test` runs them on the JVM; CI also runs the shared ones on the iOS simulator (`:core:iosSimulatorArm64Test`, macOS only). Tests that need no platform API go in `commonTest`. Many of them **replay real recordings** instead of hand-made poses: they are the reason the form checks can be
+changed without fear. The fixtures live in `android/core/src/commonTest/resources/` (and `android/app/src/test/resources/run.txt`). A Gradle task
+(`generateFixtures`) compiles them into the test code, so a test reads one with `readFixture("name.csv")` on every platform; add a file and it is picked up:
 
 | Fixture | What it is |
 |---|---|

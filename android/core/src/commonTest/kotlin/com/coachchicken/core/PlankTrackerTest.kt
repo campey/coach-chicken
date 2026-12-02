@@ -247,7 +247,7 @@ class PlankTrackerTest {
  * The 3 s grace ended it 50 ms before good frames came back; the resume window must carry it on instead.
  */
 class CatRunReplayTest {
-    private val rows: List<Pair<Long, PoseReading>> = javaClass.classLoader!!.getResource("cat_run.csv")!!.readText().lines()
+    private val rows: List<Pair<Long, PoseReading>> = readFixture("cat_run.csv").lines()
         .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("t_ms") }
         .map { line ->
             val f = line.split(',')
