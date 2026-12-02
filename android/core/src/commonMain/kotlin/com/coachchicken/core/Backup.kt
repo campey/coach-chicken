@@ -1,11 +1,5 @@
 package com.coachchicken.core
 
-import java.io.InputStream
-import java.io.OutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
-
 /** What a backup file holds: the session log and each plank's replay, as text. */
 data class BackupContents(val sessionsCsv: String, val planks: Map<String, String>)
 
@@ -18,28 +12,26 @@ object Backup {
     private const val PLANKS_DIR = "planks/"
     private val plankName = Regex("""^\d{1,16}\.txt$""")
 
-    fun write(contents: BackupContents, appVersion: String, out: OutputStream) {
-        ZipOutputStream(out).use { zip ->
-            fun put(name: String, text: String) { zip.putNextEntry(ZipEntry(name)); zip.write(text.toByteArray()); zip.closeEntry() }
-            put("about.txt", "Aura Farm backup, app $appVersion.\nRestore it from the app's menu; it merges, it never removes what is already there.\n")
-            put(SESSIONS, contents.sessionsCsv)
-            contents.planks.forEach { (name, text) -> if (plankName.matches(name)) put(PLANKS_DIR + name, text) }
-        }
+    /** The backup file's bytes. */
+    fun encode(contents: BackupContents, appVersion: String): ByteArray {
+        val entries = ArrayList<Zip.Entry>()
+        fun put(name: String, text: String) { entries += Zip.Entry(name, text.encodeToByteArray()) }
+        put("about.txt", "Aura Farm backup, app $appVersion.\nRestore it from the app's menu; it merges, it never removes what is already there.\n")
+        put(SESSIONS, contents.sessionsCsv)
+        contents.planks.forEach { (name, text) -> if (plankName.matches(name)) put(PLANKS_DIR + name, text) }
+        return Zip.write(entries)
     }
 
-    /** Null if [input] is not a backup (no session log and no replays). Entries with unexpected names are ignored. */
-    fun read(input: InputStream): BackupContents? {
+    /** Null if [bytes] is not a backup (not a zip, or no session log and no replays). Entries with unexpected names are ignored. */
+    fun decode(bytes: ByteArray): BackupContents? {
+        val entries = try { Zip.read(bytes) } catch (e: Zip.FormatException) { return null }
         var sessions: String? = null
         val planks = LinkedHashMap<String, String>()
-        ZipInputStream(input).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (entry.isDirectory) continue
-                val text = zip.readBytes().toString(Charsets.UTF_8)
-                when {
-                    entry.name == SESSIONS -> sessions = text
-                    entry.name.startsWith(PLANKS_DIR) && plankName.matches(entry.name.removePrefix(PLANKS_DIR)) -> planks[entry.name.removePrefix(PLANKS_DIR)] = text
-                }
+        for (entry in entries) {
+            val text = entry.data.decodeToString()
+            when {
+                entry.name == SESSIONS -> sessions = text
+                entry.name.startsWith(PLANKS_DIR) && plankName.matches(entry.name.removePrefix(PLANKS_DIR)) -> planks[entry.name.removePrefix(PLANKS_DIR)] = text
             }
         }
         return if (sessions == null && planks.isEmpty()) null else BackupContents(sessions ?: "", planks)

@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import com.coachchicken.core.Backup
 import com.coachchicken.core.BackupContents
+import com.coachchicken.core.read
+import com.coachchicken.core.write
 
 /** What a restore changed. */
 data class RestoreResult(val sessionsAdded: Int, val replaysAdded: Int)
