@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 .kotlin/
 android/.kotlin/
+
+# git worktrees, one per issue (see CLAUDE.md, Workflow)
+.worktrees/
