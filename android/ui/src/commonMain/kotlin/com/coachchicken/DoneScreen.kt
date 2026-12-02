@@ -1,8 +1,5 @@
 package com.coachchicken
 
-import android.content.Context
-import android.content.Intent
-import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -35,22 +32,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * After a completed plank: just the card, with a share button and a big Done button pinned at the bottom
@@ -58,7 +50,7 @@ import java.io.FileOutputStream
  */
 @Composable
 fun DoneScreen(card: CardData, onDone: () -> Unit) {
-    val context = LocalContext.current
+    val share = rememberCardSharer()
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
     val backdrop = MaterialTheme.colorScheme.surface
@@ -78,8 +70,8 @@ fun DoneScreen(card: CardData, onDone: () -> Unit) {
                 {
                     scope.launch {
                         runCatching {
-                            val bitmap = layer.toImageBitmap().asAndroidBitmap()
-                            shareCard(context, bitmap, card)
+                            val seconds = card.record.durationMs / 1000
+                            share(layer.toImageBitmap(), "Plank ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')} 🥚 Aura Farm")
                         }
                     }
                 },
@@ -88,21 +80,4 @@ fun DoneScreen(card: CardData, onDone: () -> Unit) {
             HudButton("Done", onDone, Modifier.weight(1f), HudStyle.PRIMARY, height = 56.dp)
         }
     }
-}
-
-/** Writes the card picture to the cache and opens the share sheet with it. */
-private suspend fun shareCard(context: Context, bitmap: Bitmap, card: CardData) {
-    val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        File(dir, "plank.png").also { f -> FileOutputStream(f).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-    }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-    val seconds = card.record.durationMs / 1000
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, "Plank %d:%02d 🥚 Aura Farm".format(seconds / 60, seconds % 60))
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, null))
 }

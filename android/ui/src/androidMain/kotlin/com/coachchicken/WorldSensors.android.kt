@@ -43,7 +43,7 @@ import kotlin.math.sin
 
 /** Live phone orientation from the rotation sensor (3 degrees of freedom), steering the field behind the skeleton. */
 @Composable
-fun rememberWorldView(enabled: Boolean): State<WorldView> {
+actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
     val context = LocalContext.current
     val view = LocalView.current
     val state = remember { mutableStateOf(WorldView()) }

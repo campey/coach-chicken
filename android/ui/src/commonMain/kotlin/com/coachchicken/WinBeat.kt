@@ -1,7 +1,5 @@
 package com.coachchicken
 
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -31,8 +29,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,21 +46,21 @@ private const val BEAT_MS = 2400
  */
 @Composable
 fun DoneFlow(card: CardData, onDone: () -> Unit) {
-    val activity = LocalContext.current.findActivity()
     var beatOver by remember { mutableStateOf(false) }
     var forced by remember { mutableStateOf(false) }
-    val portrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
-    DisposableEffect(Unit) { onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+    LockOrientation(if (beatOver) ScreenLock.PORTRAIT else ScreenLock.LANDSCAPE)
     LaunchedEffect(beatOver) {
-        activity?.requestedOrientation = if (beatOver) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (beatOver) { delay(1500); forced = true } // never wait for the rotation for ever
     }
-    if (beatOver && (portrait || forced)) DoneScreen(card, onDone)
-    else WinBeat(card.record.durationMs, card.recording?.scene ?: Scene.FARM) { beatOver = true }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val portrait = maxHeight > maxWidth
+        if (beatOver && (portrait || forced)) DoneScreen(card, onDone)
+        else WinBeat(card.record.durationMs, card.recording?.scene ?: Scene.FARM) { beatOver = true }
+    }
 }
 
 @Composable
-internal fun WinBeat(elapsedMs: Long, scene: Scene, onFinished: () -> Unit) {
+fun WinBeat(elapsedMs: Long, scene: Scene, onFinished: () -> Unit) {
     val t = remember { Animatable(0f) }
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { while (true) withFrameNanos { clock.floatValue = it / 1e9f } }
@@ -84,7 +80,7 @@ internal fun WinBeat(elapsedMs: Long, scene: Scene, onFinished: () -> Unit) {
 
 /** "Plank complete!" over the time, in the game-style HUD; [shown] (0..1) slides it in from the left. */
 @Composable
-internal fun WinBanner(elapsedMs: Long, modifier: Modifier = Modifier, shown: () -> Float = { 1f }) {
+fun WinBanner(elapsedMs: Long, modifier: Modifier = Modifier, shown: () -> Float = { 1f }) {
     Column(
         modifier.graphicsLayer { translationX = -(1f - shown()) * 900f; alpha = shown().coerceIn(0f, 1f) },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -95,7 +91,7 @@ internal fun WinBanner(elapsedMs: Long, modifier: Modifier = Modifier, shown: ()
 }
 
 /** The golden egg of the win beat at animation progress [t] (0..1) and clock [sec]: it pops in, glows and sparkles. */
-internal fun DrawScope.drawWinEgg(t: Float, sec: Float) {
+fun DrawScope.drawWinEgg(t: Float, sec: Float) {
         val p = (t / 0.2f).coerceIn(0f, 1f)
         // a pop with a little overshoot
         val s = 1f + 2.7f * (p - 1f) * (p - 1f) * (p - 1f) + 1.7f * (p - 1f) * (p - 1f)

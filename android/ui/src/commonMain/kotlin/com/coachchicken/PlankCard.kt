@@ -88,7 +88,7 @@ private val ChartRight = 10.dp
 
 private fun fmt(sec: Double): String {
     val s = kotlin.math.floor(abs(sec)).toInt()
-    return (if (sec < 0 && s > 0) "−" else "") + "%d:%02d".format(s / 60, s % 60)
+    return (if (sec < 0 && s > 0) "−" else "") + "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 }
 
 /** Grey -> yellow -> gold as the (smoothed) grade score goes 0 -> 0.5 -> 1. */

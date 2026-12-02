@@ -1,6 +1,6 @@
 package com.coachchicken
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +19,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.SpanStyle
@@ -36,7 +35,7 @@ private const val MONKEY_ISLAND_URL = "https://monkeyisland.fandom.com/wiki/Rubb
 /** Why a chicken: the lore. */
 @Composable
 fun LoreScreen(onClose: () -> Unit) {
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(onClose)
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -50,7 +49,7 @@ fun LoreScreen(onClose: () -> Unit) {
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(R.drawable.ic_chicken), contentDescription = null, modifier = Modifier.height(150.dp))
+            Image(rememberVectorPainter(ChickenArt), contentDescription = null, modifier = Modifier.height(150.dp))
             Text("Yes. A rubber one.", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
             Text(
                 buildAnnotatedString {
