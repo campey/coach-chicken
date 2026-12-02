@@ -67,10 +67,10 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
       - name: Generate the Xcode project
-        run: brew install xcodegen && cd ios && xcodegen generate
+        run: brew install xcodegen && cd ios && xcodegen generate && pod install
       - name: Build for the simulator
         run: |
-          xcodebuild -project ios/AuraFarm.xcodeproj -scheme AuraFarm -configuration Debug \
+          xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO build | tail -40
           test -d ios/build/Build/Products/Debug-iphonesimulator/AuraFarm.app

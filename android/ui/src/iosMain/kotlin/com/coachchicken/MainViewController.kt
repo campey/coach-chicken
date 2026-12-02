@@ -4,6 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.interop.UIKitView
+import platform.AVFoundation.AVAuthorizationStatusAuthorized
+import platform.AVFoundation.AVAuthorizationStatusNotDetermined
+import platform.AVFoundation.AVCaptureDevice
+import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.authorizationStatusForMediaType
+import platform.AVFoundation.requestAccessForMediaType
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,15 +44,15 @@ import platform.UIKit.UIWindowScene
 import platform.UniformTypeIdentifiers.UTTypeZIP
 import platform.darwin.NSObject
 
-/** The iOS app's whole UI: called from Swift (`MainViewControllerKt.MainViewController()`). */
-fun MainViewController(): UIViewController = ComposeUIViewController {
-    val app = remember { IosApp() }
+/** The iOS app's whole UI: called from Swift (`MainViewControllerKt.MainViewController(camera: PoseCamera())`). */
+fun MainViewController(camera: IosCamera?): UIViewController = ComposeUIViewController {
+    val app = remember { IosApp(camera) }
     DisposableEffect(Unit) { onDispose { app.coach.release() } }
     AuraFarmApp(app.coach, app.host)
 }
 
 /** The iOS side of the app, built once: files, reminders, the session controller and the host. */
-private class IosApp {
+private class IosApp(private val cam: IosCamera?) {
     val files = IosFiles()
     val reminders = IosReminders(files)
     val coach = CoachController(MainScope(), IosCoachPlatform(files, reminders))
@@ -57,8 +68,17 @@ private class IosApp {
     }
 
     val host = object : AppHost {
-        // Step 3 of issue #7 adds the camera. Until then a session runs with the buttons, as Android does without camera permission.
-        override fun requestCamera(onResult: (Boolean) -> Unit) = onResult(false)
+        // Without a camera (or permission) the session still runs, with the buttons, as on Android.
+        override fun requestCamera(onResult: (Boolean) -> Unit) {
+            if (cam == null) return onResult(false)
+            when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
+                AVAuthorizationStatusAuthorized -> onResult(true)
+                AVAuthorizationStatusNotDetermined -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
+                    dispatch_async(dispatch_get_main_queue()) { onResult(granted) }
+                }
+                else -> onResult(false)
+            }
+        }
 
         override fun showMessage(text: String) {
             val alert = UIAlertController.alertControllerWithTitle(null, message = text, preferredStyle = UIAlertControllerStyleAlert)
@@ -92,7 +112,18 @@ private class IosApp {
         override val reminders: ReminderHost = this@IosApp.reminders
 
         override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
-            { _, modifier, _ -> Box(modifier.background(Color.Black)) }
+            { front, modifier, onPose ->
+                val c = cam
+                if (c == null) Box(modifier.background(Color.Black))
+                else key(front) { // flipping the camera starts it afresh
+                    val latest = rememberUpdatedState(onPose)
+                    UIKitView(
+                        factory = { c.start(front, PoseSink { lm, aspect -> latest.value(lm, aspect) }) },
+                        modifier = modifier,
+                        onRelease = { c.stop() },
+                    )
+                }
+            }
     }
 }
 
