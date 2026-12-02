@@ -20,6 +20,7 @@ Kotlin, Jetpack Compose, CameraX. Start with [README.md](README.md), then [docs/
 ```
 cd android
 gradle :core:test                                         # unit tests, fast
+gradle :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata  # shared code uses no java.*/Android API (iOS can't)
 gradle :app:testDebugUnitTest --tests '*ScreenshotTest*'  # render screens to PNG; see docs/DEVELOPMENT.md
 gradle :app:assembleRelease -PversionName=0.7.0 -PversionCode=700
 ```

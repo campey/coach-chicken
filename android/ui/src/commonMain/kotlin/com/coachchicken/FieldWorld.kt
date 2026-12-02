@@ -1,5 +1,6 @@
 package com.coachchicken
 
+import kotlin.math.pow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -58,7 +59,7 @@ class StartStages(progress: Float) {
             progress < 0.18f -> 1f
             u < 0.22f -> 1f - 0.07f * easeOut(u / 0.22f)
             u < 0.45f -> 0.93f + 0.17f * easeOut((u - 0.22f) / 0.23f)
-            else -> 1.10f + 4.9f * Math.pow(clamp01((u - 0.45f) / 0.55f).toDouble(), 2.2).toFloat()
+            else -> 1.10f + 4.9f * clamp01((u - 0.45f) / 0.55f).toDouble().pow(2.2).toFloat()
         }
     }
     val cameraAlpha = 1f - clamp01((progress - 0.3f) / 0.22f)
@@ -176,12 +177,12 @@ fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
             var yPrev = hz
             val bands = 9
             for (i in 0 until bands) {
-                val y1 = hz + h * 0.5f * Math.pow(((i + 1) / bands.toFloat()).toDouble(), 1.7).toFloat()
+                val y1 = hz + h * 0.5f * ((i + 1) / bands.toFloat()).toDouble().pow(1.7).toFloat()
                 val d = 0.22f + i * 0.09f
                 val seg = 170f * k * (1 + i * 0.42f)
                 var x = -seg * 2
                 while (x < w + seg * 2) {
-                    val gx = Math.floor(((x + yawPx * d) / seg).toDouble()).toInt()
+                    val gx = kotlin.math.floor(((x + yawPx * d) / seg).toDouble()).toInt()
                     val px = gx * seg - yawPx * d
                     drawRect(FIELD_PALETTE[(rnd(gx * 13 + i * 7) * FIELD_PALETTE.size).toInt().coerceAtMost(FIELD_PALETTE.size - 1)], Offset(px, yPrev), Size(seg + 1f, y1 - yPrev + 1f))
                     var r = 0f
@@ -219,7 +220,7 @@ fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
             val post = 84f * k
             var fx = -100f * k
             while (fx < w + 100f * k) {
-                val px = Math.floor(((fx + yawPx) / post).toDouble()).toFloat() * post - yawPx
+                val px = kotlin.math.floor(((fx + yawPx) / post).toDouble()).toFloat() * post - yawPx
                 drawRect(Color(0xFFE9DFC8), Offset(px, fy - 40f * k), Size(9f * k, 52f * k)); fx += post
             }
             drawRect(Color(0xFFE9DFC8), Offset(-w, fy - 28f * k), Size(3 * w, 6f * k))

@@ -75,7 +75,7 @@ private fun DayCell(day: CalendarDay, modifier: Modifier, onClick: ((CalendarDay
                 val ry = size.height / 2 - inset
                 day.sessions.forEach { time ->
                     val mark = clockMark(time)
-                    val a = Math.toRadians(mark.angleDegrees.toDouble())
+                    val a = mark.angleDegrees.toDouble() * (kotlin.math.PI / 180.0)
                     val at = Offset(
                         center.x + rx * sin(a).toFloat(),
                         center.y - ry * cos(a).toFloat(),

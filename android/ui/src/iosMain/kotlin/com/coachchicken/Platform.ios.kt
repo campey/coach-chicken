@@ -25,6 +25,8 @@ import platform.UIKit.UIInterfaceOrientationMaskLandscape
 import platform.UIKit.UIInterfaceOrientationMaskPortrait
 import platform.UIKit.UIWindowScene
 import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
+import platform.UIKit.popoverPresentationController
+import platform.UIKit.setNeedsUpdateOfSupportedInterfaceOrientations
 
 /**
  * The orientations the app allows right now. The iOS app delegate returns [mask] from

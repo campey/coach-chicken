@@ -24,6 +24,8 @@ jobs:
         with:
           gradle-version: 8.14.3
       - run: gradle -p android :core:test
+      # Shared code compiled against the pure Kotlin library: catches java.*/Android calls in commonMain without a Mac.
+      - run: gradle -p android :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata
 
   ios-core:
     name: iOS (core tests on the simulator, shared UI build)
