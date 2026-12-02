@@ -54,3 +54,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+// The shared UI uses no Compose resources (the chicken is generated code, ChickenArt.kt), and the task that copies them into
+// the iOS app fails when Xcode runs the Gradle build ("no value available"); there is nothing to copy, so it is off.
+tasks.matching { it.name.startsWith("syncComposeResourcesFor") }.configureEach { enabled = false }
