@@ -29,6 +29,7 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
 import platform.UIKit.UIAlertAction
 import platform.UIKit.UIAlertActionStyleDefault
@@ -97,7 +98,7 @@ private class IosApp(private val cam: IosCamera?) {
 
         override fun restoreBackup(onRestored: () -> Unit) {
             val p = RestorePicker { url ->
-                val data: platform.Foundation.NSData? = platform.Foundation.NSData(contentsOfURL = url)
+                val data: platform.Foundation.NSData? = platform.Foundation.NSData.dataWithContentsOfURL(url)
                 val result = data?.let { backups.restore(it.toByteArray()) }
                 onRestored()
                 showMessage(if (result == null) "That file is not an Aura Farm backup" else "Restored ${result.sessionsAdded} planks (${result.replaysAdded} replays)")
