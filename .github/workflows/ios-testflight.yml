@@ -11,6 +11,10 @@ on:
     branches: [main]
     paths: ["RELEASE"]
   workflow_dispatch:
+  # TEMPORARY (issue #7): a trial upload from the branch before merging; removed once it has worked
+  push:
+    branches: [7-apple-build]
+    paths: [".github/workflows/ios-testflight.yml"]
 
 concurrency:
   group: ios-testflight
