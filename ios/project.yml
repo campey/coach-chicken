@@ -45,4 +45,20 @@ targets:
         script: |
           cd "$SRCROOT/../android"
           gradle :ui:embedAndSignAppleFrameworkForXcode
-    scheme: {}
+    scheme:
+      testTargets: [AuraFarmUITests]
+  # A tour of the app on the simulator (CI): AuraFarmUITests/AppTourUITests.swift
+  AuraFarmUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AuraFarmUITests
+    dependencies:
+      - target: AuraFarm
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ws.labs.aurafarm.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64

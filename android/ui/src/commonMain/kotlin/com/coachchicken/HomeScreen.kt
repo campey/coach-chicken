@@ -1,5 +1,7 @@
 package com.coachchicken
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -92,7 +94,7 @@ fun HomeScreen(
                 color = Color.White, textAlign = TextAlign.Center,
             )
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
-                IconButton({ menuOpen = true }) {
+                IconButton({ menuOpen = true }, Modifier.semantics { contentDescription = "Menu" }) { // named for VoiceOver (and UI tests)
                     val bar = Color.White
                     Canvas(Modifier.size(22.dp)) { // a hamburger: three bars
                         for (k in 0..2) drawLine(bar, Offset(0f, size.height * (0.2f + 0.3f * k)), Offset(size.width, size.height * (0.2f + 0.3f * k)), 2.5.dp.toPx(), StrokeCap.Round)

@@ -28,7 +28,7 @@ ios/           Swift + XcodeGen        a thin host, the camera + MediaPipe for i
 |---|---|---|
 | Every pull request | `ci.yml`, *Core tests (JVM)* | `:core:test`, `:ui:testDebugUnitTest`, and the **common-metadata compile** (below) |
 | Every pull request | `ci.yml`, *iOS (core tests on the simulator, shared UI build)* | the shared tests on the iOS simulator; `ui` compiled for iOS |
-| Every pull request | `ci.yml`, *iOS app (build, launch on the simulator, screenshot)* | XcodeGen, `pod install`, `xcodebuild` for the simulator; installs and launches the app, checks it's still running after 20 s, screenshots it (artifact `ios-screenshot`, and a small base64 copy in the log between `SCREENSHOT-BASE64-BEGIN/END`) |
+| Every pull request | `ci.yml`, *iOS app* | XcodeGen, `pod install`, then **`AppTourUITests`** (`ios/AuraFarmUITests`) on the simulator: it taps through every screen with the buttons (home, a session, an early stop, the menu, the lore page, a full 60 s plank, the win beat, the card, home with today's egg) and screenshots each (artifact `ios-tour-screenshots`; a contact sheet in the log between `SCREENSHOT-BASE64-BEGIN/END`). The app is launched with `-uitest`, which keeps Compose's accessibility tree in sync so the test can find the buttons by their labels. |
 | A release (`RELEASE` changes on `main`), or by hand | `ios-testflight.yml` | archive signed for the App Store, upload to TestFlight |
 
 **TestFlight signing** is Xcode's automatic signing through an App Store Connect API key (`-allowProvisioningUpdates` with
