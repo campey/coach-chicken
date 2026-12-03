@@ -1,6 +1,6 @@
 name: iOS TestFlight
 
-# Builds the iOS app, signs it and uploads it to TestFlight. Two ways to start it:
+# Builds the iOS app, signs it and uploads it to TestFlight. (Trial runs from the branch: see docs/IOS-BUILD.md.) Two ways to start it:
 #   - a release: the RELEASE file changes on main (the same trigger as the Android release; see docs/RELEASING.md), or
 #   - by hand: Actions, iOS TestFlight, Run workflow.
 # Signing is Xcode's automatic signing through an App Store Connect API key, so no certificates or profiles are stored.
