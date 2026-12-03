@@ -46,7 +46,7 @@ import platform.UniformTypeIdentifiers.UTTypeZIP
 import platform.darwin.NSObject
 
 /** The iOS app's whole UI: called from Swift (`MainViewControllerKt.MainViewController(camera: PoseCamera())`). */
-@OptIn(androidx.compose.ui.ExperimentalComposeApi::class)
+@OptIn(androidx.compose.runtime.ExperimentalComposeApi::class)
 fun MainViewController(camera: IosCamera?): UIViewController = ComposeUIViewController(configure = {
     // UI tests (launched with -uitest) read the screens through accessibility: keep Compose's accessibility tree in sync always then
     if (platform.Foundation.NSProcessInfo.processInfo.arguments.contains("-uitest")) {
