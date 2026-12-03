@@ -21,6 +21,9 @@ concurrency:
 jobs:
   testflight:
     runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,8 +73,14 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          echo "$KEY" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
-          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" >> "$GITHUB_ENV"
+          F="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          # the secret may hold the .p8 as it is (-----BEGIN PRIVATE KEY-----...) or base64 of it
+          if printf '%s' "$KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$KEY" > "$F"; else printf '%s' "$KEY" | base64 --decode > "$F"; fi
+          if ! openssl pkey -in "$F" -noout 2>/dev/null; then
+            echo "::error::APP_STORE_CONNECT_API_KEY isn't a valid .p8 private key (as text, or base64 of the file). Re-add it: see docs/RELEASING.md."
+            exit 1
+          fi
+          echo "KEY_PATH=$F" >> "$GITHUB_ENV"
 
       - name: Archive (signed for the App Store)
         if: steps.secrets.outputs.skip != 'true'
@@ -85,7 +94,8 @@ jobs:
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION="${{ steps.version.outputs.marketing }}" CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}" \
-            archive | tail -60
+            archive > archive.log 2>&1 || { grep -E "error:" archive.log | sort -u | head -40; tail -30 archive.log; exit 1; }
+          tail -5 archive.log
 
       - name: Upload to TestFlight
         if: steps.secrets.outputs.skip != 'true'

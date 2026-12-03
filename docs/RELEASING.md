@@ -116,7 +116,7 @@ Signing is Xcode's automatic signing through an **App Store Connect API key**: n
 | `APPLE_TEAM_ID` | developer.apple.com, Membership: the Team ID |
 | `APP_STORE_CONNECT_ISSUER_ID` | the Issuer ID from step 3 |
 | `APP_STORE_CONNECT_KEY_ID` | the Key ID from step 3 |
-| `APP_STORE_CONNECT_API_KEY` | the `.p8` file, base64: `base64 -i AuthKey_XXXX.p8` |
+| `APP_STORE_CONNECT_API_KEY` | the `.p8` file: its text as it is (`-----BEGIN PRIVATE KEY-----` ...), or base64 of it (`base64 -i AuthKey_XXXX.p8`); either works |
 
 Without them the workflow says so and stops (it doesn't fail). Keep the `.p8` in the password manager; never commit it.
 
