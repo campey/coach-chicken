@@ -109,6 +109,8 @@ Two things to know:
 
 ## The iPhone app
 
+The full story (pipeline, gotchas, trial TestFlight uploads from a branch) is in [IOS-BUILD.md](IOS-BUILD.md).
+
 The iPhone app is a thin Swift host (`ios/`) around the shared Kotlin: `android/core` (rules, formats) and `android/ui` (every
 screen, the session logic, storage), built into one framework, `AuraFarmUI`. Native Swift does only what has to be native: the
 camera and MediaPipe pose detection (`ios/AuraFarm/PoseCamera.swift`). Everything else iOS-specific is Kotlin in `android/ui/src/iosMain`.

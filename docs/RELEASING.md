@@ -94,6 +94,8 @@ the source package is not what Android sees, and renaming every file would be a 
 
 ## The iPhone app: TestFlight
 
+How the build works, and how to upload a test build from a branch before merging: [IOS-BUILD.md](IOS-BUILD.md).
+
 The **iOS TestFlight** workflow (`.github/workflows/ios-testflight.yml`) builds the iPhone app, signs it and uploads it to
 TestFlight. It runs when `RELEASE` changes on `main` (the same commit as the Android release) and can be started by hand
 (Actions, iOS TestFlight, Run workflow). The version is the `RELEASE` tag without the `v`; the build number is the workflow's run
