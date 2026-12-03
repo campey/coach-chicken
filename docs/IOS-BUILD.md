@@ -77,16 +77,21 @@ Also worth knowing:
 The TestFlight workflow normally runs only from `main` (a release), and GitHub only shows *Run workflow* for workflows that are on `main`.
 To try an upload from a branch before merging (as for #7):
 
-1. **Add a temporary trigger** to `.github/workflows/ios-testflight.yml`, under `on:`, naming your branch, and limited to changes to the
-   workflow file itself so it runs exactly once:
+1. **Add your branch to the existing trigger** in `.github/workflows/ios-testflight.yml`, and the workflow file to its paths, so the
+   push that makes this change starts the upload:
 
    ```yaml
    on:
-     # TEMPORARY: a trial upload from the branch; remove once it has worked
      push:
-       branches: [your-branch-name]
-       paths: [".github/workflows/ios-testflight.yml"]
+       # TEMPORARY: a trial upload from the branch; remove both additions once it has worked
+       branches: [main, your-branch-name]
+       paths: ["RELEASE", ".github/workflows/ios-testflight.yml"]
+     workflow_dispatch:
    ```
+
+   Edit the one `push:` that is there; **don't add a second `push:` key**. YAML parsers on your machine accept the duplicate (the last
+   one wins), but GitHub rejects the whole file: the run then shows the file's path as its name, fails at once, and fires on every push.
+   (That happened the first time.)
 
 2. **Commit and push** that change. The push itself changes the workflow file, so the upload starts. It builds the version in `RELEASE` on
    your branch with the next run number as the build number. (Only the workflow file needs to change; never edit `RELEASE` on a branch,
