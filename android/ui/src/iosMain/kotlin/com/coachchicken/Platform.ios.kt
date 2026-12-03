@@ -1,0 +1,162 @@
+package com.coachchicken
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.useContents
+import com.coachchicken.core.formatFixed
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.sign
+import platform.CoreMotion.CMAttitudeReferenceFrameXArbitraryCorrectedZVertical
+import platform.CoreMotion.CMMotionManager
+import platform.Foundation.NSOperationQueue
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import platform.Foundation.NSData
+import platform.Foundation.create
+import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIApplication
+import platform.UIKit.UIImage
+import platform.UIKit.UIInterfaceOrientationMask
+import platform.UIKit.UIInterfaceOrientationMaskAllButUpsideDown
+import platform.UIKit.UIInterfaceOrientationMaskLandscape
+import platform.UIKit.UIInterfaceOrientationMaskPortrait
+import platform.UIKit.UIWindowScene
+import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
+import platform.UIKit.popoverPresentationController
+import platform.UIKit.setNeedsUpdateOfSupportedInterfaceOrientations
+
+/**
+ * The orientations the app allows right now. The iOS app delegate returns [mask] from
+ * `application(_:supportedInterfaceOrientationsFor:)`, so a lock from the shared UI is what iOS enforces.
+ */
+object OrientationLock {
+    var mask: UIInterfaceOrientationMask = UIInterfaceOrientationMaskAllButUpsideDown
+        private set
+
+    /** [mask] as a plain number, for Swift: `UIInterfaceOrientationMask(rawValue: UInt(OrientationLock.shared.maskBits))`. */
+    val maskBits: Long get() = mask.toLong()
+
+    internal fun apply(lock: ScreenLock?) {
+        mask = when (lock) {
+            ScreenLock.LANDSCAPE -> UIInterfaceOrientationMaskLandscape
+            ScreenLock.PORTRAIT -> UIInterfaceOrientationMaskPortrait
+            null -> UIInterfaceOrientationMaskAllButUpsideDown
+        }
+        val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene ?: return
+        scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        scene.requestGeometryUpdateWithPreferences(UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask), errorHandler = null)
+    }
+}
+
+@Composable
+actual fun LockOrientation(lock: ScreenLock?) {
+    DisposableEffect(lock) {
+        OrientationLock.apply(lock)
+        onDispose { OrientationLock.apply(null) }
+    }
+}
+
+@Composable
+actual fun PlatformBackHandler(onBack: () -> Unit) = Unit // no system back on iOS: each page has its own close button
+
+@Composable
+actual fun KeepScreenOn(on: Boolean) {
+    DisposableEffect(on) {
+        UIApplication.sharedApplication.idleTimerDisabled = on
+        onDispose { UIApplication.sharedApplication.idleTimerDisabled = false }
+    }
+}
+
+@Composable
+actual fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit = remember { { picture, text -> share(picture, text) } }
+
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun share(picture: ImageBitmap, text: String) {
+    val png = Image.makeFromBitmap(picture.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes ?: return
+    val data = png.usePinned { NSData.create(bytes = it.addressOf(0), length = png.size.convert()) }
+    val image = UIImage.imageWithData(data) ?: return
+    val root = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.keyWindow?.rootViewController ?: return
+    val sheet = UIActivityViewController(activityItems = listOf(image, text), applicationActivities = null)
+    sheet.popoverPresentationController?.sourceView = root.view // an iPad shows it as a popover, which needs an anchor
+    root.presentViewController(sheet, animated = true, completion = null)
+}
+
+/**
+ * Live phone orientation from CoreMotion, the same rules as Android's rememberWorldView: yaw relative to where the session
+ * opened (+-60), pitch relative to how the phone was propped (+-20), roll from where "up" falls on the screen (+-20), eased.
+ * Up and pitch come from gravity (device axes as Android's: x right, y up, z out of the screen). The heading needs the
+ * attitude matrix, whose convention is checked against gravity once rather than assumed.
+ */
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
+    val state = remember { mutableStateOf(WorldView()) }
+    DisposableEffect(enabled) {
+        val motion = CMMotionManager()
+        if (!enabled || !motion.deviceMotionAvailable) return@DisposableEffect onDispose { }
+        var heading0: Float? = null
+        var pitch0: Float? = null
+        var columnsAreUp: Boolean? = null
+        var smooth = WorldView()
+        var lastLog = 0.0
+        fun ease(cur: Float, target: Float): Float {
+            val d = target - cur
+            return if (abs(d) < 0.35f) cur else cur + (d - 0.35f * sign(d)) * 0.08f
+        }
+        motion.deviceMotionUpdateInterval = 1.0 / 60
+        motion.startDeviceMotionUpdatesUsingReferenceFrame(CMAttitudeReferenceFrameXArbitraryCorrectedZVertical, toQueue = NSOperationQueue.mainQueue) { m, _ ->
+            val dm = m ?: return@startDeviceMotionUpdatesUsingReferenceFrame
+            val (ux, uy, uz) = dm.gravity.useContents { Triple(-x.toFloat(), -y.toFloat(), -z.toFloat()) } // up, in device axes
+            val r = dm.attitude.rotationMatrix.useContents { floatArrayOf(m11.toFloat(), m12.toFloat(), m13.toFloat(), m21.toFloat(), m22.toFloat(), m23.toFloat(), m31.toFloat(), m32.toFloat(), m33.toFloat()) }
+            // which way the matrix maps: if its third column is "up" in device axes it maps reference to device, else the reverse
+            val cols = columnsAreUp ?: (abs(r[2] - ux) + abs(r[5] - uy) + abs(r[8] - uz) < abs(r[6] - ux) + abs(r[7] - uy) + abs(r[8] - uz)).also { columnsAreUp = it }
+            // the device's z axis (out of the screen) in the reference frame; the view looks the other way
+            val (zx, zy) = if (cols) r[6] to r[7] else r[2] to r[5]
+            val heading = (atan2(-zx, -zy) * 180.0 / PI).toFloat()
+            val h0 = heading0 ?: heading.also { heading0 = it }
+            var yaw = heading - h0
+            while (yaw > 180f) yaw -= 360f
+            while (yaw < -180f) yaw += 360f
+            val pitchAbs = (asin((-uz).coerceIn(-1f, 1f)) * 180.0 / PI).toFloat()
+            val p0 = pitch0 ?: pitchAbs.also { pitch0 = it }
+            val pitch = (pitchAbs - p0).coerceIn(-20f, 20f)
+            // "up" on the screen for the way the interface is turned (iOS landscapeRight = top of the phone to the left = Android ROTATION_90)
+            val turned = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.interfaceOrientation
+            val (sx, sy) = when (turned) {
+                UIInterfaceOrientationLandscapeRight -> -uy to ux
+                UIInterfaceOrientationLandscapeLeft -> uy to -ux
+                UIInterfaceOrientationPortraitUpsideDown -> -ux to -uy
+                else -> ux to uy
+            }
+            val roll = (atan2(sx, sy) * 180.0 / PI).toFloat().coerceIn(-20f, 20f)
+            smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll))
+            if (smooth != state.value) state.value = smooth
+            if (dm.timestamp - lastLog > 0.5) {
+                lastLog = dm.timestamp
+                SessionDebug.sink?.invoke(
+                    "VIEW ios turned=$turned up_dev=${formatFixed(ux.toDouble(), 2)},${formatFixed(uy.toDouble(), 2)},${formatFixed(uz.toDouble(), 2)} " +
+                        "screen_up=${formatFixed(sx.toDouble(), 2)},${formatFixed(sy.toDouble(), 2)} cols=$cols yaw=${formatFixed(smooth.yaw.toDouble(), 0)} " +
+                        "pitch=${formatFixed(smooth.pitch.toDouble(), 0)}(abs ${formatFixed(pitchAbs.toDouble(), 0)}) roll=${formatFixed(smooth.roll.toDouble(), 0)}",
+                )
+            }
+        }
+        onDispose { motion.stopDeviceMotionUpdates() }
+    }
+    return state
+}

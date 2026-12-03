@@ -17,8 +17,10 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.coachchicken.core.Streak
 import com.coachchicken.core.buildCalendar
-import java.time.LocalDate
-import java.time.LocalTime
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
 import org.junit.Rule
 import org.junit.Test
 
@@ -26,8 +28,8 @@ class ScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, theme = "android:Theme.Material.NoActionBar")
 
     @Test fun home() {
-        val today = LocalDate.of(2026, 11, 4)
-        val cal = buildCalendar(today, mapOf(today.minusDays(1) to listOf(LocalTime.of(9, 5)), today.minusDays(2) to listOf(LocalTime.of(18, 30), LocalTime.of(7, 10))))
+        val today = LocalDate(2026, 11, 4)
+        val cal = buildCalendar(today, mapOf(today.minus(1, DateTimeUnit.DAY) to listOf(LocalTime(9, 5)), today.minus(2, DateTimeUnit.DAY) to listOf(LocalTime(18, 30), LocalTime(7, 10))))
         paparazzi.snapshot {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) { HomeScreen(UiState(calendar = cal, streak = Streak(2, false)), {}, null) {} }
@@ -129,8 +131,8 @@ class ShortScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.NEXUS_5, theme = "android:Theme.Material.NoActionBar")
 
     @Test fun homeOnAShortPhone() {
-        val today = LocalDate.of(2026, 11, 4)
-        val cal = buildCalendar(today, mapOf(today.minusDays(1) to listOf(LocalTime.of(9, 5))))
+        val today = LocalDate(2026, 11, 4)
+        val cal = buildCalendar(today, mapOf(today.minus(1, DateTimeUnit.DAY) to listOf(LocalTime(9, 5))))
         paparazzi.snapshot {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) { HomeScreen(UiState(calendar = cal, streak = Streak(1, true)), {}, null) {} }

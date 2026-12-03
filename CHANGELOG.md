@@ -6,6 +6,16 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+### Added
+- **An iPhone app** (issue #7), through TestFlight: the same app as on Android, from the same code. The screens, the session,
+  the form rules, the card, the calendar, reminders, and backup and restore are shared Kotlin (Compose Multiplatform); the iPhone
+  camera, pose detection (MediaPipe for iOS, the same model) and motion steering are native. Bundle ID `ws.labs.aurafarm`, iOS 16+.
+- Backups are read and written by the app's own small zip code on both phones. Every backup Android ever wrote still restores.
+
+### Changed
+- Under the hood: `core` is Kotlin Multiplatform, and the screens moved to a shared `ui` module. Android looks and behaves the same
+  (the screenshot tests are pixel-identical).
+
 ## [0.7.0] - 2026-12-02
 
 A resume window for interrupted planks, reminders on by default, a new home menu.

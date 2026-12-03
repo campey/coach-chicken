@@ -41,7 +41,7 @@ Principles, as they have shown up in decisions so far:
    away and it ends, back-dated as above. Why: something in front of the camera garbles the pose in a way that looks just like getting up.
    A real run had a cat walk through for about 3.6 s while the plank was held; MediaPipe fitted a confident kneeling body through the cat
    (visibility 0.83-0.90, higher than during the good plank), and the 3 s grace ended the plank 50 ms before good frames came back
-   (`core/src/test/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
+   (`core/src/commonTest/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
    A plank past 60 s still ends after 3 s, so the win is not delayed.
 5. **The win.** A golden egg pops in the field and a banner slides in. Then the screen turns portrait and the plank card is shown, with Share
    and Done.
@@ -144,6 +144,11 @@ What is **not** simple: the released APK declares the **`INTERNET`** and `ACCESS
 **Google's DataTransport library** (`transport-backend-cct`), a dependency of MediaPipe's `tasks-core` (`tasks-vision` leads to `tasks-core` leads to DataTransport), which is
 Google's component for sending usage telemetry. **We have not audited what, if anything, it sends.** The honest summary is "our code sends nothing, and a Google
 library we depend on holds the permission to".
+
+**On the iPhone** the same holds for our code (it makes no network requests; the camera picture is processed in memory and not stored),
+and the pose model is MediaPipe's for iOS (the `MediaPipeTasksVision` CocoaPod). **We have not audited what, if anything, that library
+sends either.** iOS has no Internet permission to remove, so the honest summary there is the same: our code sends nothing; a Google
+library we depend on is in the app. The App Store's privacy questions must be answered with that in mind.
 
 You can see this yourself: `aapt dump permissions app-release.apk`, and the merge report at
 `android/app/build/outputs/logs/manifest-merger-release-report.txt` says which library added each permission.

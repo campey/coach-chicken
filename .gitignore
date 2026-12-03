@@ -8,3 +8,9 @@ __pycache__/
 *.pyc
 .kotlin/
 android/.kotlin/
+
+# iOS: the Xcode project is generated from ios/project.yml (XcodeGen); builds go in ios/build
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+ios/Pods/
+ios/build/

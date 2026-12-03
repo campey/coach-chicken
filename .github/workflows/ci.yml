@@ -1,0 +1,105 @@
+name: CI
+
+# Runs on every pull request (drafts too) and on demand. The JVM job is the fast check; the iOS job is the only place
+# the iOS targets of `core` are built and tested, because Kotlin/Native can't build them on Linux.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jvm:
+    name: Core tests (JVM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - run: gradle -p android :core:test :ui:testDebugUnitTest
+      # Shared code compiled against the pure Kotlin library: catches java.*/Android calls in commonMain without a Mac.
+      - run: gradle -p android :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata
+
+  ios-core:
+    name: iOS (core tests on the simulator, shared UI build)
+    runs-on: macos-latest # a pinned image (macos-14) was retired; latest keeps up
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
+      # Only the core module: the app is Android. commonTest runs on the iOS simulator; jvmTest-only tests (fixtures) don't.
+      - run: gradle -p android :core:iosSimulatorArm64Test :core:compileKotlinIosArm64
+      # The shared Compose UI, compiled for iOS (the Android side is built by the Android app).
+      - run: gradle -p android :ui:iosSimulatorArm64Test :ui:compileKotlinIosArm64
+
+  ios-app:
+    name: iOS app (build, launch on the simulator, screenshot)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate && pod install
+      - name: Build the app and its UI tests for the simulator
+        run: |
+          xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO build-for-testing > xcodebuild.log 2>&1 || { grep -E "error:|warning: unable" xcodebuild.log | sort -u | head -60; tail -30 xcodebuild.log; exit 1; }
+          tail -5 xcodebuild.log
+          test -d ios/build/Build/Products/Debug-iphonesimulator/AuraFarm.app
+      - name: Tour the app on the simulator (AppTourUITests)
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          set +e
+          xcodebuild test-without-building -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath ios/build -resultBundlePath tour.xcresult > tour.log 2>&1
+          STATUS=$?
+          set -e
+          grep -E "Test Case|error:|failed|passed" tour.log | tail -30
+          mkdir -p tour-shots
+          xcrun xcresulttool export attachments --path tour.xcresult --output-path tour-shots > /dev/null 2>&1 || true
+          ls tour-shots | head -40
+          # each screenshot, shrunk with macOS's sips and printed as base64 in the log, named by the test's step, so the tour can be
+          # read without downloading the artifact (the artifact has the full-size images)
+          python3 -c "import json; [print(a['exportedFileName'], a.get('suggestedHumanReadableName', '')) for t in json.load(open('tour-shots/manifest.json')) for a in t.get('attachments', [])]" > tour-names.txt || true
+          while read -r file name; do
+            [ -f "tour-shots/$file" ] || continue
+            sips -Z 360 -s format jpeg -s formatOptions 60 "tour-shots/$file" --out "small.jpg" > /dev/null
+            echo "SHOT-BEGIN $name"; base64 -i small.jpg; echo "SHOT-END"
+          done < tour-names.txt
+          exit $STATUS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-tour-screenshots
+          path: tour-shots

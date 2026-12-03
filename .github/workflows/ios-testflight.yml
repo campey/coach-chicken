@@ -1,0 +1,123 @@
+name: iOS TestFlight
+
+# Builds the iOS app, signs it and uploads it to TestFlight. (Trial runs from the branch: see docs/IOS-BUILD.md.) Two ways to start it:
+#   - a release: the RELEASE file changes on main (the same trigger as the Android release; see docs/RELEASING.md), or
+#   - by hand: Actions, iOS TestFlight, Run workflow.
+# Signing is Xcode's automatic signing through an App Store Connect API key, so no certificates or profiles are stored.
+# Needs the repository secrets APPLE_TEAM_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_ID and
+# APP_STORE_CONNECT_API_KEY (the .p8, base64), the bundle ID ws.labs.aurafarm registered, and the app record in App Store Connect.
+on:
+  push:
+    branches: [main]
+    paths: ["RELEASE"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Apple secrets
+        id: secrets
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          missing=""
+          for v in TEAM ISSUER KEY_ID KEY; do [ -z "${!v}" ] && missing="$missing $v"; done
+          if [ -n "$missing" ]; then
+            echo "::notice::TestFlight skipped: missing Apple secrets ($missing ). See issue #7 and docs/RELEASING.md."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Work out the version
+        if: steps.secrets.outputs.skip != 'true'
+        id: version
+        run: |
+          TAG="$(tr -d '[:space:]' < RELEASE)"
+          case "$TAG" in v[0-9]*) ;; *) echo "RELEASE must hold a tag like v0.8.0, but holds '$TAG'"; exit 1 ;; esac
+          echo "marketing=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"   # TestFlight needs a build number that always rises
+
+      - uses: actions/setup-java@v4
+        if: steps.secrets.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.secrets.outputs.skip != 'true'
+        with:
+          gradle-version: 8.14.3
+
+      - name: Generate the Xcode project and install MediaPipe
+        if: steps.secrets.outputs.skip != 'true'
+        run: brew install xcodegen && cd ios && xcodegen generate && pod install
+
+      - name: Put the API key in place
+        if: steps.secrets.outputs.skip != 'true'
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          F="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          # the secret may hold the .p8 as it is (-----BEGIN PRIVATE KEY-----...) or base64 of it
+          if printf '%s' "$KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$KEY" > "$F"; else printf '%s' "$KEY" | base64 --decode > "$F"; fi
+          if ! openssl pkey -in "$F" -noout 2>/dev/null; then
+            echo "::error::APP_STORE_CONNECT_API_KEY isn't a valid .p8 private key (as text, or base64 of the file). Re-add it: see docs/RELEASING.md."
+            exit 1
+          fi
+          echo "KEY_PATH=$F" >> "$GITHUB_ENV"
+
+      - name: Archive (signed for the App Store)
+        if: steps.secrets.outputs.skip != 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/AuraFarm.xcarchive" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="${{ steps.version.outputs.marketing }}" CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}" \
+            archive > archive.log 2>&1 || { grep -E "error:" archive.log | sort -u | head -40; tail -30 archive.log; exit 1; }
+          tail -5 archive.log
+
+      - name: Upload to TestFlight
+        if: steps.secrets.outputs.skip != 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/AuraFarm.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          echo "::notice::Uploaded Aura Farm ${{ steps.version.outputs.marketing }} (${{ steps.version.outputs.build }}) to TestFlight. Apple processes it for a few minutes before it can be installed."
+
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

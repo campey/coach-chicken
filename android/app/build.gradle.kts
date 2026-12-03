@@ -60,6 +60,7 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation(project(":core"))
+    implementation(project(":ui")) // the shared Compose Multiplatform screens
 
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

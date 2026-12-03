@@ -25,6 +25,9 @@ installs *next to* the old one rather than over it. To bring your planks with yo
 **Back up data**, install Aura Farm, open its menu and tap **Restore data**, then uninstall the old app so you don't get
 reminders twice. See [docs/RELEASING.md](docs/RELEASING.md#the-package-name-change) for the detail.
 
+**iPhone (iOS 16 or newer):** through TestFlight. Once a release has been uploaded, the maintainer invites testers in App Store
+Connect; install the TestFlight app and accept the invitation. *(The iPhone app is new; see issue #7.)*
+
 ## What it does
 
 - **A session** switches the phone to landscape and shows the camera as a viewfinder with a ghost target skeleton to get into.
@@ -50,6 +53,7 @@ More in [docs/DESIGN.md](docs/DESIGN.md).
 | [docs/DESIGN.md](docs/DESIGN.md) | The product, the rules the form checks use and why, the visual language, the brand |
 | [docs/DATA.md](docs/DATA.md) | Every file format: plank recordings, session history, backups, the pose log |
 | [docs/RELEASING.md](docs/RELEASING.md) | Cutting a release, signing, version numbers, the package name change |
+| [docs/IOS-BUILD.md](docs/IOS-BUILD.md) | The iPhone build: how it works, the CI pipeline, the gotchas, and uploading a TestFlight build from a branch |
 | [docs/DEVICE-CHECKLIST.md](docs/DEVICE-CHECKLIST.md) | What the automated tests can't see, to check on a real phone before a release |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned, in what order, and the open decisions |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release, and [docs/release-notes/](docs/release-notes/) for the full notes |
@@ -68,6 +72,14 @@ gradle :core:test :app:assembleDebug     # unit tests, then app/build/outputs/ap
 
 The app is arm64 only (MediaPipe's native libraries are large), so it will not run on an x86 emulator. See
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the screenshot tests, which render the screens without a phone or emulator.
+
+**The iPhone app** needs a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and CocoaPods:
+
+```
+cd ios && xcodegen generate && pod install && open AuraFarm.xcworkspace
+```
+
+Xcode's build runs Gradle to build the shared Kotlin framework first. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#the-iphone-app).
 
 ## Contributing
 
