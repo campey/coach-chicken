@@ -107,6 +107,7 @@ Signing is Xcode's automatic signing through an **App Store Connect API key**: n
    explicit). No capabilities are needed (the reminders are local notifications).
 2. **Create the app record** in App Store Connect (Apps, +, New App, iOS, bundle ID `ws.labs.aurafarm`, name Aura Farm).
 3. **Create an API key**: App Store Connect, Users and Access, Integrations, App Store Connect API, +. Give it the **Admin** role
+   (**required**: with App Manager or Developer the upload fails with "Cloud signing permission error"; a key's role can't be changed later)
    (automatic signing creates the distribution certificate and profile in the cloud, which App Manager keys may not be allowed to
    do). Download the `.p8` (it can only be downloaded once) and note the Key ID and the Issuer ID.
 4. **Add four repository secrets** (Settings, Secrets and variables, Actions):

@@ -65,6 +65,11 @@ The cloud sessions this project is often worked from are Linux, and Kotlin 2.0 c
 10. **macOS runner capacity.** Twice GitHub cancelled the iOS jobs before they started ("not acquired by Runner... capacity constraints").
     That isn't a code failure: rerun the failed jobs (`gh api -X POST repos/campey/coach-chicken/actions/runs/<run id>/rerun-failed-jobs`).
 11. **CI hid Xcode's errors** behind `| tail -40`. The build log is saved, and on failure its `error:` lines are printed.
+12. **The API key secret's format.** The first upload failed with `keyPathInvalid`: the secret held the `.p8`'s text and the workflow
+    base64-decoded it into garbage. It now accepts either form and checks the key with `openssl` before using it.
+13. **"Cloud signing permission error" / "No profiles for 'ws.labs.aurafarm'"** at the upload step: the API key's role can't create the
+    cloud-managed distribution certificate. Only an **Admin** key can, and a key's role can't be changed: create a new Admin key and
+    update `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_API_KEY`.
 
 Also worth knowing:
 - **The orientation lock**: the shared UI sets `OrientationLock.mask` and asks the scene to rotate; the Swift app delegate returns
