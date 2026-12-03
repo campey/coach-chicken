@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Convert a rigged character from the private assets repository into what the app's renderer (Filament) loads: a glTF binary
+(.glb) with the skinned mesh, the rig and a PBR material, plus one base-colour texture per skin. Issue #14.
+
+Runs inside Blender (headless), which reads .blend and FBX properly:
+
+    python3.11 -m venv venv && venv/bin/pip install "bpy==4.5.*"      # Blender as a Python module (or use Blender itself)
+    venv/bin/python tools/make_character.py -- \
+        --asset ../aura-farm-assets/skeleton-legion/stylized-skeleton --out build/characters/stylized-skeleton
+
+Writes <out>/character.glb (skin A baked in), <out>/skins/<A..D>.png (the base colours, for swapping at run time) and
+<out>/character.json (what the app needs to know: bone map, skins, credit). The output is built, never committed: the assets'
+licences don't allow redistributing them (see the assets repository's SOURCE.md files).
+
+Expects the layout of the Stylized Skeleton (Hotstrike Studio): Blender/*.blend with an armature and a skinned mesh named SKM_*,
+Textures/T_*_<Skin>_Albedo.png, *_N_OpenGL.png, *_Roughness.png, *_Metallic.png, *_Oclussion.png, *_Emissive.png.
+"""
+import glob
+import json
+import os
+import shutil
+import sys
+
+import bpy
+
+
+def arg(name, default=None):
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    return a[a.index(name) + 1] if name in a else default
+
+
+def one(pattern):
+    found = sorted(glob.glob(pattern))
+    if not found:
+        raise SystemExit(f"missing: {pattern}")
+    return found[0]
+
+
+def main():
+    asset = os.path.abspath(arg("--asset") or sys.exit("--asset is required"))
+    out = os.path.abspath(arg("--out") or sys.exit("--out is required"))
+    os.makedirs(os.path.join(out, "skins"), exist_ok=True)
+    tex = os.path.join(asset, "Textures")
+
+    # never run scripts that may be embedded in a downloaded .blend
+    bpy.ops.wm.open_mainfile(filepath=one(os.path.join(asset, "Blender", "*.blend")), load_ui=False, use_scripts=False)
+
+    armature = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("SKM_") and o.parent == armature)
+    for o in list(bpy.data.objects):  # keep only the rig and the skinned mesh
+        if o not in (armature, body):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    skins = {}
+    for path in sorted(glob.glob(os.path.join(tex, "*_Albedo.png"))):
+        name = os.path.basename(path).rsplit("_Albedo", 1)[0].rsplit("_", 1)[-1]  # T_Skeleton_Variant_1_A_Albedo -> A
+        skins[name] = path
+    if not skins:
+        raise SystemExit("no *_Albedo.png skins found")
+    default_skin = sorted(skins)[0]
+
+    # a clean PBR material: base colour, OpenGL normal map, roughness and metallic (the glTF exporter packs those two into one
+    # texture), emission
+    mat = bpy.data.materials.new("Character")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out_node = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out_node.inputs["Surface"])
+
+    def image(path, colour):
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(path)
+        n.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+        return n
+
+    nt.links.new(image(skins[default_skin], True).outputs["Color"], bsdf.inputs["Base Color"])
+    normal = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(image(one(os.path.join(tex, "*_N_OpenGL.png")), False).outputs["Color"], normal.inputs["Color"])
+    nt.links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(image(one(os.path.join(tex, "*_Roughness.png")), False).outputs["Color"], bsdf.inputs["Roughness"])
+    nt.links.new(image(one(os.path.join(tex, "*_Metallic.png")), False).outputs["Color"], bsdf.inputs["Metallic"])
+    emissive = glob.glob(os.path.join(tex, "*_Emissive.png"))
+    if emissive:
+        nt.links.new(image(emissive[0], True).outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 1.0
+    body.data.materials.clear()
+    body.data.materials.append(mat)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    armature.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = armature
+    glb = os.path.join(out, "character.glb")
+    bpy.ops.export_scene.gltf(
+        filepath=glb, export_format="GLB", use_selection=True,
+        export_skins=True, export_animations=False, export_morph=False,
+        export_yup=True, export_apply=False, export_image_format="AUTO",
+    )
+
+    for name, path in skins.items():  # the skins, for swapping the base colour at run time (already PNGs: copied as they are)
+        shutil.copyfile(path, os.path.join(out, "skins", f"{name}.png"))
+
+    bones = [b.name for b in armature.data.bones]
+    rig = "CC_BASE" if any(b.startswith("CC_Base_") for b in bones) else "UNKNOWN"
+    source = os.path.join(asset, "SOURCE.md")
+    json.dump({
+        "glb": "character.glb",
+        "rig": rig,                      # which BoneMap in core/Rig.kt drives it
+        "bones": len(bones),
+        "skins": sorted(skins),
+        "defaultSkin": default_skin,
+        "triangles": sum(len(p.vertices) - 2 for p in body.data.polygons),
+        "source": os.path.relpath(source, os.path.dirname(os.path.dirname(asset))) if os.path.exists(source) else None,
+    }, open(os.path.join(out, "character.json"), "w"), indent=2)
+    print("wrote", glb, os.path.getsize(glb), "bytes;", len(bones), "bones;", rig, "; skins", sorted(skins))
+
+
+main()
