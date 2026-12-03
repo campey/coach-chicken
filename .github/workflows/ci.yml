@@ -89,32 +89,14 @@ jobs:
           mkdir -p tour-shots
           xcrun xcresulttool export attachments --path tour.xcresult --output-path tour-shots > /dev/null 2>&1 || true
           ls tour-shots | head -40
-          # a small contact sheet of the screenshots, in the log (base64), for reading the result without downloading the artifact
-          python3 -m pip install --quiet pillow > /dev/null 2>&1 || true
-          python3 - <<'PY' || true
-          import glob, json, os
-          from PIL import Image
-          shots = {}
-          manifest = os.path.join("tour-shots", "manifest.json")
-          if os.path.exists(manifest):
-              for test in json.load(open(manifest)):
-                  for a in test.get("attachments", []):
-                      shots[a.get("suggestedHumanReadableName", a["exportedFileName"])] = os.path.join("tour-shots", a["exportedFileName"])
-          else:
-              for f in glob.glob("tour-shots/*.png"):
-                  shots[os.path.basename(f)] = f
-          names = sorted(shots)
-          if names:
-              thumbs = [Image.open(shots[n]).convert("RGB") for n in names]
-              thumbs = [t.resize((160, int(160 * t.height / t.width))) for t in thumbs]
-              h = max(t.height for t in thumbs)
-              sheet = Image.new("RGB", (164 * min(6, len(thumbs)), (h + 4) * ((len(thumbs) + 5) // 6)), "white")
-              for k, t in enumerate(thumbs):
-                  sheet.paste(t, (164 * (k % 6), (h + 4) * (k // 6)))
-              sheet.save("tour-sheet.png")
-              print("TOUR:", ", ".join(names))
-          PY
-          if [ -f tour-sheet.png ]; then echo "SCREENSHOT-BASE64-BEGIN"; base64 -i tour-sheet.png; echo "SCREENSHOT-BASE64-END"; fi
+          # each screenshot, shrunk with macOS's sips and printed as base64 in the log, named by the test's step, so the tour can be
+          # read without downloading the artifact (the artifact has the full-size images)
+          python3 -c "import json; [print(a['exportedFileName'], a.get('suggestedHumanReadableName', '')) for t in json.load(open('tour-shots/manifest.json')) for a in t.get('attachments', [])]" > tour-names.txt || true
+          while read -r file name; do
+            [ -f "tour-shots/$file" ] || continue
+            sips -Z 360 -s format jpeg -s formatOptions 60 "tour-shots/$file" --out "small.jpg" > /dev/null
+            echo "SHOT-BEGIN $name"; base64 -i small.jpg; echo "SHOT-END"
+          done < tour-names.txt
           exit $STATUS
       - uses: actions/upload-artifact@v4
         if: always()
