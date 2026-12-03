@@ -113,4 +113,4 @@ shouldn't be installed.
 
 As of the first green build (PR #8): the app launches on the simulator to the home screen. Not yet seen on a real iPhone: the camera and
 pose detection, motion steering, sounds, reminders, backup and restore. The checklist is [DEVICE-CHECKLIST.md, section 9](DEVICE-CHECKLIST.md).
-The first TestFlight upload was being tried from the branch when this was written; see #7 for how it went.
+The first TestFlight upload (0.7.0, build 6) was made from the branch on 2026-12-03, after fixing the key's format (gotcha 12) and its role (gotcha 13). Apple warned that from April 2027 uploads need the iOS 27 SDK (Xcode 27); CI takes the runner's newest Xcode, so that should follow on its own.
