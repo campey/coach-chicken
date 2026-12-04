@@ -191,6 +191,18 @@ fun groundOffset(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>, up: 
     return u * (floor - lowest)
 }
 
+/**
+ * The pose turned (about the hips) so that [up], the true vertical as the phone's gravity sensor sees it in the same space, becomes
+ * +Y. The detector's coordinates follow the camera, so a phone propped at a tilt tips the whole body (a plank looks like it slopes);
+ * this undoes that. With no usable [up] the pose is returned as it is.
+ */
+fun levelToGravity(joints: Map<HumanJoint, Vec3>, up: Vec3): Map<HumanJoint, Vec3> {
+    if (up.length < 1e-9) return joints
+    val turn = Quat.fromTo(up, Vec3(0.0, 1.0, 0.0))
+    val pivot = joints[HumanJoint.HIPS] ?: Vec3.ZERO
+    return joints.mapValues { (_, v) -> pivot + turn.rotate(v - pivot) }
+}
+
 /** One bone of a rig's skeleton, as the renderer loads it: its bind (rest) local rotation relative to its parent. */
 data class RigBone(val name: String, val parent: String?, val bindLocal: Quat)
 

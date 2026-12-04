@@ -108,6 +108,18 @@ class RigTest {
         assertTrue(jointsFromWorldLandmarks(List(PoseIdx.COUNT) { Landmark(0.5f, 0.5f) }).isEmpty()) // 2D only: nothing to drive
     }
 
+    @Test fun aTiltedCameraIsLevelledByGravity() {
+        // the phone propped back 15 degrees: what the camera calls up is tipped, and gravity says by how much
+        val tilt = Quat.axisAngle(Vec3(1.0, 0.0, 0.0), 15 * PI / 180)
+        val tipped = rest.mapValues { (_, v) -> tilt.rotate(v) }
+        val gravityUp = tilt.rotate(Vec3(0.0, 1.0, 0.0))
+        val levelled = levelToGravity(tipped, gravityUp)
+        val hips = levelled.getValue(HumanJoint.HIPS); val chest = levelled.getValue(HumanJoint.CHEST)
+        near((chest - hips).normalized(), (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).normalized())
+        retarget(rest, levelled).forEach { (_, q) -> near(q, Quat.IDENTITY) } // standing straight again
+        assertEquals(tipped, levelToGravity(tipped, Vec3.ZERO)) // no gravity reading: unchanged
+    }
+
     @Test fun theCcBoneMapNamesEveryDrivenBone() {
         assertEquals(HumanBone.entries.toSet(), BoneMap.CC_BASE.names.keys)
         assertTrue(BoneMap.CC_BASE.names.values.all { it.startsWith("CC_Base_") })
