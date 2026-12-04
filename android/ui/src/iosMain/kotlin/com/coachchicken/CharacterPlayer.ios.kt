@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.interop.LocalUIViewController
 import com.coachchicken.core.BoneMap
 import com.coachchicken.core.CharacterDriver
+import com.coachchicken.core.HumanJoint
+import com.coachchicken.core.orbitAngles
 import com.coachchicken.core.CharacterRig
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.Vec3
@@ -62,7 +64,7 @@ actual val drawsCharacter: Boolean get() = characterRig != null
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, modifier: Modifier) {
     val renderer = iosCharacters ?: return
     val rig = characterRig ?: return
     val host = LocalUIViewController.current.view
@@ -79,10 +81,12 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
         onDispose { view.removeFromSuperview() }
     }
     LaunchedEffect(view, tint) { renderer.tint(view, tint.red, tint.green, tint.blue) }
+    val orbitNow by rememberUpdatedState(orbit)
     LaunchedEffect(view, front) {
+        var orbitStart = 0L
         val matrices = FloatArray(rig.bones.size * 16)
         while (true) {
-            withFrameNanos { }
+            val now = withFrameNanos { it }
             val (lms, a, up) = latest
             val coords = box[0]
             val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front) else null
@@ -90,7 +94,14 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val byName = rig.matrices(pose)
             rig.bones.forEachIndexed { i, b -> byName[b.name]?.copyInto(matrices, 16 * i) }
             renderer.pose(view, matrices)
-            pose.frameFor(lms, a.toDouble())?.let { f ->
+            pose.frameFor(lms, a.toDouble())?.let { fit ->
+                val amount = orbitNow()
+                val hips = pose.joints[HumanJoint.HIPS]
+                val f = if (amount > 0.01f && hips != null) {
+                    if (orbitStart == 0L) orbitStart = now
+                    val (yaw, pitch) = orbitAngles((now - orbitStart) / 1e9)
+                    fit.orbited(hips, yaw * amount, pitch * amount)
+                } else { orbitStart = 0L; fit }
                 renderer.camera(
                     view,
                     doubleArrayOf(f.eye.x, f.eye.y, f.eye.z, f.forward.x, f.forward.y, f.forward.z, f.up.x, f.up.y, f.up.z),

@@ -214,7 +214,33 @@ data class CharacterPose(
 data class CharacterFrame(
     val eye: Vec3, val forward: Vec3, val up: Vec3, val right: Vec3,
     val left: Double, val rightEdge: Double, val bottom: Double, val top: Double,
-)
+) {
+    /**
+     * This camera flown around [centre] (the player's middle): turned [yaw] about the vertical through it, then [pitch] about its
+     * own right axis. The centre stays where it was on screen, at the same distance, with the same framing; only the view of the
+     * body turns.
+     */
+    fun orbited(centre: Vec3, yaw: Double, pitch: Double): CharacterFrame {
+        val q = Quat.axisAngle(Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw).rotate(right), pitch) * Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw)
+        return copy(eye = centre + q.rotate(eye - centre), forward = q.rotate(forward).normalized(), up = q.rotate(up).normalized(), right = q.rotate(right).normalized())
+    }
+}
+
+/** The camera's drift while the player planks: at most this far around them, degrees, and this far up and down. */
+const val ORBIT_YAW_DEG = 10.0
+const val ORBIT_PITCH_DEG = 3.0
+
+/**
+ * The orbit at [seconds] into the drift: two slow sines of different periods (24 s round, 17 s up and down), so it never quite
+ * repeats and never jerks, starting at rest. Returns yaw and pitch, radians.
+ */
+fun orbitAngles(seconds: Double): Pair<Double, Double> {
+    val t = seconds.coerceAtLeast(0.0)
+    val ramp = (t / 3.0).coerceAtMost(1.0).let { it * it * (3 - 2 * it) } // eases in over the first 3 s
+    val yaw = ORBIT_YAW_DEG * kotlin.math.sin(2 * kotlin.math.PI * t / 24.0)
+    val pitch = ORBIT_PITCH_DEG * kotlin.math.sin(2 * kotlin.math.PI * t / 17.0)
+    return Pair(yaw * ramp * kotlin.math.PI / 180, pitch * ramp * kotlin.math.PI / 180)
+}
 
 /** A node's local transform, translate x rotate x scale, as the 16 numbers of a column-major 4x4 matrix (glTF's and Filament's order). */
 fun trsColumnMajor(t: Vec3, r: Quat, s: Vec3): FloatArray {

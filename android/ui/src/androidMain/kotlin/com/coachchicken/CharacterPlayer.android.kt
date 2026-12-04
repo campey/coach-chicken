@@ -22,6 +22,8 @@ import com.coachchicken.core.CharacterRig
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.Vec3
 import com.coachchicken.core.CharacterDriver
+import com.coachchicken.core.HumanJoint
+import com.coachchicken.core.orbitAngles
 import com.google.android.filament.Camera
 import com.google.android.filament.Colors
 import com.google.android.filament.Engine
@@ -49,7 +51,7 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, modifier: Modifier) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
@@ -57,6 +59,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
     val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front))
     stage.tint = tint
+    stage.orbitSource = orbit
     DisposableEffect(stage) {
         stage.poseSource = {
             val input = latest
@@ -86,6 +89,8 @@ private fun loadRig(context: Context): CharacterRig? = runCatching {
 private class FilamentStage(context: Context, private val rig: CharacterRig) {
     var poseSource: () -> Pair<CharacterPose, CharacterFrame?>? = { null }
     var tint: Color = Color.White
+    var orbitSource: () -> Float = { 0f }
+    private var orbitStartNanos = 0L
     private var tinted: Color? = null
 
     private val engine: Engine
@@ -181,7 +186,16 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
             val posed = poseSource()
             if (posed != null) {
                 apply(posed.first)
-                posed.second?.let { frameCamera(it); framed = true } // otherwise the last fit stands
+                posed.second?.let { f -> // otherwise the last fit stands
+                    val amount = orbitSource()
+                    val hips = posed.first.joints[HumanJoint.HIPS]
+                    val view = if (amount > 0.01f && hips != null) {
+                        if (orbitStartNanos == 0L) orbitStartNanos = frameTimeNanos
+                        val (yaw, pitch) = orbitAngles((frameTimeNanos - orbitStartNanos) / 1e9)
+                        f.orbited(hips, yaw * amount, pitch * amount)
+                    } else { orbitStartNanos = 0L; f }
+                    frameCamera(view); framed = true
+                }
             }
             if (tint != tinted) {
                 tinted = tint

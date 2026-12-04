@@ -250,6 +250,7 @@ fun PoseOverlay(
         CharacterPlayer(
             if (seen) pose!!.landmarks else emptyList(), aspect, { view().up }, front = mirror,
             tint = when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
+            orbit = { avatar.coerceIn(0f, 1f) }, // the camera drifts around the player once they're in the field
             modifier = Modifier
                 .offset(x = (maxWidth - fw) / 2 * avatar.coerceIn(0f, 1f))
                 .size(fw, fh)
