@@ -4,7 +4,13 @@
 # the zone and the form dots. The character should lie on the dots.
 import sys, bpy
 from mathutils import Matrix, Vector
-glb, pose_file, out = sys.argv[sys.argv.index("--") + 1:][:3]
+args = sys.argv[sys.argv.index("--") + 1:]
+glb, pose_file, out = args[:3]
+# options: --transparent (no sky: for compositing into a screen), --no-dots, --tint r g b (sRGB 0..1, as the app's grade
+# colour multiplies the base colour), --width N (pixels; the height follows the picture's aspect)
+transparent, dots = "--transparent" in args, "--no-dots" not in args
+tint = tuple(float(v) for v in args[args.index("--tint") + 1:args.index("--tint") + 4]) if "--tint" in args else None
+width = int(args[args.index("--width") + 1]) if "--width" in args else 960
 frame, aspect, lms = None, 4 / 3, []
 for line in open(pose_file):
     f = line.split()
@@ -27,17 +33,29 @@ cam.data.ortho_scale = max(wide, high)
 cam.data.shift_x = (left + right_edge) / 2 / cam.data.ortho_scale
 cam.data.shift_y = (bottom + top) / 2 / cam.data.ortho_scale
 cam.data.clip_start, cam.data.clip_end = 0.1, 30
+if tint:  # multiply every material's base colour, like Filament's baseColorFactor
+    lin = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in tint)
+    for m in bpy.data.materials:
+        if not m.use_nodes: continue
+        bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if not bsdf or not bsdf.inputs["Base Color"].links: continue
+        src = bsdf.inputs["Base Color"].links[0].from_socket
+        mix = m.node_tree.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        m.node_tree.links.new(src, mix.inputs[6]); mix.inputs[7].default_value = (*lin, 1.0)
+        m.node_tree.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sc.collection.objects.link(sun)
 sun.rotation_euler = (0.7, 0.2, 0.4); sun.data.energy = 3.5
 w = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.8, 0.85, 1); sc.world = w
 sc.render.engine = "CYCLES"; sc.cycles.samples = 24
-sc.render.resolution_x = 960; sc.render.resolution_y = round(960 / aspect)
+sc.render.resolution_x = width; sc.render.resolution_y = round(width / aspect)
+sc.render.film_transparent = transparent
 sc.render.filepath = out
 bpy.ops.render.render(write_still=True)
 img = bpy.data.images.load(out)
 W, H = img.size
 px = list(img.pixels)
-for (x, y) in lms:  # red dots where the detector saw each point (picture y runs down; Blender's pixel rows run up)
+for (x, y) in (lms if dots else []):  # red dots where the detector saw each point (picture y runs down; Blender's pixel rows run up)
     cx, cy = int(x * W), int((1 - y) * H)
     for dx in range(-4, 5):
         for dy in range(-4, 5):

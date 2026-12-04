@@ -121,6 +121,24 @@ First result (2026-12-04, the same plank): a clean forearm plank lying over the 
 few percent of the detector's points, the head and shoulders about a tenth of the frame off (the skeleton's proportions aren't
 the person's).
 
+### Previewing it in the screens
+
+The screenshot tests can't draw the character (no GPU), so to see it in a screen without a phone: export a pose from the
+recording the session screenshots use, render it on a transparent background with the grade's tint, and paste it onto a
+screenshot so its points land on that screen's form dots (judged shoulder, hip and lowest point):
+
+```
+cd android && RECORDING=$PWD/app/src/test/resources/run.txt POSE_T=20000 CHARACTER_RIG=$PWD/../$C/rig.txt \
+  CHARACTER_POSE_OUT=$PWD/../build/run-pose.txt gradle :core:jvmTest --tests '*RigPoseExport*' --rerun-tasks && cd ..
+python3 -I tools/character/pose_glb.py $C/character.glb build/run-pose.txt build/run-posed.glb
+$B tools/character/render_frame.py -- build/run-posed.glb build/run-pose.txt build/char.png --transparent --no-dots --tint 1 0.702 0 --width 749
+$B tools/character/composite_screen.py -- <screenshot.png> build/char.png build/run-pose.txt build/screen.png 11,23,25 278:345,591:412,791:466
+```
+
+The last two arguments are the dots' landmark indices and their rough positions in the screenshot (the script finds each dot's
+centre). On the start sequence's final frame the fit lands within a pixel at scale 1.00, which confirms the renderer's box and
+camera fit match the 2D drawing's.
+
 ## Rendering
 
 Filament on both Android and iOS (decided in #14): the same renderer, materials and lighting on both phones.

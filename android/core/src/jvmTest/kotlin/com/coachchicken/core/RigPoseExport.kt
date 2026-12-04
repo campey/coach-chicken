@@ -63,7 +63,7 @@ class RigPoseExport {
         val rig = CharacterRig.parse(File(System.getenv("CHARACTER_RIG") ?: return).readText(), BoneMap.CC_BASE)
         val out = File(System.getenv("CHARACTER_POSE_OUT") ?: return)
         val t = System.getenv("POSE_T")?.toLong() ?: 20184L
-        val (lms, aspect) = landmarksFromLog(t)
+        val (lms, aspect) = System.getenv("RECORDING")?.let { landmarksFromRecording(it, t) } ?: landmarksFromLog(t)
         val pose = rig.pose(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
         val f = pose.frameFor(lms, aspect)!!
         fun v(p: Vec3) = "${p.x} ${p.y} ${p.z}"
@@ -75,6 +75,18 @@ class RigPoseExport {
             pose.locals.forEach { (n, q) -> appendLine("bone $n ${q.w} ${q.x} ${q.y} ${q.z}") }
         })
         println("wrote ${pose.locals.size} bones and the camera for t=$t to $out")
+    }
+
+    /** A recording's frame (RECORDING=<path to a recording, e.g. app/src/test/resources/run.txt>; the first at or after [t] with joints). */
+    private fun landmarksFromRecording(name: String, t: Long): Pair<List<Landmark>, Double> {
+        val rec = PlankRecordingCodec.decode(File(name).readText())!!
+        val frame = rec.frames.first { it.tMs >= t && it.joints != null }
+        val xy = HashMap<Int, Pair<Double, Double>>()
+        PoseLog.LOGGED.forEachIndexed { q, idx ->
+            val x = frame.joints!![2 * q]; val y = frame.joints!![2 * q + 1]
+            if (!x.isNaN() && !y.isNaN()) xy[idx] = x.toDouble() to y.toDouble()
+        }
+        return withGuessedDepth(xy, rec.aspect.toDouble())
     }
 
     /** A pose-log row as the detector's landmarks: 2D as logged, world from the 2D plus depth guessed as in [plankFromLog]. */
@@ -94,8 +106,13 @@ class RigPoseExport {
             val y = row.getOrNull(header.indexOf("${name}_y"))?.toDoubleOrNull() ?: return null
             return x to y
         }
+        return withGuessedDepth(names.mapNotNull { (i, n) -> xy(n)?.let { i to it } }.toMap(), aspect)
+    }
+
+    /** 2D points (by landmark index) as landmarks with world positions: the picture's, plus depth guessed as in [plankFromLog]. */
+    private fun withGuessedDepth(points: Map<Int, Pair<Double, Double>>, aspect: Double): Pair<List<Landmark>, Double> {
         // model space (x right, y up) from the picture, then the body's left side pushed towards spine x down, as plankFromLog does
-        val flat = names.mapNotNull { (i, n) -> xy(n)?.let { (x, y) -> i to Vec3(x * aspect, -y, 0.0) } }.toMap()
+        val flat = points.mapValues { (_, p) -> Vec3(p.first * aspect, -p.second, 0.0) }
         val hips = Vec3.midpoint(flat.getValue(PoseIdx.L_HIP), flat.getValue(PoseIdx.R_HIP))
         val chest = Vec3.midpoint(flat.getValue(PoseIdx.L_SHOULDER), flat.getValue(PoseIdx.R_SHOULDER))
         val spine = chest - hips
@@ -104,7 +121,7 @@ class RigPoseExport {
         val leftIdx = setOf(PoseIdx.L_SHOULDER, PoseIdx.L_ELBOW, PoseIdx.L_WRIST, PoseIdx.L_HIP, PoseIdx.L_KNEE, PoseIdx.L_ANKLE, PoseIdx.L_EAR)
         val rightIdx = setOf(PoseIdx.R_SHOULDER, PoseIdx.R_ELBOW, PoseIdx.R_WRIST, PoseIdx.R_HIP, PoseIdx.R_KNEE, PoseIdx.R_ANKLE, PoseIdx.R_EAR)
         val lms = List(PoseIdx.COUNT) { i ->
-            val p = xy(names[i] ?: "") ?: return@List Landmark(0f, 0f, 0f)
+            val p = points[i] ?: return@List Landmark(0f, 0f, 0f)
             val m = flat.getValue(i).let { when (i) { in leftIdx -> it + left * d; in rightIdx -> it - left * d; else -> it } }
             Landmark(p.first.toFloat(), p.second.toFloat(), 1f, world = Vec3(m.x, -m.y, -m.z)) // model -> MediaPipe's axes
         }
