@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.uikit.LocalUIViewController
+import androidx.compose.ui.interop.LocalUIViewController
 import com.coachchicken.core.BoneMap
 import com.coachchicken.core.CharacterRig
 import com.coachchicken.core.Landmark
@@ -104,7 +104,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val o = coords.localToWindow(Offset.Zero) / density
             val x = (coords.localToWindow(Offset(w, 0f)) / density - o) / (w / density)
             val y = (coords.localToWindow(Offset(0f, h)) / density - o) / (h / density)
-            view.bounds = CGRectMake(0.0, 0.0, (w / density).toDouble(), (h / density).toDouble())
+            view.layer.bounds = CGRectMake(0.0, 0.0, (w / density).toDouble(), (h / density).toDouble())
             view.layer.position = CGPointMake(o.x.toDouble(), o.y.toDouble())
             view.transform = CGAffineTransformMake(x.x.toDouble(), x.y.toDouble(), y.x.toDouble(), y.y.toDouble(), 0.0, 0.0)
             view.hidden = false
