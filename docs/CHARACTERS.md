@@ -88,6 +88,50 @@ bundling or installing the app without them fails with a pointer to this page; t
    as the detector saw them in the picture (least squares, a scale and a shift), so the zone, form dots and shadow, drawn in
    picture coordinates, line up. Without 3D landmarks there is no pose (nothing is drawn).
 
+### Cleaning up the points
+
+`core/Mocap.kt` (tested; **not yet wired into the players**). Tuned on a real session's pose log (30 Nov, 0.6.3, front camera,
+389 rows over 105 s, two planks and a cat; a person's log, so kept out of the repository) with `MocapExperiment`:
+
+```
+cd android && POSE_LOG=<a pose log> MOCAP_OUT=<dir> gradle :core:jvmTest --tests '*MocapExperiment*' --rerun-tasks
+```
+
+What the log showed: the left ankle is outside the picture in 261 of 389 rows (the right in 340), and the detector's guesses
+beyond the edge give shins 38% too long (median 0.257 picture heights against 0.186 when seen), so they are ignored. Holding
+still, joints jump 2% of the picture per row at the median, 7-10% at the 95th percentile and 30% with the cat in the way. Seen
+side on the detector swaps left and right joints (in 8% of rows for the shoulders), which looks like a jump no motion explains.
+
+The pieces, in order:
+1. `BodyCoherence`: a frame whose limbs (shoulder-hip, upper arm, forearm, thigh) are off this person's lengths by more than
+   30% at the median is not a body; the lengths are medians over the last 120 frames of all frames (limbs foreshorten as the
+   person moves, so the reference has to follow). Drops 4 of the 14 cat rows and 2 of the other 375.
+2. Holding the plank: while the session is planking, a frame not graded a plank is treated as unseen, so the character holds its
+   last good pose through the same blips the session's grace rides out (the cat's frames look like a knees-down body, which
+   nothing else can tell from a real one). The cost: after getting up it keeps planking until the session ends (up to its 3 s grace).
+3. `PoseFilter`: a constant-velocity Kalman filter per joint (a Gaussian model of the possible transitions), measurement noise
+   0.05 picture heights, acceleration 0.25 per s^2, readings beyond 3.5 standard deviations ignored, and swapped left/right twins
+   swapped back against their predictions.
+4. `LimbCompletion`: missing knees, ankles and toes hang off their parent at the limb's learned length (running median while
+   seen), turned by the angle last seen in a believed frame (4 s), or straight on (a plank's legs), toes turned 80 degrees towards
+   the floor. Checked by hiding seen ankles: median error 0.28 of a shin with the last-seen angle, 0.43 straight on (the
+   detector's own ankle noise is about the former).
+
+Results on that log (jitter: the mean second difference while holding, outside the cat; drift: the trunk's worst distance during
+the cat from where it was before, picture heights):
+
+| | jitter | drift with the cat |
+|---|---|---|
+| detector | 0.041 | 0.50 |
+| offline Gaussian, 300 ms (looks ahead: a reference, can't run live) | 0.007 | 0.45 |
+| Kalman alone | 0.018 | 0.64 |
+| coherence + Kalman + untangling | 0.017 | 0.32 |
+| **+ holding the plank** | **0.014** | **0.04** |
+
+The log is written at 4 rows a second, so a live filter has 4 readings a second to work with here and smoothing costs about
+a quarter of a second of delay; the camera analyses faster than that, so live it will do better than these numbers. A log written
+at the camera's full rate (and with the 3D points, now logged) would settle it.
+
 ### Checking the retargeting on the real rig
 
 Before any engine work, the shared maths can pose the real character with a real recorded plank and Blender renders it:
