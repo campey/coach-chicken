@@ -44,6 +44,8 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] **Tilt the phone up:** the horizon moves **down**. **Tilt it down:** the horizon moves up.
 - [ ] **Roll the phone:** the scene tilts the opposite way, and it never goes upside down.
 - [ ] Propped and still: nothing jitters, and the horizon is where it started, not shoved off the screen.
+- [ ] Propped leaning back, in each landscape direction: the `VIEW` line's `screen_up` (x,y,z) has x near 0 when the phone is level
+  side to side, y positive, and z positive (more so the further it leans back). It levels the 3D character (issue #14).
 - [ ] The log has `VIEW` lines, a `CAMERA_BOUND` line, and **no gap of a second or more in the frame times** around when the camera fades (a gap means the camera restarted).
 
 ## 5. The win

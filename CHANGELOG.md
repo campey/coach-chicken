@@ -15,6 +15,8 @@ What changed in each release, newest first. The full text of each release, as it
 ### Changed
 - Under the hood: `core` is Kotlin Multiplatform, and the screens moved to a shared `ui` module. Android looks and behaves the same
   (the screenshot tests are pixel-identical).
+- The pose log's `VIEW` lines always use decimal points (they followed the phone's language) and include how far the phone leans
+  back; the pose detector's 3D positions are now read too, for the coming 3D character (issue #14).
 
 ## [0.7.0] - 2026-12-02
 

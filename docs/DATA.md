@@ -82,8 +82,12 @@ the phone are diagnosed. It holds the last 1000 lines.
 # camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
 11720,READY,PERFECT,0.17,0.02,0.35,1.333,R,A,0.3,170.7,161.0,0.49,0.08,0.74,0.909,0.584,...
 # 13469 PLANK_START
-# 13587 VIEW rot=1 up_dev=0,96,0,00,0,29 screen_up=-0,00,0,96 yaw=0 pitch=0(abs -17) roll=0
+# 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
 ```
+
+`VIEW` lines are the phone's orientation, twice a second: `up_dev` is gravity's "up" in the phone's axes and `screen_up` the same in
+the screen's (x right, y up, z out of the screen). Older logs printed `screen_up` without z, and on phones whose language
+writes decimal commas the numbers ran together (`0,96,0,00`); they are always written with points now.
 
 Each data row is one frame (about 4 a second) and is **raw camera output** (not mirrored). The columns:
 

@@ -66,8 +66,9 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
 3. `BoneMap`: canonical bones to the rig's names (`CC_BASE` for Reallusion CC/AccuRig rigs, as the Stylized Skeleton; the packs
    get their own maps).
 3b. `levelToGravity`: the pose turned about the hips so the phone's gravity is straight down (a propped phone tilts the camera, so
-   a plank looks like it slopes). The phone's side, mapping its gravity into the camera's frame for each camera and landscape
-   direction, is still to do, with a check on a real phone.
+   a plank looks like it slopes). Its "up" comes from `WorldView.up` (gravity in the screen's axes, from `screenUpFromDevice`
+   for the way the display is turned), then `cameraUpInModel` for the camera in use (the back camera's space is the screen's;
+   the front camera's is a half turn about Y, as its frames are not mirrored). Unconfirmed on a phone: DEVICE-CHECKLIST §4.
 4. `poseSkeleton`: every bone's local rotation by forward kinematics, for the renderer to set. Bones the pose doesn't drive (the
    CC rig's waist, twist bones, fingers) stay at rest relative to their parent.
 

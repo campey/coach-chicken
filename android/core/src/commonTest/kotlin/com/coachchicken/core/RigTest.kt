@@ -120,6 +120,20 @@ class RigTest {
         assertEquals(tipped, levelToGravity(tipped, Vec3.ZERO)) // no gravity reading: unchanged
     }
 
+    @Test fun gravityIsTurnedFromThePhonesAxesToTheScreensAndThenTheCameras() {
+        // propped in landscape with the phone's top to the left (Android ROTATION_90, iOS landscapeRight): the phone's x axis is up
+        near(Vec3(0.0, 1.0, 0.0), screenUpFromDevice(Vec3(1.0, 0.0, 0.0), 1))
+        near(Vec3(0.0, 1.0, 0.0), screenUpFromDevice(Vec3(-1.0, 0.0, 0.0), 3)) // the other way round
+        near(Vec3(0.0, 1.0, 0.0), screenUpFromDevice(Vec3(0.0, -1.0, 0.0), 2)) // upside down
+        near(Vec3(0.0, 0.97, 0.26), screenUpFromDevice(Vec3(0.0, 0.97, 0.26), 0)) // portrait, leaning back: unchanged
+        near(Vec3(0.0, 0.97, 0.26), screenUpFromDevice(Vec3(0.97, 0.0, 0.26), 1)) // leaning back in landscape keeps its lean
+        // the back camera looks through the screen like a window, so its model space is the screen's; the front camera looks out of
+        // the screen at you, unmirrored: its right is the screen's left and "towards the camera" is into the screen
+        val leanBack = Vec3(0.0, 0.97, 0.26)
+        assertEquals(leanBack, cameraUpInModel(leanBack, front = false))
+        assertEquals(Vec3(-0.1, 0.97, -0.26), cameraUpInModel(Vec3(0.1, 0.97, 0.26), front = true))
+    }
+
     @Test fun theCcBoneMapNamesEveryDrivenBone() {
         assertEquals(HumanBone.entries.toSet(), BoneMap.CC_BASE.names.keys)
         assertTrue(BoneMap.CC_BASE.names.values.all { it.startsWith("CC_Base_") })

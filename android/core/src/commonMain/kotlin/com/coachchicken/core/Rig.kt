@@ -289,3 +289,25 @@ fun jointsFromLandmarks(p: (Int) -> Vec3?): Map<HumanJoint, Vec3> {
     put(HumanJoint.R_KNEE, p(PoseIdx.R_KNEE)); put(HumanJoint.R_ANKLE, p(PoseIdx.R_ANKLE)); put(HumanJoint.R_TOE, p(PoseIdx.R_FOOT_INDEX))
     return out
 }
+
+/**
+ * "Up" in the screen's axes (x right, y up, z out of the screen) from "up" in the phone's own axes (the same, for the phone held
+ * in its natural orientation), for a display turned [quarterTurns] x 90 degrees: Android's Surface.ROTATION_0..270, or on iOS
+ * portrait 0, landscapeRight 1, portraitUpsideDown 2, landscapeLeft 3. The camera frames are upright for the screen, so this is
+ * the first step to the detector's space. Gravity's "up" is minus the accelerometer's gravity vector.
+ */
+fun screenUpFromDevice(up: Vec3, quarterTurns: Int): Vec3 = when (((quarterTurns % 4) + 4) % 4) {
+    1 -> Vec3(-up.y, up.x, up.z)
+    2 -> Vec3(-up.x, -up.y, up.z)
+    3 -> Vec3(up.y, -up.x, up.z)
+    else -> up
+}
+
+/**
+ * Screen "up" in the model space of the detector's world landmarks (after [mediaPipeWorldToModel]), ready for [levelToGravity].
+ * The back camera looks through the screen like a window, so its space is the screen's. The front camera looks out of the screen
+ * at the person and its frames are not mirrored (on either phone): its right is the screen's left and "towards the camera" is into
+ * the screen, a half turn about Y.
+ */
+fun cameraUpInModel(screenUp: Vec3, front: Boolean): Vec3 =
+    if (front) Vec3(-screenUp.x, screenUp.y, -screenUp.z) else screenUp
