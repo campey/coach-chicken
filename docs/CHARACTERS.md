@@ -20,6 +20,22 @@ an issue, or pasted into an outside service; only the converted files are bundle
 
 Credits (shown in the app): Stylized Skeleton by Hotstrike Studio (credit not required by the licence, but appreciated).
 
+## Working on characters without access to the private repository
+
+The default character is free, so anyone can get it from its author instead of from us:
+
+1. Download **Free Stylized Dark Fantasy Skeleton** by Hotstrike Studio: https://hotstrikestudio.itch.io/free-stylized-skeleton/
+   ("name your own price"; 0 is fine). It's `Stylized Skeleton.zip`, about 10 MB.
+2. Unzip it anywhere outside this repository, for example next to it: `../Stylized Skeleton/` (it holds `Blender/`, `Mesh/`,
+   `Textures/` and `AccuRig/`, the same layout as the private copy).
+3. Convert it exactly as below, pointing `--asset` at that folder:
+   `venv/bin/python tools/make_character.py -- --asset "../Stylized Skeleton" --out build/characters/stylized-skeleton`
+
+By downloading it you accept its licence (see the asset page): use in finished projects, free or paid, is fine; redistributing the
+files is not. So don't commit it, attach it to issues or pull requests, or share the converted `.glb` either. `build/` is git-ignored
+for that reason. The bought packs (Stylized Skeleton Legion, the gamerz pack) aren't free: they stay in the private repository, and
+the app works without them.
+
 ## The pipeline
 
 `tools/make_character.py` runs inside Blender (headless; `pip install "bpy==4.5.*"` gives Blender as a Python module, Python 3.11):
