@@ -246,6 +246,17 @@ class BoneMap(val names: Map<HumanBone, String>) {
 }
 
 /**
+ * MediaPipe's world coordinates (x right, y down, z away from the camera, metres) in model space (Y up, Z towards the camera):
+ * flipping two axes keeps it right-handed, so rotations mean the same. The picture is the camera's own (not mirrored), as the
+ * pose detector sees it.
+ */
+fun mediaPipeWorldToModel(v: Vec3) = Vec3(v.x, -v.y, -v.z)
+
+/** The canonical joints from the landmarks' 3D world positions, in model space; joints without a world position are left out. */
+fun jointsFromWorldLandmarks(landmarks: List<Landmark>): Map<HumanJoint, Vec3> =
+    jointsFromLandmarks { i -> landmarks.getOrNull(i)?.world?.let(::mediaPipeWorldToModel) }
+
+/**
  * The canonical joints from MediaPipe's 33 landmarks, given as model-space points (see the caller for the conversion from
  * MediaPipe's axes). Joints whose landmarks are missing are left out.
  */

@@ -56,6 +56,9 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
 
 `core/Rig.kt` (shared, tested) turns the pose into the character's bones:
 
+0. Each `Landmark` carries MediaPipe's 3D **world** position (metres, origin between the hips) when the detector gives one, on
+   Android and iOS. `mediaPipeWorldToModel` turns its axes (x right, y down, z away) into the rig's (Y up), and
+   `jointsFromWorldLandmarks` builds the joints from them. (Not yet in the pose log or the recordings.)
 1. `jointsFromLandmarks`: the canonical joints (hips, chest, head, shoulders, elbows, wrists, hips, knees, ankles, toes) from
    MediaPipe's landmarks.
 2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk and head get their twist from the hip and

@@ -7,7 +7,11 @@ import kotlin.math.hypot
 
 /** A pose landmark in image-normalised coordinates (0..1, y pointing down). */
 /** [presence]: MediaPipe's separate per-joint score for "this joint is in the picture at all"; logged, not yet used to judge. */
-data class Landmark(val x: Float, val y: Float, val visibility: Float = 1f, val presence: Float = 1f)
+/**
+ * [x], [y]: the joint in the picture (0..1, y down). [world]: MediaPipe's 3D "world" position in metres (origin between the hips;
+ * x right, y down, z away from the camera), when the detector gave one; it drives the 3D character (see [mediaPipeWorldToModel]).
+ */
+data class Landmark(val x: Float, val y: Float, val visibility: Float = 1f, val presence: Float = 1f, val world: Vec3? = null)
 
 /** Indices into MediaPipe's 33-point pose model. */
 object PoseIdx {

@@ -94,6 +94,20 @@ class RigTest {
         assertTrue(offset.y < -0.5, "a plank comes down: ${'$'}offset")
     }
 
+    @Test fun mediaPipeWorldBecomesModelSpaceWithUpUpAndTheSameHandedness() {
+        // MediaPipe world: x right, y down, z away from the camera. A head above the hips has a negative y.
+        assertEquals(Vec3(0.1, 0.6, -0.2), mediaPipeWorldToModel(Vec3(0.1, -0.6, 0.2)))
+        val x = mediaPipeWorldToModel(Vec3(1.0, 0.0, 0.0)); val y = mediaPipeWorldToModel(Vec3(0.0, 1.0, 0.0)); val z = mediaPipeWorldToModel(Vec3(0.0, 0.0, 1.0))
+        near(x cross y, z) // still right-handed: rotations keep their meaning
+    }
+
+    @Test fun jointsComeFromWorldPositionsWhenTheDetectorGivesThem() {
+        val lms = List(PoseIdx.COUNT) { i -> Landmark(0f, 0f, world = Vec3(i.toDouble(), -1.0, 0.5)) }
+        val j = jointsFromWorldLandmarks(lms)
+        assertEquals(Vec3(PoseIdx.L_KNEE.toDouble(), 1.0, -0.5), j[HumanJoint.L_KNEE])
+        assertTrue(jointsFromWorldLandmarks(List(PoseIdx.COUNT) { Landmark(0.5f, 0.5f) }).isEmpty()) // 2D only: nothing to drive
+    }
+
     @Test fun theCcBoneMapNamesEveryDrivenBone() {
         assertEquals(HumanBone.entries.toSet(), BoneMap.CC_BASE.names.keys)
         assertTrue(BoneMap.CC_BASE.names.values.all { it.startsWith("CC_Base_") })
