@@ -47,7 +47,8 @@ class RigPoseExport {
         put(PoseIdx.L_HIP, HumanJoint.L_HIP); put(PoseIdx.R_HIP, HumanJoint.R_HIP); put(PoseIdx.L_KNEE, HumanJoint.L_KNEE); put(PoseIdx.R_KNEE, HumanJoint.R_KNEE)
         put(PoseIdx.L_ANKLE, HumanJoint.L_ANKLE); put(PoseIdx.R_ANKLE, HumanJoint.R_ANKLE); put(PoseIdx.L_FOOT_INDEX, HumanJoint.L_TOE)
         put(PoseIdx.R_FOOT_INDEX, HumanJoint.R_TOE); put(PoseIdx.L_EAR, HumanJoint.HEAD); put(PoseIdx.R_EAR, HumanJoint.HEAD)
-        val pose = rig.pose(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
+        val (measured, turn) = rig.measure(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
+        val pose = rig.poseFrom(measured, turn, hands = Hands.OPEN, fingerLength = 1.0) // the rig as bound: open hands, full fingers
         val worst = rig.bones.maxOf { it.bindLocal.normalized().angleTo(pose.locals.getValue(it.name)) }
         println("${rig.bones.size} bones; worst turn from bind ${worst} rad; offset ${pose.offset}")
         kotlin.test.assertTrue(worst < 1e-4 && pose.offset.length < 1e-6)
@@ -64,7 +65,8 @@ class RigPoseExport {
         val out = File(System.getenv("CHARACTER_POSE_OUT") ?: return)
         val t = System.getenv("POSE_T")?.toLong() ?: 20184L
         val (lms, aspect) = System.getenv("RECORDING")?.let { landmarksFromRecording(it, t) } ?: landmarksFromLog(t)
-        val pose = rig.pose(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
+        val (measured, turn) = rig.measure(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
+        val pose = rig.poseFrom(measured, turn, hands = Hands.OPEN, fingerLength = 1.0) // the rig as bound: open hands, full fingers
         val f = pose.frameFor(lms, aspect)!!
         fun v(p: Vec3) = "${p.x} ${p.y} ${p.z}"
         out.writeText(buildString {
@@ -75,6 +77,47 @@ class RigPoseExport {
             pose.locals.forEach { (n, q) -> appendLine("bone $n ${q.w} ${q.x} ${q.y} ${q.z}") }
         })
         println("wrote ${pose.locals.size} bones and the camera for t=$t to $out")
+    }
+
+    /**
+     * A row of a pose log written with the detector's 3D points (POSE_LOG3D=<log>, POSE_T, PLANKING=1 for the plank floor) posed as
+     * the app does (CharacterDriver: gravity from the log's VIEW line, the front camera if the log says so), for render_frame.py.
+     * Prints the joints' heights above the lowest one, to see what touches the floor.
+     */
+    @Test fun exportFromA3dLog() {
+        val path = System.getenv("POSE_LOG3D") ?: return
+        val rig = CharacterRig.parse(File(System.getenv("CHARACTER_RIG") ?: return).readText(), BoneMap.CC_BASE)
+        val out = File(System.getenv("CHARACTER_POSE_OUT") ?: return)
+        val t = System.getenv("POSE_T")?.toLong() ?: 30000L
+        val planking = System.getenv("PLANKING") == "1"
+        val lines = File(path).readLines()
+        val front = lines.any { it.contains("camera=front") }
+        val up = lines.lastOrNull { it.startsWith("# ") && it.contains(" VIEW ") && it.split(' ')[1].toLong() <= t }
+            ?.substringAfter("screen_up=")?.substringBefore(' ')?.split(',')?.map { it.toDouble() }?.let { Vec3(it[0], it[1], it.getOrElse(2) { 0.0 }) }
+        val header = lines.first { it.startsWith("t_ms,") }.split(',')
+        val row = lines.filter { it.isNotEmpty() && it[0].isDigit() }.map { it.split(',') }.first { it.size == header.size && it[0].toLong() >= t && it[2] != "NO_BODY" }
+        fun d(c: String) = header.indexOf(c).takeIf { it >= 0 }?.let { row[it].toDoubleOrNull() }
+        val names = mapOf(PoseIdx.NOSE to "nose", PoseIdx.L_SHOULDER to "lsho", PoseIdx.R_SHOULDER to "rsho", PoseIdx.L_ELBOW to "lelb", PoseIdx.R_ELBOW to "relb",
+            PoseIdx.L_WRIST to "lwri", PoseIdx.R_WRIST to "rwri", PoseIdx.L_HIP to "lhip", PoseIdx.R_HIP to "rhip", PoseIdx.L_KNEE to "lkne", PoseIdx.R_KNEE to "rkne",
+            PoseIdx.L_ANKLE to "lank", PoseIdx.R_ANKLE to "rank", PoseIdx.L_EAR to "lear", PoseIdx.R_EAR to "rear", PoseIdx.L_FOOT_INDEX to "lfoot", PoseIdx.R_FOOT_INDEX to "rfoot")
+        val lms = List(PoseIdx.COUNT) { i ->
+            val n = names[i] ?: return@List Landmark(0f, 0f, 0f)
+            val x = d("${n}_x") ?: return@List Landmark(0f, 0f, 0f); val y = d("${n}_y") ?: return@List Landmark(0f, 0f, 0f)
+            val w = d("${n}_wx")?.let { wx -> Vec3(wx, d("${n}_wy")!!, d("${n}_wz")!!) }
+            Landmark(x.toFloat(), y.toFloat(), 1f, world = w)
+        }
+        val aspect = d("aspect") ?: (4.0 / 3)
+        val pose = CharacterDriver(rig).pose(lms, up, front, planking)!!
+        val f = pose.frameFor(lms, aspect)!!
+        val low = pose.joints.values.minOf { it.y }
+        println("t=${row[0]} planking=$planking up=$up front=$front heights: " + pose.joints.entries.joinToString { (k, v) -> "$k ${"%.2f".format(v.y - low)}" })
+        fun v(p: Vec3) = "${p.x} ${p.y} ${p.z}"
+        out.writeText(buildString {
+            appendLine("offset ${v(pose.offset)}"); appendLine("aspect $aspect")
+            appendLine("frame ${v(f.eye)} ${v(f.forward)} ${v(f.up)} ${v(f.right)} ${f.left} ${f.rightEdge} ${f.bottom} ${f.top}")
+            lms.forEachIndexed { i, l -> if (l.visibility >= 0.5f && names.containsKey(i)) appendLine("lm $i ${l.x} ${l.y}") }
+            rig.matrices(pose).forEach { (n, m) -> appendLine("matrix $n ${m.joinToString(" ")}") }
+        })
     }
 
     /** A recording's frame (RECORDING=<path to a recording, e.g. app/src/test/resources/run.txt>; the first at or after [t] with joints). */

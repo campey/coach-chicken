@@ -133,6 +133,24 @@ The log is written at 4 rows a second, so a live filter has 4 readings a second 
 a quarter of a second of delay; the camera analyses faster than that, so live it will do better than these numbers. A log written
 at the camera's full rate (and with the 3D points, now logged) would settle it.
 
+### The plank's floor
+
+The first log with the detector's 3D points (4 Dec, 0.7.0-3d.2, front camera propped low by the head, leaning back 20 degrees)
+showed two faults on the phone: no feet, and an elbow in the air. Both are in its numbers:
+
+- **No feet**: the ankles were past the picture's right edge (x about 1.1), and the 3D view was clipped to the camera frame's box.
+  The player now draws over the whole overlay (`pictureView`, `CharacterFrame.over`), at the same scale and place.
+- **The elbow**: levelling by the phone's gravity put the left elbow on the floor and the right one 24 cm up (t = 30 s). The
+  detector's 3D points barely follow the phone's tilt, and a camera this low and close tilts the body in the picture by
+  perspective (the forearms slope about 18 degrees towards the hands), so no gravity correction fits both arms.
+
+While the pose is a plank (graded perfect or OK), `CharacterRig.measure` now finds the floor from the body (`groundPlank`): feet
+past the picture's edge (`unreliableJoints`: landmarks outside the picture or barely visible) are rebuilt along the legs (straight
+on from hip and knee, a shin's length scaled by the thigh; the ball of the foot an ankle's height below the ankle); the floor is the
+plane holding the shoulder line that touches both elbows (a forearm's thickness, 4 cm, below their centres) and the balls of both
+feet; the forearms lie flat (wrists down to their elbows' height); and the body turns so that floor is level. On the same frame:
+both elbows and both wrists at the same height, toes on the floor. Off the plank, gravity levelling stays.
+
 ### Fitting the limbs
 
 The Stylized Skeleton's humerus is 0.9x its forearm (0.27 m against 0.30 m); an adult's is about 1.25x, and on screen the arms

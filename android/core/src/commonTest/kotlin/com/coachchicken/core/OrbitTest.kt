@@ -28,6 +28,17 @@ class OrbitTest {
         assertEquals(frame.left, o.left); assertEquals(frame.top, o.top) // the same framing
     }
 
+    @Test fun aWiderViewKeepsThePictureWhereItWas() {
+        val aspect = 4.0 / 3
+        val pictureFrame = frame.copy(left = -0.8, rightEdge = 0.8, bottom = -0.6, top = 0.6)
+        val same = pictureFrame.over(aspect, 0.0, aspect, 0.0, 1.0) // the picture itself: unchanged
+        for ((a, b) in listOf(same.left to pictureFrame.left, same.rightEdge to pictureFrame.rightEdge, same.top to pictureFrame.top, same.bottom to pictureFrame.bottom)) assertEquals(b, a, 1e-12)
+        val wide = pictureFrame.over(aspect, -0.5, aspect + 0.5, -0.2, 1.2) // half a height more each side, a fifth above and below
+        val perUnit = (pictureFrame.rightEdge - pictureFrame.left) / aspect
+        assertEquals(pictureFrame.left - 0.5 * perUnit, wide.left, 1e-9); assertEquals(pictureFrame.rightEdge + 0.5 * perUnit, wide.rightEdge, 1e-9)
+        assertEquals(pictureFrame.top + 0.2 * perUnit, wide.top, 1e-9); assertEquals(pictureFrame.bottom - 0.2 * perUnit, wide.bottom, 1e-9)
+    }
+
     @Test fun theDriftIsSubtleSlowAndStartsAtRest() {
         val (y0, p0) = orbitAngles(0.0)
         assertEquals(0.0, y0, 1e-9); assertEquals(0.0, p0, 1e-9)

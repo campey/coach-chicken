@@ -240,28 +240,35 @@ fun PoseOverlay(
         }
     }
     if (drawsCharacter) {
-        // the 3D player, in the camera frame's box (laid out as the Canvas above lays out its frame), moving with it. Always
-        // composed, and hidden while no body is seen: leaving the composition would tear down the renderer and reload the model
+        // the 3D player, over the whole overlay (not just the camera frame's box, so legs past the picture's edge still show), its
+        // camera fitted to the picture as the Canvas above lays the frame out, and moving with it. Always composed, and hidden while
+        // no body is seen: leaving the composition would tear down the renderer and reload the model
         val seen = pose != null && pose.grade != PlankGrade.NO_BODY
         val aspect = pose?.aspect ?: (4f / 3f)
-        val wide = maxWidth / maxHeight > aspect
-        val fw = if (wide) maxHeight * aspect else maxWidth
-        val fh = if (wide) maxHeight else maxWidth / aspect
         CharacterPlayer(
             if (seen) pose!!.landmarks else emptyList(), aspect, { view().up }, front = mirror,
             tint = when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
             orbit = { avatar.coerceIn(0f, 1f) }, // the camera drifts around the player once they're in the field
+            planking = pose?.grade == PlankGrade.PERFECT || pose?.grade == PlankGrade.OK,
+            pictureView = {
+                // the overlay's edges in picture units: the frame is fh tall, fw wide, pinned left until the scene centres it; the
+                // front camera's preview is mirrored (by the layer below), so the frame's place is mirrored too
+                val wPx = constraints.maxWidth.toFloat(); val hPx = constraints.maxHeight.toFloat()
+                val wide = wPx / hPx > aspect
+                val fh = if (wide) hPx else wPx / aspect; val fw = fh * aspect
+                val ox = (wPx - fw) / 2 * avatar.coerceIn(0f, 1f)
+                val left = if (mirror) wPx - ox - fw else ox
+                floatArrayOf(-left / fh, (wPx - left) / fh, 0f, hPx / fh)
+            },
             modifier = Modifier
-                .offset(x = (maxWidth - fw) / 2 * avatar.coerceIn(0f, 1f))
-                .size(fw, fh)
+                .matchParentSize()
                 .graphicsLayer {
                     alpha = if (seen) 1f else 0f
                     if (mirror) scaleX = -1f // the preview is mirrored for the front camera; the detector's picture isn't
                     if (avatar > 0f) {
                         val v = view()
-                        val wPx = maxWidth.toPx(); val hPx = maxHeight.toPx()
-                        val pxDegX = wPx / (if (wPx > hPx) 80f else 55f)
-                        val pxDegY = hPx / (if (wPx > hPx) 38f else 70f)
+                        val pxDegX = size.width / (if (size.width > size.height) 80f else 55f)
+                        val pxDegY = size.height / (if (size.width > size.height) 38f else 70f)
                         rotationZ = v.roll * avatar
                         translationX = -v.yaw * pxDegX * avatar
                         translationY = v.pitch * pxDegY * avatar

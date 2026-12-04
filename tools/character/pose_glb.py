@@ -14,16 +14,30 @@ n = struct.unpack("<I", data[12:16])[0]
 gltf = json.loads(data[20:20 + n])
 rest = data[20 + n:]  # the binary chunk, unchanged
 
-rot, offset = {}, (0.0, 0.0, 0.0)
+rot, offset, mats = {}, (0.0, 0.0, 0.0), {}
 for line in open(pose_file):
     f = line.split()
-    if f and f[0] == "bone":
+    if f and f[0] == "matrix":  # a full local matrix (core's CharacterRig.matrices: rotation, limb stretch, grounding)
+        mats[f[1]] = list(map(float, f[2:18]))
+    elif f and f[0] == "bone":
         w, x, y, z = map(float, f[2:6])
         rot[f[1]] = [x, y, z, w]  # glTF stores x y z w
     elif f and f[0] == "offset":
         offset = tuple(map(float, f[1:4]))
 
 nodes = gltf["nodes"]
+if mats:  # glTF takes a node's matrix as is (column-major)
+    for node in nodes:
+        m = mats.get(node.get("name"))
+        if m:
+            for k in ("rotation", "translation", "scale"):
+                node.pop(k, None)
+            node["matrix"] = m
+    js = json.dumps(gltf, separators=(",", ":")).encode(); js += b" " * (-len(js) % 4)
+    body = struct.pack("<I4s", len(js), b"JSON") + js + rest
+    open(out, "wb").write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+    print("set", sum(1 for n in nodes if "matrix" in n), "node matrices")
+    raise SystemExit(0)
 set_count = 0
 for node in nodes:
     if node.get("name") in rot:

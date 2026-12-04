@@ -64,7 +64,7 @@ actual val drawsCharacter: Boolean get() = characterRig != null
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, modifier: Modifier) {
     val renderer = iosCharacters ?: return
     val rig = characterRig ?: return
     val host = LocalUIViewController.current.view
@@ -73,6 +73,8 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
     val box = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latest by rememberUpdatedState(Triple(landmarks, aspect, screenUp))
+    val plankNow by rememberUpdatedState(planking)
+    val viewNow by rememberUpdatedState(pictureView)
     DisposableEffect(view) {
         view.userInteractionEnabled = false
         view.hidden = true
@@ -89,12 +91,14 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val now = withFrameNanos { it }
             val (lms, a, up) = latest
             val coords = box[0]
-            val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front) else null
+            val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front, plankNow) else null
             if (pose == null) { view.hidden = true; continue }
             val byName = rig.matrices(pose)
             rig.bones.forEachIndexed { i, b -> byName[b.name]?.copyInto(matrices, 16 * i) }
             renderer.pose(view, matrices)
-            pose.frameFor(lms, a.toDouble())?.let { fit ->
+            pose.frameFor(lms, a.toDouble())?.let { picture ->
+                val pv = viewNow()
+                val fit = picture.over(a.toDouble(), pv[0].toDouble(), pv[1].toDouble(), pv[2].toDouble(), pv[3].toDouble())
                 val amount = orbitNow()
                 val hips = pose.joints[HumanJoint.HIPS]
                 val f = if (amount > 0.01f && hips != null) {

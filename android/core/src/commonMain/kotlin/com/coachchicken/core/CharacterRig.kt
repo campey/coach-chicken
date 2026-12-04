@@ -12,13 +12,19 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
      * levelled by gravity ([screenUp], the true vertical in the screen's axes, see [screenUpFromDevice]; null leaves the pose as
      * the camera saw it), turned bone by bone, and brought down onto the floor its rest pose stands on.
      */
-    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, stretch: Map<HumanBone, Double> = emptyMap()): CharacterPose? =
-        measure(landmarks, screenUp, front)?.let { (measured, turn) -> poseFrom(measured, turn, stretch) }
+    fun pose(
+        landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, stretch: Map<HumanBone, Double> = emptyMap(), planking: Boolean = false,
+    ): CharacterPose? = measure(landmarks, screenUp, front, planking)?.let { (measured, turn) -> poseFrom(measured, turn, stretch) }
 
-    /** The detector's joints in the rig's space, levelled, with the levelling's turn; null without world positions. */
-    fun measure(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean): Pair<Map<HumanJoint, Vec3>, Quat>? {
+    /**
+     * The detector's joints in the rig's space, levelled, with the levelling's turn; null without world positions. While
+     * [planking], the floor comes from the body ([groundPlank]: elbows and the balls of the feet, feet past the picture's edge
+     * rebuilt along the legs) instead of the phone's gravity, which on the first 3D log left one elbow in the air.
+     */
+    fun measure(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false): Pair<Map<HumanJoint, Vec3>, Quat>? {
         if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
         val seen = jointsFromWorldLandmarks(landmarks)
+        if (planking) groundPlank(seen, unreliableJoints(landmarks), rest)?.let { return it }
         val up = screenUp?.let { cameraUpInModel(it, front) }?.takeIf { it.length > 1e-9 }
         val turn = up?.let { Quat.fromTo(it, Vec3(0.0, 1.0, 0.0)) } ?: Quat.IDENTITY
         return (if (up != null) levelToGravity(seen, up) else seen) to turn
@@ -220,6 +226,17 @@ data class CharacterFrame(
      * own right axis. The centre stays where it was on screen, at the same distance, with the same framing; only the view of the
      * body turns.
      */
+    /**
+     * The same camera, its view widened (or narrowed) from the picture ([aspect] wide, 1 high) to the region [uLeft]..[uRight]
+     * across and [vTop]..[vBottom] down, in the picture's units (heights, y down): so a view larger than the camera's frame shows
+     * what lies past its edges (the legs and feet of a plank filmed by the head) at the same scale and place.
+     */
+    fun over(aspect: Double, uLeft: Double, uRight: Double, vTop: Double, vBottom: Double): CharacterFrame {
+        val s = aspect / (rightEdge - left) // picture units per camera unit
+        val tu = -left * s; val tv = top * s
+        return copy(left = (uLeft - tu) / s, rightEdge = (uRight - tu) / s, top = (tv - vTop) / s, bottom = (tv - vBottom) / s)
+    }
+
     fun orbited(centre: Vec3, yaw: Double, pitch: Double): CharacterFrame {
         val q = Quat.axisAngle(Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw).rotate(right), pitch) * Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw)
         return copy(eye = centre + q.rotate(eye - centre), forward = q.rotate(forward).normalized(), up = q.rotate(up).normalized(), right = q.rotate(right).normalized())
@@ -273,9 +290,9 @@ enum class LimbFit { OWN, AVERAGE_ADULT, PLAYER }
  */
 class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_ADULT, private val proportions: BoneProportions = BoneProportions()) {
     private val adult = BoneProportions.averageAdult(rig.rest)
-    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean): CharacterPose? {
-        val (measured, turn) = rig.measure(landmarks, screenUp, front) ?: return null
-        proportions.observe(measured)
+    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false): CharacterPose? {
+        val (measured, turn) = rig.measure(landmarks, screenUp, front, planking) ?: return null
+        proportions.observe(jointsFromWorldLandmarks(landmarks).filterKeys { it !in unreliableJoints(landmarks) }) // only what was seen
         val stretch = when (fit) {
             LimbFit.OWN -> emptyMap()
             LimbFit.AVERAGE_ADULT -> adult
@@ -283,4 +300,20 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
         }
         return rig.poseFrom(measured, turn, stretch)
     }
+}
+
+/**
+ * The joints whose detector positions can't be trusted: their landmark lies past the picture's edge (the detector guesses where it
+ * would be) or is barely visible. Knees, ankles and toes, which is where it happens in a side-on plank.
+ */
+fun unreliableJoints(landmarks: List<Landmark>): Set<HumanJoint> {
+    val out = HashSet<HumanJoint>()
+    fun bad(i: Int) = landmarks.getOrNull(i)?.let { !inPicture(it.x.toDouble(), it.y.toDouble()) || it.visibility < 0.5f } ?: true
+    if (bad(PoseIdx.L_KNEE)) out += HumanJoint.L_KNEE
+    if (bad(PoseIdx.R_KNEE)) out += HumanJoint.R_KNEE
+    if (bad(PoseIdx.L_ANKLE)) { out += HumanJoint.L_ANKLE; out += HumanJoint.L_TOE }
+    if (bad(PoseIdx.R_ANKLE)) { out += HumanJoint.R_ANKLE; out += HumanJoint.R_TOE }
+    if (bad(PoseIdx.L_FOOT_INDEX)) out += HumanJoint.L_TOE
+    if (bad(PoseIdx.R_FOOT_INDEX)) out += HumanJoint.R_TOE
+    return out
 }

@@ -51,19 +51,22 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, modifier: Modifier) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
     val stage = remember { FilamentStage(context, rig) }
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
-    val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front))
+    val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front, planking, pictureView))
     stage.tint = tint
     stage.orbitSource = orbit
     DisposableEffect(stage) {
         stage.poseSource = {
             val input = latest
-            driver.pose(input.landmarks, input.screenUp(), input.front)?.let { it to it.frameFor(input.landmarks, input.aspect.toDouble()) }
+            driver.pose(input.landmarks, input.screenUp(), input.front, input.planking)?.let { p ->
+                val v = input.pictureView()
+                p to p.frameFor(input.landmarks, input.aspect.toDouble())?.over(input.aspect.toDouble(), v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), v[3].toDouble())
+            }
         }
         onDispose { stage.destroy() }
     }
@@ -75,7 +78,9 @@ private val filamentLoaded: Boolean by lazy {
     runCatching { Gltfio.init() }.onFailure { Log.w(TAG, "Filament's native code didn't load: no 3D character", it) }.isSuccess
 }
 
-private class Input(val landmarks: List<Landmark>, val aspect: Float, val screenUp: () -> Vec3?, val front: Boolean)
+private class Input(
+    val landmarks: List<Landmark>, val aspect: Float, val screenUp: () -> Vec3?, val front: Boolean, val planking: Boolean, val pictureView: () -> FloatArray,
+)
 
 private fun loadRig(context: Context): CharacterRig? = runCatching {
     CharacterRig.parse(context.assets.open("$CHARACTER_DIR/rig.txt").bufferedReader().readText(), BoneMap.CC_BASE)
