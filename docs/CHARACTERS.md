@@ -145,6 +145,15 @@ renderers set these matrices. Measuring the player instead (`LimbFit.PLAYER`, th
 since foreshortening only shortens) is there but not the default: from the 30 Nov log's 2D points it shrank every limb by about a
 fifth (foreshortening and perspective), so it waits for logs with the detector's 3D points.
 
+### Hands
+
+The detector doesn't see fingers, so the hands are posed: fists by default (`Hands.FIST`), as a plank is held. Each finger segment
+turns on top of its rest pose about the axis across it (its direction crossed with the palm's normal, taken from the rest pose:
+across the knuckles crossed with the middle finger, whichever way points down), by 80, 95 and 65 degrees; the thumb turns towards
+the palm side of the index finger's middle segment instead, by 40, 30 and 30, so it wraps across rather than jutting out. The
+Stylized Skeleton's fingers are long and claw-like, so they are drawn at 0.8 of their length (`FINGER_LENGTH`) with the same
+stretch as the limbs. Finger bones are found by their CC/AccuRig names (`_L_Index1` ... `_R_Thumb3`).
+
 ### Checking the retargeting on the real rig
 
 Before any engine work, the shared maths can pose the real character with a real recorded plank and Blender renders it:

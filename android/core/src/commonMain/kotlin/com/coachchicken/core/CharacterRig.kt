@@ -24,12 +24,74 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         return (if (up != null) levelToGravity(seen, up) else seen) to turn
     }
 
-    /** The character posed from [measured] joints (rig space), its limbs lengthened by [stretch]. */
-    fun poseFrom(measured: Map<HumanJoint, Vec3>, turn: Quat = Quat.IDENTITY, stretch: Map<HumanBone, Double> = emptyMap()): CharacterPose {
+    /**
+     * The character posed from [measured] joints (rig space), its limbs lengthened by [stretch], its hands as [hands] (a plank is
+     * held on fists or flat palms; the detector doesn't see fingers) and its fingers [fingerLength] times their modelled length.
+     */
+    fun poseFrom(
+        measured: Map<HumanJoint, Vec3>,
+        turn: Quat = Quat.IDENTITY,
+        stretch: Map<HumanBone, Double> = emptyMap(),
+        hands: Hands = Hands.FIST,
+        fingerLength: Double = FINGER_LENGTH,
+    ): CharacterPose {
         val deltas = retarget(rest, measured)
         val offset = groundOffset(rest, deltas, Vec3(0.0, 1.0, 0.0), stretch)
-        val byName = stretch.mapNotNull { (b, k) -> map.names[b]?.let { it to k } }.toMap()
-        return CharacterPose(offset, poseSkeleton(bones, map.deltasByName(deltas)), posedJoints(rest, deltas, stretch).mapValues { (_, v) -> v + offset }, turn, byName)
+        val byName = HashMap(stretch.mapNotNull { (b, k) -> map.names[b]?.let { it to k } }.toMap())
+        if (fingerLength != 1.0) fingers.keys.forEach { byName[it] = fingerLength }
+        var locals = poseSkeleton(bones, map.deltasByName(deltas))
+        if (hands == Hands.FIST) locals = locals.mapValues { (n, q) -> fistCurl[n]?.let { (q * it).normalized() } ?: q }
+        return CharacterPose(offset, locals, posedJoints(rest, deltas, stretch).mapValues { (_, v) -> v + offset }, turn, byName)
+    }
+
+    /** Every node's rest orientation and position in model space (from the rest rotations and translations). */
+    private val bindWorld: Map<String, Pair<Quat, Vec3>> by lazy {
+        val out = HashMap<String, Pair<Quat, Vec3>>()
+        for (b in bones) {
+            val p = b.parent?.let { out[it] }
+            out[b.name] = if (p == null) b.bindLocal to b.translation else (p.first * b.bindLocal) to (p.second + p.first.rotate(b.translation))
+        }
+        out
+    }
+
+    /** The finger bones (CC/AccuRig names: `_L_Index1` ... `_R_Thumb3`), each with its side, finger and segment (1-3). */
+    private val fingers: Map<String, Triple<String, String, Int>> by lazy {
+        val re = Regex("_([LR])_(Thumb|Index|Mid|Ring|Pinky)([123])$")
+        bones.mapNotNull { b -> re.find(b.name)?.let { m -> b.name to Triple(m.groupValues[1], m.groupValues[2], m.groupValues[3].toInt()) } }.toMap()
+    }
+
+    /**
+     * The extra local turn of each finger bone that closes the hand into a fist: about the axis across the finger (its direction
+     * crossed with the palm's normal), towards the palm, by [FIST_CURL]; the thumb turns towards the palm side of the index finger
+     * instead, by [THUMB_CURL], wrapping across it as in a real fist. The palm's
+     * normal comes from the rest pose: across the knuckles (index to little finger) crossed with the middle finger, whichever way
+     * points down (a rigged character's palms face down or inwards at rest). Applied on top of the rest pose, so it goes wherever
+     * the hand goes.
+     */
+    private val fistCurl: Map<String, Quat> by lazy {
+        val pos = bindWorld.mapValues { it.value.second }
+        val byPart = fingers.entries.associate { (n, f) -> f to n }
+        val out = HashMap<String, Quat>()
+        for (side in listOf("L", "R")) {
+            fun at(f: String, i: Int) = byPart[Triple(side, f, i)]?.let { pos[it] }
+            val m1 = at("Mid", 1); val m2 = at("Mid", 2); val i1 = at("Index", 1); val p1 = at("Pinky", 1)
+            if (m1 == null || m2 == null || i1 == null || p1 == null) continue
+            val c = ((m2 - m1) cross (i1 - p1)).normalized()
+            val palm = if (c.y <= 0) c else c * -1.0
+            // the thumb wraps across the index finger, on its palm side (bent towards the palm like a finger, it sticks out)
+            val tuck = (at("Index", 2) ?: continue) + palm * ((m2 - m1).length * 0.6)
+            for ((name, part) in fingers) {
+                if (part.first != side) continue
+                val here = pos.getValue(name)
+                val next = at(part.second, part.third + 1)
+                val dir = (if (next != null) next - here else here - (at(part.second, part.third - 1) ?: continue)).normalized()
+                val axis = (if (part.second == "Thumb") dir cross (tuck - here) else dir cross palm).normalized()
+                val angle = (if (part.second == "Thumb") THUMB_CURL else FIST_CURL)[part.third - 1] * kotlin.math.PI / 180
+                val local = bindWorld.getValue(name).first.conjugate().rotate(axis) // the axis in the bone's own frame
+                out[name] = Quat.axisAngle(local, angle)
+            }
+        }
+        out
     }
 
     /** Every node's local matrix for [pose] (see [nodeMatrices]): what the renderers set. */
@@ -132,6 +194,15 @@ fun trsColumnMajor(t: Vec3, r: Quat, s: Vec3): FloatArray {
         t.x.toFloat(), t.y.toFloat(), t.z.toFloat(), 1f,
     )
 }
+
+/** How the character's hands are held (the detector doesn't see fingers). */
+enum class Hands { OPEN, FIST }
+
+/** Curl of each finger segment (1, 2, 3) into a fist, degrees; and the thumb's, which tucks across rather than rolling in. */
+val FIST_CURL = doubleArrayOf(80.0, 95.0, 65.0)
+val THUMB_CURL = doubleArrayOf(40.0, 30.0, 30.0)
+/** The Stylized Skeleton's fingers are long and claw-like; drawn at 0.8 of their modelled length. */
+const val FINGER_LENGTH = 0.8
 
 /** Whose proportions the character's limbs take: its own, an average adult's, or the player's as measured. */
 enum class LimbFit { OWN, AVERAGE_ADULT, PLAYER }
