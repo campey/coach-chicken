@@ -17,11 +17,10 @@ final class CharacterStage: NSObject, IosCharacterRenderer {
         return AFCharacterView(glb: glb, nodeNames: nodeNames)
     }
 
-    func pose(view: UIView, rotations: KotlinFloatArray, offset: KotlinFloatArray) {
+    func pose(view: UIView, matrices: KotlinFloatArray) {
         guard let v = view as? AFCharacterView else { return }
-        let r = (0..<Int(rotations.size)).map { rotations.get(index: Int32($0)) }
-        let o = (0..<3).map { offset.get(index: Int32($0)) }
-        v.setRotations(r, offset: o)
+        let m = (0..<Int(matrices.size)).map { matrices.get(index: Int32($0)) }
+        v.setMatrices(m)
     }
 
     func camera(view: UIView, eyeForwardUp: KotlinDoubleArray, bounds: KotlinDoubleArray) {

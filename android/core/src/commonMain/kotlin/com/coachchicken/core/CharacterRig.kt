@@ -12,19 +12,34 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
      * levelled by gravity ([screenUp], the true vertical in the screen's axes, see [screenUpFromDevice]; null leaves the pose as
      * the camera saw it), turned bone by bone, and brought down onto the floor its rest pose stands on.
      */
-    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean): CharacterPose? {
+    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, stretch: Map<HumanBone, Double> = emptyMap()): CharacterPose? =
+        measure(landmarks, screenUp, front)?.let { (measured, turn) -> poseFrom(measured, turn, stretch) }
+
+    /** The detector's joints in the rig's space, levelled, with the levelling's turn; null without world positions. */
+    fun measure(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean): Pair<Map<HumanJoint, Vec3>, Quat>? {
         if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
         val seen = jointsFromWorldLandmarks(landmarks)
         val up = screenUp?.let { cameraUpInModel(it, front) }?.takeIf { it.length > 1e-9 }
         val turn = up?.let { Quat.fromTo(it, Vec3(0.0, 1.0, 0.0)) } ?: Quat.IDENTITY
-        val measured = if (up != null) levelToGravity(seen, up) else seen
-        val deltas = retarget(rest, measured)
-        val offset = groundOffset(rest, deltas, Vec3(0.0, 1.0, 0.0))
-        return CharacterPose(offset, poseSkeleton(bones, map.deltasByName(deltas)), posedJoints(rest, deltas).mapValues { (_, v) -> v + offset }, turn)
+        return (if (up != null) levelToGravity(seen, up) else seen) to turn
     }
 
+    /** The character posed from [measured] joints (rig space), its limbs lengthened by [stretch]. */
+    fun poseFrom(measured: Map<HumanJoint, Vec3>, turn: Quat = Quat.IDENTITY, stretch: Map<HumanBone, Double> = emptyMap()): CharacterPose {
+        val deltas = retarget(rest, measured)
+        val offset = groundOffset(rest, deltas, Vec3(0.0, 1.0, 0.0), stretch)
+        val byName = stretch.mapNotNull { (b, k) -> map.names[b]?.let { it to k } }.toMap()
+        return CharacterPose(offset, poseSkeleton(bones, map.deltasByName(deltas)), posedJoints(rest, deltas, stretch).mapValues { (_, v) -> v + offset }, turn, byName)
+    }
+
+    /** Every node's local matrix for [pose] (see [nodeMatrices]): what the renderers set. */
+    fun matrices(pose: CharacterPose): Map<String, FloatArray> = nodeMatrices(bones, pose.locals, pose.stretch, pose.offset)
+
     companion object {
-        /** Reads gltf_rig.py's text: `bone <name> <parent|-> w x y z` and `joint <HumanJoint> x y z` lines. */
+        /**
+         * Reads gltf_rig.py's text: `bone <name> <parent|-> w x y z [tx ty tz sx sy sz]` (the rest translation and scale are
+         * optional: older files lack them) and `joint <HumanJoint> x y z` lines.
+         */
         fun parse(text: String, map: BoneMap): CharacterRig {
             val bones = ArrayList<RigBone>()
             val rest = LinkedHashMap<HumanJoint, Vec3>()
@@ -32,10 +47,12 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
                 val p = line.split(Regex("\\s+"))
                 when (p[0]) {
                     "bone" -> {
-                        require(p.size == 7) { "bad bone line: $line" }
+                        require(p.size == 7 || p.size == 13) { "bad bone line: $line" }
                         val parent = p[2].takeIf { it != "-" }
                         require(parent == null || bones.any { it.name == parent }) { "bone ${p[1]} comes before its parent $parent" }
-                        bones += RigBone(p[1], parent, Quat(p[3].toDouble(), p[4].toDouble(), p[5].toDouble(), p[6].toDouble()))
+                        val n = p.map { it.toDoubleOrNull() }
+                        bones += if (p.size == 13) RigBone(p[1], parent, Quat(n[3]!!, n[4]!!, n[5]!!, n[6]!!), Vec3(n[7]!!, n[8]!!, n[9]!!), Vec3(n[10]!!, n[11]!!, n[12]!!))
+                        else RigBone(p[1], parent, Quat(n[3]!!, n[4]!!, n[5]!!, n[6]!!))
                     }
                     "joint" -> {
                         require(p.size == 5) { "bad joint line: $line" }
@@ -62,6 +79,8 @@ data class CharacterPose(
     val locals: Map<String, Quat>,
     val joints: Map<HumanJoint, Vec3> = emptyMap(),
     val cameraTurn: Quat = Quat.IDENTITY,
+    /** How much each lengthened bone is stretched, by node name (see [BoneProportions], [nodeMatrices]). */
+    val stretch: Map<String, Double> = emptyMap(),
 ) {
     /**
      * An orthographic camera that looks the way the phone did and lays the character over the player as the detector saw them in
@@ -112,4 +131,26 @@ fun trsColumnMajor(t: Vec3, r: Quat, s: Vec3): FloatArray {
         (2 * (x * z + w * y) * s.z).toFloat(), (2 * (y * z - w * x) * s.z).toFloat(), ((1 - 2 * (x * x + y * y)) * s.z).toFloat(), 0f,
         t.x.toFloat(), t.y.toFloat(), t.z.toFloat(), 1f,
     )
+}
+
+/** Whose proportions the character's limbs take: its own, an average adult's, or the player's as measured. */
+enum class LimbFit { OWN, AVERAGE_ADULT, PLAYER }
+
+/**
+ * A character driven frame after frame: poses [rig] from each frame's landmarks, its limbs fitted per [fit]. [LimbFit.PLAYER]
+ * learns the player's proportions as it goes ([BoneProportions]), using the average adult until it has seen enough; it is not the
+ * default until it has been checked on logs with the detector's 3D points. One per player view.
+ */
+class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_ADULT, private val proportions: BoneProportions = BoneProportions()) {
+    private val adult = BoneProportions.averageAdult(rig.rest)
+    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean): CharacterPose? {
+        val (measured, turn) = rig.measure(landmarks, screenUp, front) ?: return null
+        proportions.observe(measured)
+        val stretch = when (fit) {
+            LimbFit.OWN -> emptyMap()
+            LimbFit.AVERAGE_ADULT -> adult
+            LimbFit.PLAYER -> proportions.stretch(rig.rest).ifEmpty { adult }
+        }
+        return rig.poseFrom(measured, turn, stretch)
+    }
 }

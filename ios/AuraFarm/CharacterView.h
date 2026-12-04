@@ -6,12 +6,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// lighting and model as Android's CharacterPlayer. The shared Kotlin code poses it (core's CharacterRig) through CharacterStage.swift.
 @interface AFCharacterView : UIView
 
-/// Loads the character's .glb; [names] are the rig's nodes, in the order of every later -setRotations:offset: call.
+/// Loads the character's .glb; [names] are the rig's nodes, in the order of every later -setMatrices: call.
 - (nullable instancetype)initWithGlb:(NSData *)glb nodeNames:(NSArray<NSString *> *)names;
 
-/// Each node's local rotation, 4 floats per node (w x y z, in nodeNames' order), keeping its rest translation and scale; the
-/// first node (the scene root) also moves by [offset] (3 floats, glTF space).
-- (void)setRotations:(const float *)wxyz offset:(const float *)offset;
+/// Each node's local matrix, 16 floats per node (column-major, in nodeNames' order): core's CharacterRig.matrices (rotation,
+/// limb stretch, grounding).
+- (void)setMatrices:(const float *)matrices;
 
 /// An orthographic camera (CharacterPose.frameFor): eye, forward and up (3 doubles each), then left, right, bottom, top.
 - (void)setCamera:(const double *)eyeForwardUp bounds:(const double *)leftRightBottomTop;

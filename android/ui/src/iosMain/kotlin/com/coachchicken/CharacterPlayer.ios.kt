@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.interop.LocalUIViewController
 import com.coachchicken.core.BoneMap
+import com.coachchicken.core.CharacterDriver
 import com.coachchicken.core.CharacterRig
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.Vec3
@@ -34,8 +35,8 @@ interface IosCharacterRenderer {
     fun rigText(): String?
     /** A new view drawing the bundled character; [nodeNames] fix the order of [pose]'s rotations. Null if it couldn't load. */
     fun makeView(nodeNames: List<String>): UIView?
-    /** Every node's local rotation (w x y z each, in nodeNames' order) and the root's shift (x y z). */
-    fun pose(view: UIView, rotations: FloatArray, offset: FloatArray)
+    /** Every node's local matrix (16 numbers each, column-major, in nodeNames' order), as core's CharacterRig.matrices gives. */
+    fun pose(view: UIView, matrices: FloatArray)
     /** The orthographic camera: eye, forward, up (3 each), then left, right, bottom, top. */
     fun camera(view: UIView, eyeForwardUp: DoubleArray, bounds: DoubleArray)
     /** Multiplies the character's colour (sRGB). */
@@ -67,6 +68,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val host = LocalUIViewController.current.view
     val density = LocalDensity.current.density
     val view = remember { renderer.makeView(rig.bones.map { it.name }) } ?: return
+    val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
     val box = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latest by rememberUpdatedState(Triple(landmarks, aspect, screenUp))
     DisposableEffect(view) {
@@ -78,18 +80,16 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     }
     LaunchedEffect(view, tint) { renderer.tint(view, tint.red, tint.green, tint.blue) }
     LaunchedEffect(view, front) {
-        val rotations = FloatArray(rig.bones.size * 4)
+        val matrices = FloatArray(rig.bones.size * 16)
         while (true) {
             withFrameNanos { }
             val (lms, a, up) = latest
             val coords = box[0]
-            val pose = if (coords != null && coords.isAttached) rig.pose(lms, up(), front) else null
+            val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front) else null
             if (pose == null) { view.hidden = true; continue }
-            rig.bones.forEachIndexed { i, b ->
-                val q = pose.locals[b.name] ?: b.bindLocal
-                rotations[4 * i] = q.w.toFloat(); rotations[4 * i + 1] = q.x.toFloat(); rotations[4 * i + 2] = q.y.toFloat(); rotations[4 * i + 3] = q.z.toFloat()
-            }
-            renderer.pose(view, rotations, floatArrayOf(pose.offset.x.toFloat(), pose.offset.y.toFloat(), pose.offset.z.toFloat()))
+            val byName = rig.matrices(pose)
+            rig.bones.forEachIndexed { i, b -> byName[b.name]?.copyInto(matrices, 16 * i) }
+            renderer.pose(view, matrices)
             pose.frameFor(lms, a.toDouble())?.let { f ->
                 renderer.camera(
                     view,

@@ -21,7 +21,7 @@ import com.coachchicken.core.CharacterPose
 import com.coachchicken.core.CharacterRig
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.Vec3
-import com.coachchicken.core.trsColumnMajor
+import com.coachchicken.core.CharacterDriver
 import com.google.android.filament.Camera
 import com.google.android.filament.Colors
 import com.google.android.filament.Engine
@@ -41,7 +41,6 @@ import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.sqrt
 
 actual val drawsCharacter: Boolean = true
 
@@ -55,12 +54,13 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
     val stage = remember { FilamentStage(context, rig) }
+    val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
     val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front))
     stage.tint = tint
     DisposableEffect(stage) {
         stage.poseSource = {
             val input = latest
-            rig.pose(input.landmarks, input.screenUp(), input.front)?.let { it to it.frameFor(input.landmarks, input.aspect.toDouble()) }
+            driver.pose(input.landmarks, input.screenUp(), input.front)?.let { it to it.frameFor(input.landmarks, input.aspect.toDouble()) }
         }
         onDispose { stage.destroy() }
     }
@@ -105,10 +105,8 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     private var running = false
     private var framed = false
 
-    /** Per bone: its node, rest translation and scale (the pose only turns bones; the root also moves by the pose's offset). */
-    private class Node(val transform: Int, val translation: Vec3, val scale: Vec3)
-    private val nodes: Map<String, Node>
-    private val matrix = FloatArray(16)
+    /** Each rig bone's node in the .glb (its transform instance); core computes the matrices (CharacterRig.matrices). */
+    private val nodes: Map<String, Int>
 
     init {
         engine = Engine.create()
@@ -142,14 +140,9 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
         scene.addEntities(asset.entities)
 
         val tm = engine.transformManager
-        val rest = FloatArray(16)
         nodes = rig.bones.mapNotNull { bone ->
             val entity = asset.getFirstEntityByName(bone.name)
-            if (entity == 0) return@mapNotNull null
-            val ti = tm.getInstance(entity)
-            tm.getTransform(ti, rest)
-            fun len(i: Int) = sqrt((rest[i] * rest[i] + rest[i + 1] * rest[i + 1] + rest[i + 2] * rest[i + 2]).toDouble())
-            bone.name to Node(ti, Vec3(rest[12].toDouble(), rest[13].toDouble(), rest[14].toDouble()), Vec3(len(0), len(4), len(8)))
+            if (entity == 0) null else bone.name to tm.getInstance(entity)
         }.toMap()
         if (nodes.size < rig.bones.size) Log.w(TAG, "${rig.bones.size - nodes.size} rig bones are not nodes of the .glb")
 
@@ -205,14 +198,8 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
 
     private fun apply(pose: CharacterPose) {
         val tm = engine.transformManager
-        val root = rig.bones.first().name
         tm.openLocalTransformTransaction()
-        for ((name, q) in pose.locals) {
-            val node = nodes[name] ?: continue
-            val t = if (name == root) node.translation + pose.offset else node.translation
-            System.arraycopy(trsColumnMajor(t, q, node.scale), 0, matrix, 0, 16)
-            tm.setTransform(node.transform, matrix)
-        }
+        for ((name, m) in rig.matrices(pose)) tm.setTransform(nodes[name] ?: continue, m) // rotation, stretch, grounding: all core's
         tm.commitLocalTransformTransaction()
         asset.instance.animator.updateBoneMatrices() // the skin follows the nodes
     }

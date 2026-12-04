@@ -175,17 +175,20 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
  * root. Uses the driven joints' posed positions (from [rest] turned by [deltas]), which is close enough for contact points
  * (forearms, toes, knees); the mesh hangs a little below its joints, so renderers may add a small margin.
  */
-fun groundOffset(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>, up: Vec3): Vec3 {
+fun groundOffset(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>, up: Vec3, stretch: Map<HumanBone, Double> = emptyMap()): Vec3 {
     val u = up.normalized()
-    val posed = posedJoints(rest, deltas)
+    val posed = posedJoints(rest, deltas, stretch)
     if (posed.isEmpty()) return Vec3.ZERO
     val floor = rest.values.minOf { it dot u } // where the rest pose stands (its feet)
     val lowest = posed.values.minOf { it dot u }
     return u * (floor - lowest)
 }
 
-/** Where the joints of [rest] go when the bones turn by [deltas], the hips staying put (before any [groundOffset]). */
-fun posedJoints(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>): Map<HumanJoint, Vec3> {
+/**
+ * Where the joints of [rest] go when the bones turn by [deltas] and the limbs are lengthened by [stretch] (see [BoneProportions]),
+ * the hips staying put (before any [groundOffset]).
+ */
+fun posedJoints(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>, stretch: Map<HumanBone, Double> = emptyMap()): Map<HumanJoint, Vec3> {
     val hips = rest[HumanJoint.HIPS] ?: return emptyMap()
     val posed = LinkedHashMap<HumanJoint, Vec3>()
     posed[HumanJoint.HIPS] = hips
@@ -193,7 +196,7 @@ fun posedJoints(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>): Map<
         val r0 = rest[bone.from] ?: continue
         val r1 = rest[bone.to] ?: continue
         val start = posed[bone.from] ?: (hips + (deltas[HumanBone.HIPS] ?: Quat.IDENTITY).rotate(r0 - hips)).also { posed[bone.from] = it }
-        posed.getOrPut(bone.to) { start + (deltas[bone] ?: Quat.IDENTITY).rotate(r1 - r0) }
+        posed.getOrPut(bone.to) { start + (deltas[bone] ?: Quat.IDENTITY).rotate((r1 - r0) * (stretch[bone] ?: 1.0)) }
     }
     return posed
 }
@@ -210,8 +213,17 @@ fun levelToGravity(joints: Map<HumanJoint, Vec3>, up: Vec3): Map<HumanJoint, Vec
     return joints.mapValues { (_, v) -> pivot + turn.rotate(v - pivot) }
 }
 
-/** One bone of a rig's skeleton, as the renderer loads it: its bind (rest) local rotation relative to its parent. */
-data class RigBone(val name: String, val parent: String?, val bindLocal: Quat)
+/**
+ * One bone of a rig's skeleton, as the renderer loads it: its bind (rest) local rotation relative to its parent, and its rest
+ * translation and scale (for [nodeMatrices]; rigs read from older rig.txt files leave them at none and one).
+ */
+data class RigBone(
+    val name: String,
+    val parent: String?,
+    val bindLocal: Quat,
+    val translation: Vec3 = Vec3.ZERO,
+    val scale: Vec3 = Vec3(1.0, 1.0, 1.0),
+)
 
 /**
  * The local rotation of every bone of a rig, for the renderer to set: the driven bones turned by their [deltas] (model space, from
@@ -318,3 +330,126 @@ fun screenUpFromDevice(up: Vec3, quarterTurns: Int): Vec3 = when (((quarterTurns
  */
 fun cameraUpInModel(screenUp: Vec3, front: Boolean): Vec3 =
     if (front) Vec3(-screenUp.x, screenUp.y, -screenUp.z) else screenUp
+
+
+/**
+ * The limbs the pose may lengthen to fit the player ([BoneProportions]): the trunk, head and feet keep the character's own.
+ */
+val STRETCHABLE: List<HumanBone> = listOf(
+    HumanBone.L_UPPER_ARM, HumanBone.R_UPPER_ARM, HumanBone.L_FOREARM, HumanBone.R_FOREARM,
+    HumanBone.L_THIGH, HumanBone.R_THIGH, HumanBone.L_CALF, HumanBone.R_CALF,
+)
+
+/**
+ * Fitting the character's limbs to the player: each limb's length against the torso (hips to chest), learned from the frames seen,
+ * compared with the character's own. Taken at the 75th percentile, not the median: a limb pointing at the camera looks shorter,
+ * never longer, so the higher readings are the truer ones. Left and right share a length. Kept within [MIN]..[MAX], so a bad
+ * stretch of frames can't make a monster.
+ */
+class BoneProportions(private val window: Int = 240, private val minSamples: Int = 20) {
+    private val kinds = mapOf(
+        "upper" to listOf(HumanJoint.L_SHOULDER to HumanJoint.L_ELBOW, HumanJoint.R_SHOULDER to HumanJoint.R_ELBOW),
+        "fore" to listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST),
+        "thigh" to listOf(HumanJoint.L_HIP to HumanJoint.L_KNEE, HumanJoint.R_HIP to HumanJoint.R_KNEE),
+        "shin" to listOf(HumanJoint.L_KNEE to HumanJoint.L_ANKLE, HumanJoint.R_KNEE to HumanJoint.R_ANKLE),
+    )
+    private val ratios = HashMap<String, ArrayDeque<Double>>()
+
+    /** One frame's joints (only the ones really seen: guessed joints would teach the guesses back). */
+    fun observe(joints: Map<HumanJoint, Vec3>) {
+        val torso = joints[HumanJoint.HIPS]?.let { h -> joints[HumanJoint.CHEST]?.let { (it - h).length } } ?: return
+        if (torso < 1e-6) return
+        for ((kind, limbs) in kinds) for ((a, b) in limbs) {
+            val pa = joints[a] ?: continue; val pb = joints[b] ?: continue
+            val q = ratios.getOrPut(kind) { ArrayDeque() }
+            q.addLast((pb - pa).length / torso); while (q.size > window) q.removeFirst()
+        }
+    }
+
+    /** How much to lengthen each limb of a character whose rest joints are [rest]; empty until enough has been seen. */
+    fun stretch(rest: Map<HumanJoint, Vec3>): Map<HumanBone, Double> = proportionStretch(rest) { kind ->
+        ratios[kind]?.takeIf { it.size >= minSamples }?.sorted()?.let { q -> q[(q.size * 0.75).toInt().coerceAtMost(q.size - 1)] }
+    }
+
+    companion object {
+        const val MIN = 0.75
+        const val MAX = 1.4
+        private val KIND = mapOf(
+            HumanBone.L_UPPER_ARM to "upper", HumanBone.R_UPPER_ARM to "upper", HumanBone.L_FOREARM to "fore", HumanBone.R_FOREARM to "fore",
+            HumanBone.L_THIGH to "thigh", HumanBone.R_THIGH to "thigh", HumanBone.L_CALF to "shin", HumanBone.R_CALF to "shin",
+        )
+
+        /**
+         * An average adult's limbs against the torso (shoulder midpoint to hip midpoint, about 0.50 m): upper arm 0.33 m, forearm
+         * (elbow to wrist) 0.26 m, thigh 0.45 m, shin 0.43 m. Stylised characters stray from it (the Stylized Skeleton's humerus is
+         * 0.9x its forearm, an adult's about 1.25x), so this fits a character to a typical body without measuring anyone. Measuring
+         * the player ([observe]) needs the detector's 3D points: from a flat 2D log, foreshortening and perspective swamp it (on the
+         * 30 Nov log it shrank every limb by about a fifth).
+         */
+        val AVERAGE_ADULT: Map<String, Double> = mapOf("upper" to 0.66, "fore" to 0.52, "thigh" to 0.90, "shin" to 0.86)
+
+        /** The stretch fitting [rest]'s limbs to the ratios [target] gives (limb kind -> length / torso; null: leave it). */
+        fun proportionStretch(rest: Map<HumanJoint, Vec3>, target: (String) -> Double?): Map<HumanBone, Double> {
+            val torso = (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
+            val out = HashMap<HumanBone, Double>()
+            for ((bone, kind) in KIND) {
+                val want = target(kind) ?: continue
+                val character = (rest.getValue(bone.to) - rest.getValue(bone.from)).length / torso
+                out[bone] = (want / character).coerceIn(MIN, MAX)
+            }
+            return out
+        }
+
+        /** The stretch fitting [rest] to [AVERAGE_ADULT]. */
+        fun averageAdult(rest: Map<HumanJoint, Vec3>): Map<HumanBone, Double> = proportionStretch(rest) { AVERAGE_ADULT[it] }
+    }
+}
+
+/** 4x4 matrices, column-major (glTF's and the renderers' order). */
+internal fun mat4Mul(a: DoubleArray, b: DoubleArray): DoubleArray {
+    val o = DoubleArray(16)
+    for (c in 0..3) for (r in 0..3) { var v = 0.0; for (k in 0..3) v += a[4 * k + r] * b[4 * c + k]; o[4 * c + r] = v }
+    return o
+}
+
+private fun mat4Trs(t: Vec3, q: Quat, s: Vec3): DoubleArray = trsColumnMajor(t, q, s).map { it.toDouble() }.toDoubleArray()
+
+/** A stretch by [k] along the unit axis [a], nothing across it. */
+private fun mat4Stretch(a: Vec3, k: Double): DoubleArray {
+    val m = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    val v = doubleArrayOf(a.x, a.y, a.z)
+    for (c in 0..2) for (r in 0..2) m[4 * c + r] += (k - 1) * v[r] * v[c]
+    return m
+}
+
+/**
+ * Every node's local matrix for the renderer to set: rest translation (the root also moved by [rootOffset]), the pose's rotation
+ * ([locals]), and for a bone in [stretch] a lengthening along its own axis (towards its farthest child, the next joint), so the
+ * limb's mesh gets longer, not thicker. The bone at its end undoes that stretch in its own matrix, which still puts it at the
+ * stretched end but keeps everything below it unskewed however the joint bends:
+ *
+ *     local = T(t) * S_parent^-1 * R * S_self * S_rest
+ *
+ * Twist and helper bones at the bone's start inherit the stretch, as the mesh they carry should.
+ */
+fun nodeMatrices(bones: List<RigBone>, locals: Map<String, Quat>, stretch: Map<String, Double>, rootOffset: Vec3): Map<String, FloatArray> {
+    val children = bones.groupBy { it.parent }
+    // each bone's axis and end child: its farthest child, where the next joint is
+    val end = bones.associate { b -> b.name to children[b.name]?.maxByOrNull { it.translation.length }?.takeIf { it.translation.length > 1e-6 } }
+    val out = LinkedHashMap<String, FloatArray>()
+    for (b in bones) {
+        val t = if (b.parent == null) b.translation + rootOffset else b.translation
+        var m = mat4Trs(t, locals[b.name] ?: b.bindLocal, Vec3(1.0, 1.0, 1.0))
+        val parent = b.parent
+        val pk = parent?.let { stretch[it] }
+        if (parent != null && pk != null && end[parent]?.name == b.name) {
+            m = mat4Mul(mat4Trs(t, Quat.IDENTITY, Vec3(1.0, 1.0, 1.0)), mat4Mul(mat4Stretch(b.translation.normalized(), 1 / pk), mat4Trs(Vec3.ZERO, locals[b.name] ?: b.bindLocal, Vec3(1.0, 1.0, 1.0))))
+        }
+        val k = stretch[b.name]
+        val e = end[b.name]
+        if (k != null && e != null) m = mat4Mul(m, mat4Stretch(e.translation.normalized(), k))
+        m = mat4Mul(m, mat4Trs(Vec3.ZERO, Quat.IDENTITY, b.scale))
+        out[b.name] = FloatArray(16) { m[it].toFloat() }
+    }
+    return out
+}

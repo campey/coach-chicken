@@ -51,8 +51,6 @@ using utils::EntityManager;
     TextureProvider *_stb;
     FilamentAsset *_asset;
     std::vector<Entity> _nodes;   // per rig node (0 if the .glb lacks it)
-    std::vector<float3> _restT;   // rest translation and scale: the pose only turns nodes
-    std::vector<float3> _restS;
     CADisplayLink *_link;
     BOOL _framed;
 }
@@ -115,20 +113,10 @@ using utils::EntityManager;
     _asset->releaseSourceData();
     _scene->addEntities(_asset->getEntities(), _asset->getEntityCount());
 
-    auto &tm = _engine->getTransformManager();
     for (NSString *name in names) {
         Entity e = _asset->getFirstEntityByName(name.UTF8String);
-        float3 t = {0, 0, 0}, s = {1, 1, 1};
-        if (e) {
-            mat4f m = tm.getTransform(tm.getInstance(e));
-            t = m[3].xyz;
-            s = {length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)};
-        } else {
-            NSLog(@"AFCharacterView: the .glb has no node %@", name);
-        }
+        if (!e) NSLog(@"AFCharacterView: the .glb has no node %@", name);
         _nodes.push_back(e);
-        _restT.push_back(t);
-        _restS.push_back(s);
     }
     return self;
 }
@@ -151,25 +139,15 @@ using utils::EntityManager;
     ((CAMetalLayer *)self.layer).drawableSize = CGSizeMake(width, height);
 }
 
-- (void)setRotations:(const float *)wxyz offset:(const float *)offset {
+- (void)setMatrices:(const float *)m {
     if (!_asset) return;
     auto &tm = _engine->getTransformManager();
     tm.openLocalTransformTransaction();
     for (size_t i = 0; i < _nodes.size(); i++) {
         if (!_nodes[i]) continue;
-        float w = wxyz[4 * i], x = wxyz[4 * i + 1], y = wxyz[4 * i + 2], z = wxyz[4 * i + 3];
-        float n = std::sqrt(w * w + x * x + y * y + z * z);
-        if (n < 1e-6f) continue;
-        w /= n; x /= n; y /= n; z /= n;
-        float3 t = _restT[i];
-        if (i == 0) t += float3{offset[0], offset[1], offset[2]};
-        float3 s = _restS[i];
-        // translate x rotate x scale, column by column (core's trsColumnMajor)
-        mat4f m(float4{(1 - 2 * (y * y + z * z)) * s.x, 2 * (x * y + w * z) * s.x, 2 * (x * z - w * y) * s.x, 0},
-                float4{2 * (x * y - w * z) * s.y, (1 - 2 * (x * x + z * z)) * s.y, 2 * (y * z + w * x) * s.y, 0},
-                float4{2 * (x * z + w * y) * s.z, 2 * (y * z - w * x) * s.z, (1 - 2 * (x * x + y * y)) * s.z, 0},
-                float4{t, 1});
-        tm.setTransform(tm.getInstance(_nodes[i]), m);
+        const float *c = m + 16 * i;
+        mat4f local(float4{c[0], c[1], c[2], c[3]}, float4{c[4], c[5], c[6], c[7]}, float4{c[8], c[9], c[10], c[11]}, float4{c[12], c[13], c[14], c[15]});
+        tm.setTransform(tm.getInstance(_nodes[i]), local);
     }
     tm.commitLocalTransformTransaction();
     _asset->getInstance()->getAnimator()->updateBoneMatrices(); // the skin follows the nodes

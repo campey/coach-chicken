@@ -6,7 +6,8 @@ Python standard library only. make_character.py calls it after exporting; it als
     python3 -I tools/character/gltf_rig.py build/characters/stylized-skeleton/character.glb rig.txt
 
 Writes, in glTF's space (Y up, metres), exactly what the renderer loads:
-    bone <node name> <parent name | -> w x y z     every node above and in the skin, parents first, with its rest local rotation
+    bone <node name> <parent name | -> w x y z tx ty tz sx sy sz   every node above and in the skin, parents first: its rest
+                                                 local rotation, translation and scale
     joint <HumanJoint> x y z                        the rest positions of the canonical joints (core's HumanJoint)
 Reading the .glb (not Blender) keeps the numbers the same as the nodes the renderer turns.
 """
@@ -58,7 +59,9 @@ def rig_lines(gltf):
         else:
             pq, pt, ps = world[up]
             world[i] = (qmul(pq, q), tuple(a + b for a, b in zip(pt, qrot(pq, tuple(ps * c for c in t)))), ps * s)
-        lines.append(f"bone {n.get('name', f'node{i}')} {nodes[up].get('name', f'node{up}') if up is not None else '-'} {q[0]} {q[1]} {q[2]} {q[3]}")
+        sv = n.get("scale", [1.0, 1.0, 1.0])
+        lines.append(f"bone {n.get('name', f'node{i}')} {nodes[up].get('name', f'node{up}') if up is not None else '-'} {q[0]} {q[1]} {q[2]} {q[3]} "
+                     f"{t[0]} {t[1]} {t[2]} {sv[0]} {sv[1]} {sv[2]}")
         for c in n.get("children", []):
             if has_joint(c):
                 walk(c, i)

@@ -54,7 +54,8 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
   9,402 triangles.
 - `skins/A.png`...`D.png`: the base colours, swapped at run time (the first cosmetics).
 - `rig.txt`: the rest pose for the retargeting, read back from the `.glb` by `tools/character/gltf_rig.py` (standard library), in
-  glTF's space: every node from the scene root through the skin with its rest rotation, and the canonical joints' rest positions.
+  glTF's space: every node from the scene root through the skin with its rest rotation, translation and scale, and the canonical
+  joints' rest positions. (Files from before the limb fit lack translations and scales; the renderers need them now.)
 - `character.json`: which bone map drives it (`CC_BASE`), its skins, its default skin, and where its `SOURCE.md` is.
 
 With access to the private repository, copy `character.glb`, `rig.txt` and `character.json` into its `built/<name>/` and commit
@@ -131,6 +132,18 @@ the cat from where it was before, picture heights):
 The log is written at 4 rows a second, so a live filter has 4 readings a second to work with here and smoothing costs about
 a quarter of a second of delay; the camera analyses faster than that, so live it will do better than these numbers. A log written
 at the camera's full rate (and with the 3D points, now logged) would settle it.
+
+### Fitting the limbs
+
+The Stylized Skeleton's humerus is 0.9x its forearm (0.27 m against 0.30 m); an adult's is about 1.25x, and on screen the arms
+look short. `CharacterDriver` (core) stretches the upper arms, forearms, thighs and shins along their own axes to a target's
+limb-to-torso ratios, clamped to 0.75-1.4x: by default an average adult's (`BoneProportions.AVERAGE_ADULT`: upper arm 0.66,
+forearm 0.52, thigh 0.90, shin 0.86), which gives this skeleton humerus +21%, forearm -14%, thigh +11%, shin +5%. `nodeMatrices`
+turns that into each node's local matrix, `T(t) * S_parent^-1 * R * S_self * S_rest`: the bone at a stretched bone's end undoes
+the stretch, so nothing below it skews however the joint bends, and the twist bones carrying the limb's mesh inherit it. Both
+renderers set these matrices. Measuring the player instead (`LimbFit.PLAYER`, the 75th percentile of each limb against the torso,
+since foreshortening only shortens) is there but not the default: from the 30 Nov log's 2D points it shrank every limb by about a
+fifth (foreshortening and perspective), so it waits for logs with the detector's 3D points.
 
 ### Checking the retargeting on the real rig
 
