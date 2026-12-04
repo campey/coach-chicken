@@ -39,6 +39,10 @@ kotlin {
             implementation(kotlin("test"))
         }
         androidMain.dependencies {
+            // the rigged 3D character (issue #14, docs/CHARACTERS.md): Filament and its glTF loader. 1.75.1 is the newest that
+            // fits this build: from 1.76.1 they need compileSdk 37 and Kotlin 2.4's stdlib
+            implementation("com.google.android.filament:filament-android:1.75.1")
+            implementation("com.google.android.filament:gltfio-android:1.75.1")
             implementation("androidx.activity:activity-compose:1.9.3")
             implementation("androidx.core:core-ktx:1.15.0")
         }

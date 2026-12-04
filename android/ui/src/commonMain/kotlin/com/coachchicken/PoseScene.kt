@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -45,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -200,7 +203,8 @@ fun PoseOverlay(
     }
     // which way the player faces, as it appears on screen: the ghost turns to match once a body has been seen
     val facingRight = remember { booleanArrayOf(false) }
-    Canvas(modifier) {
+    BoxWithConstraints(modifier) {
+    Canvas(Modifier.matchParentSize()) {
         val aspect = pose?.aspect ?: (4f / 3f)
         val viewAspect = size.width / size.height
         // the whole camera frame, like the live preview; the avatar lives inside this same frame, so the corner marks
@@ -232,8 +236,38 @@ fun PoseOverlay(
             }
         }) {
             if (avatar > 0f) drawGroundShadow(pose, avatar, ::at)
-            drawPoseScene(pose, clockMs, heightPx = h) { x, y -> at(x, y) }
+            drawPoseScene(pose, clockMs, heightPx = h, bones = !drawsCharacter) { x, y -> at(x, y) }
         }
+    }
+    if (drawsCharacter) {
+        // the 3D player, in the camera frame's box (laid out as the Canvas above lays out its frame), moving with it. Always
+        // composed, and hidden while no body is seen: leaving the composition would tear down the renderer and reload the model
+        val seen = pose != null && pose.grade != PlankGrade.NO_BODY
+        val aspect = pose?.aspect ?: (4f / 3f)
+        val wide = maxWidth / maxHeight > aspect
+        val fw = if (wide) maxHeight * aspect else maxWidth
+        val fh = if (wide) maxHeight else maxWidth / aspect
+        CharacterPlayer(
+            if (seen) pose!!.landmarks else emptyList(), aspect, { view().up }, front = mirror,
+            tint = when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
+            modifier = Modifier
+                .offset(x = (maxWidth - fw) / 2 * avatar.coerceIn(0f, 1f))
+                .size(fw, fh)
+                .graphicsLayer {
+                    alpha = if (seen) 1f else 0f
+                    if (mirror) scaleX = -1f // the preview is mirrored for the front camera; the detector's picture isn't
+                    if (avatar > 0f) {
+                        val v = view()
+                        val wPx = maxWidth.toPx(); val hPx = maxHeight.toPx()
+                        val pxDegX = wPx / (if (wPx > hPx) 80f else 55f)
+                        val pxDegY = hPx / (if (wPx > hPx) 38f else 70f)
+                        rotationZ = v.roll * avatar
+                        translationX = -v.yaw * pxDegX * avatar
+                        translationY = v.pitch * pxDegY * avatar
+                    }
+                },
+        )
+    }
     }
 }
 
@@ -261,6 +295,8 @@ fun DrawScope.drawGroundShadow(pose: PoseUi, avatar: Float, at: (Float, Float) -
  */
 fun DrawScope.drawPoseScene(
     pose: PoseUi, nowMs: Long, baseColor: Color? = null, heightPx: Float = size.height, yaw: Float = 0f, pitch: Float = 0f,
+    /** False where the 3D character is the player (issue #14): then only the zone, form dots and hip marker are drawn. */
+    bones: Boolean = true,
     map: (Float, Float) -> Offset,
 ) {
         fun at(x: Float, y: Float) = map(x, y)
@@ -299,7 +335,7 @@ fun DrawScope.drawPoseScene(
         }
         val visibleBones = BONES.filter { (a, b) -> visible(a) && visible(b) }.map { (a, b) -> at(lms[a]) to at(lms[b]) }
 
-        if (pose.aura > 0.02f) { // the cheesy part: a pulsing gold glow, bigger the longer the form is held
+        if (bones && pose.aura > 0.02f) { // the cheesy part: a pulsing gold glow, bigger the longer the form is held
             val pulse = 0.88f + 0.12f * sin(nowMs / 1200.0 * 2 * PI).toFloat()
             val power = pose.aura * pulse
             val grow = 1f + 1.2f * pose.streak
@@ -326,7 +362,7 @@ fun DrawScope.drawPoseScene(
         }
 
         val palette = BonePalette(ink = Ink, fill = base, shine = Color.White)
-        drawBoneSkeleton(lms, { at(it) }, pose.judgedSide, palette, yaw, pitch)
+        if (bones) drawBoneSkeleton(lms, { at(it) }, pose.judgedSide, palette, yaw, pitch)
         drawFormDots(pose) { at(it) }
         if (pose.hipInZone == true) {
             val judgedHip = if (pose.judgedSide == 'L') 23 else 24

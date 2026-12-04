@@ -8,8 +8,9 @@ Runs inside Blender (headless), which reads .blend and FBX properly:
     venv/bin/python tools/make_character.py -- \
         --asset ../aura-farm-assets/skeleton-legion/stylized-skeleton --out build/characters/stylized-skeleton
 
-Writes <out>/character.glb (skin A baked in), <out>/skins/<A..D>.png (the base colours, for swapping at run time) and
-<out>/character.json (what the app needs to know: bone map, skins, credit). The output is built, never committed: the assets'
+Writes <out>/character.glb (skin A baked in), <out>/skins/<A..D>.png (the base colours, for swapping at run time),
+<out>/rig.txt (the rest pose for the retargeting, read back from the .glb by character/gltf_rig.py) and <out>/character.json
+(what the app needs to know: bone map, skins, credit). The output is built, never committed: the assets'
 licences don't allow redistributing them (see the assets repository's SOURCE.md files).
 
 Expects the layout of the Stylized Skeleton (Hotstrike Studio): Blender/*.blend with an armature and a skinned mesh named SKM_*,
@@ -22,6 +23,9 @@ import shutil
 import sys
 
 import bpy
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "character"))
+import gltf_rig  # noqa: E402  (stdlib only; reads the rig back from the exported .glb)
 
 
 def arg(name, default=None):
@@ -102,11 +106,15 @@ def main():
     for name, path in skins.items():  # the skins, for swapping the base colour at run time (already PNGs: copied as they are)
         shutil.copyfile(path, os.path.join(out, "skins", f"{name}.png"))
 
+    with open(os.path.join(out, "rig.txt"), "w") as f:
+        f.write("\n".join(gltf_rig.rig_lines(gltf_rig.read_gltf(glb))) + "\n")
+
     bones = [b.name for b in armature.data.bones]
     rig = "CC_BASE" if any(b.startswith("CC_Base_") for b in bones) else "UNKNOWN"
     source = os.path.join(asset, "SOURCE.md")
     json.dump({
         "glb": "character.glb",
+        "rigFile": "rig.txt",
         "rig": rig,                      # which BoneMap in core/Rig.kt drives it
         "bones": len(bones),
         "skins": sorted(skins),

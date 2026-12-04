@@ -13,6 +13,7 @@ aura-farm-assets/
   skeleton-legion/stylized-skeleton/   the free Stylized Skeleton (Hotstrike Studio): the default player
   skeleton-legion/...                  the Stylized Skeleton Legion pack, to come
   gamerz-pack/...                      the character pack, to come
+  built/stylized-skeleton/             make_character.py's output for it: what the app build bundles
 ```
 
 Each asset has a `SOURCE.md` with its source, licence and credit. **Nothing from that repository is ever committed here**, posted in
@@ -30,6 +31,8 @@ The default character is free, so anyone can get it from its author instead of f
    `Textures/` and `AccuRig/`, the same layout as the private copy).
 3. Convert it exactly as below, pointing `--asset` at that folder:
    `venv/bin/python tools/make_character.py -- --asset "../Stylized Skeleton" --out build/characters/stylized-skeleton`
+4. Build the app with that output: `gradle :app:assembleDebug -PauraFarm.characterDir=$PWD/build/characters/stylized-skeleton`
+   (or put `auraFarm.characterDir=<that absolute path>` in `~/.gradle/gradle.properties` once).
 
 By downloading it you accept its licence (see the asset page): use in finished projects, free or paid, is fine; redistributing the
 files is not. So don't commit it, attach it to issues or pull requests, or share the converted `.glb` either. `build/` is git-ignored
@@ -50,7 +53,15 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
 - `character.glb`: glTF 2.0 binary, the skinned mesh and the rig, skin A baked in. For the Stylized Skeleton: 3.2 MB, 89 joints,
   9,402 triangles.
 - `skins/A.png`...`D.png`: the base colours, swapped at run time (the first cosmetics).
+- `rig.txt`: the rest pose for the retargeting, read back from the `.glb` by `tools/character/gltf_rig.py` (standard library), in
+  glTF's space: every node from the scene root through the skin with its rest rotation, and the canonical joints' rest positions.
 - `character.json`: which bone map drives it (`CC_BASE`), its skins, its default skin, and where its `SOURCE.md` is.
+
+With access to the private repository, copy `character.glb`, `rig.txt` and `character.json` into its `built/<name>/` and commit
+them there whenever the asset or the converter changes. The app build bundles them from `auraFarm.characterDir`, by default
+`../aura-farm-assets/built/stylized-skeleton` next to this repository's root (`-PauraFarm.characterDir=...` or
+`~/.gradle/gradle.properties` for anywhere else, such as from a git worktree), into the app's `assets/character/`. Assembling,
+bundling or installing the app without them fails with a pointer to this page; the tests and screenshot tests don't need them.
 
 ## Driving it
 
@@ -71,6 +82,11 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
    the front camera's is a half turn about Y, as its frames are not mirrored). Unconfirmed on a phone: DEVICE-CHECKLIST §4.
 4. `poseSkeleton`: every bone's local rotation by forward kinematics, for the renderer to set. Bones the pose doesn't drive (the
    CC rig's waist, twist bones, fingers) stay at rest relative to their parent.
+5. `CharacterRig` (`core/CharacterRig.kt`) puts it together for one character: `parse` reads its `rig.txt`; `pose(landmarks,
+   screenUp, front)` gives every node's local rotation, the shift that grounds it (`groundOffset`) and where its joints ended up;
+   `CharacterPose.frameFor` fits an orthographic camera that looks the way the phone did and lays the character over the player
+   as the detector saw them in the picture (least squares, a scale and a shift), so the zone, form dots and shadow, drawn in
+   picture coordinates, line up. Without 3D landmarks there is no pose (nothing is drawn).
 
 ### Checking the retargeting on the real rig
 
@@ -89,9 +105,37 @@ has no depth, so it puts the body's left side towards spine x down (a plank face
 landmarks. First result (2026-12-04): a clean forearm plank, both sides placed correctly, resting on the floor; the legs slope up
 a little because the phone was propped at a tilt, which levelling with the phone's gravity will fix.
 
+### Checking the renderer's path
+
+The same check through the app's own path: `CharacterRig.pose` and `frameFor` on the built `rig.txt`, the rotations written into
+the `.glb`'s nodes (what the renderer sets), drawn through the fitted camera with the detector's 2D points marked in red:
+
+```
+cd android && CHARACTER_RIG=$PWD/../$C/rig.txt CHARACTER_POSE_OUT=$PWD/../build/char-pose.txt \
+  gradle :core:jvmTest --tests '*RigPoseExport*' --rerun-tasks && cd ..
+python3 -I tools/character/pose_glb.py $C/character.glb build/char-pose.txt build/posed.glb
+$B tools/character/render_frame.py -- build/posed.glb build/char-pose.txt build/frame-check.png
+```
+
+First result (2026-12-04, the same plank): a clean forearm plank lying over the player; hips, knees, elbows and wrists within a
+few percent of the detector's points, the head and shoulders about a tenth of the frame off (the skeleton's proportions aren't
+the person's).
+
 ## Rendering
 
-Filament on both Android and iOS (decided in #14): the same renderer, materials and lighting on both phones. Not built yet.
+Filament on both Android and iOS (decided in #14): the same renderer, materials and lighting on both phones.
+
+- **Android** (`ui/src/androidMain/.../CharacterPlayer.android.kt`): Filament 1.75.1 and gltfio (from 1.76.1 they need compileSdk
+  37 and Kotlin 2.4's standard library). One engine per session screen draws into a transparent `TextureView` on the main thread,
+  once per display frame: it loads `assets/character/character.glb`, sets each node's local transform from `CharacterRig.pose`
+  (rest translation and scale, the pose's rotation; the root also moves by the grounding shift), updates the skin, and looks
+  through the camera `frameFor` fitted. A sun and a constant sky-coloured fill light it. The view is the camera frame's box in the
+  session's player slot (`PoseOverlay`), mirrored for the front camera and moving with the phone like the field; the 2D bones,
+  glow and sparkles are not drawn there. Not yet on a phone: DEVICE-CHECKLIST §3.
+- **iPhone**: next (Filament for iOS, Metal). Until it lands `drawsCharacter` is false there and the session still draws the 2D
+  bones; once both phones draw the character they go.
+- Not yet 3D on either phone: the win beat, the card's replay and the share picture (still the 2D bones), and the grade's colour
+  (the skeleton is its own colour; gold for a perfect plank is to come, with the skins).
 
 **The 3D character is the only way the player is drawn** (decided in #14). The 2D bones (`BoneArt`) go once it lands, and there is no
 2D or stick-figure fallback: a second renderer would have to follow every new look and cosmetic, and drift. So **building the app

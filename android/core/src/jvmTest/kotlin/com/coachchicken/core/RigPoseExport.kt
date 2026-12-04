@@ -37,6 +37,80 @@ class RigPoseExport {
         println("wrote ${local.size} bone rotations for t=$t to $out")
     }
 
+    /** A built character's rig.txt (CHARACTER_RIG=<out>/rig.txt) reads, and its own rest pose leaves it as bound. */
+    @Test fun aBuiltCharacterRigPosesItsRestPose() {
+        val rig = CharacterRig.parse(File(System.getenv("CHARACTER_RIG") ?: return).readText(), BoneMap.CC_BASE)
+        val lms = List(PoseIdx.COUNT) { Landmark(0.5f, 0.5f, 0f) }.toMutableList()
+        fun put(i: Int, j: HumanJoint) { val m = rig.rest.getValue(j); lms[i] = Landmark(0.5f, 0.5f, 1f, world = Vec3(m.x, -m.y, -m.z)) }
+        put(PoseIdx.L_SHOULDER, HumanJoint.L_SHOULDER); put(PoseIdx.R_SHOULDER, HumanJoint.R_SHOULDER); put(PoseIdx.L_ELBOW, HumanJoint.L_ELBOW)
+        put(PoseIdx.R_ELBOW, HumanJoint.R_ELBOW); put(PoseIdx.L_WRIST, HumanJoint.L_WRIST); put(PoseIdx.R_WRIST, HumanJoint.R_WRIST)
+        put(PoseIdx.L_HIP, HumanJoint.L_HIP); put(PoseIdx.R_HIP, HumanJoint.R_HIP); put(PoseIdx.L_KNEE, HumanJoint.L_KNEE); put(PoseIdx.R_KNEE, HumanJoint.R_KNEE)
+        put(PoseIdx.L_ANKLE, HumanJoint.L_ANKLE); put(PoseIdx.R_ANKLE, HumanJoint.R_ANKLE); put(PoseIdx.L_FOOT_INDEX, HumanJoint.L_TOE)
+        put(PoseIdx.R_FOOT_INDEX, HumanJoint.R_TOE); put(PoseIdx.L_EAR, HumanJoint.HEAD); put(PoseIdx.R_EAR, HumanJoint.HEAD)
+        val pose = rig.pose(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
+        val worst = rig.bones.maxOf { it.bindLocal.normalized().angleTo(pose.locals.getValue(it.name)) }
+        println("${rig.bones.size} bones; worst turn from bind ${worst} rad; offset ${pose.offset}")
+        kotlin.test.assertTrue(worst < 1e-4 && pose.offset.length < 1e-6)
+    }
+
+    /**
+     * The app's own path on a built character (CHARACTER_RIG=<out>/rig.txt CHARACTER_POSE_OUT=pose.txt): a recorded plank, given depth
+     * as [plankFromLog] does and turned into detector landmarks (2D and world), through [CharacterRig.pose] and
+     * [CharacterPose.frameFor]. tools/character/pose_glb.py writes the result into the .glb's nodes, as the renderer does, and
+     * render_frame.py draws it with the fitted camera and the detector's 2D points on top.
+     */
+    @Test fun exportACharacterPose() {
+        val rig = CharacterRig.parse(File(System.getenv("CHARACTER_RIG") ?: return).readText(), BoneMap.CC_BASE)
+        val out = File(System.getenv("CHARACTER_POSE_OUT") ?: return)
+        val t = System.getenv("POSE_T")?.toLong() ?: 20184L
+        val (lms, aspect) = landmarksFromLog(t)
+        val pose = rig.pose(lms, Vec3(0.0, 1.0, 0.0), front = false)!!
+        val f = pose.frameFor(lms, aspect)!!
+        fun v(p: Vec3) = "${p.x} ${p.y} ${p.z}"
+        out.writeText(buildString {
+            appendLine("offset ${v(pose.offset)}")
+            appendLine("aspect $aspect")
+            appendLine("frame ${v(f.eye)} ${v(f.forward)} ${v(f.up)} ${v(f.right)} ${f.left} ${f.rightEdge} ${f.bottom} ${f.top}")
+            lms.forEachIndexed { i, l -> if (l.visibility >= 0.5f) appendLine("lm $i ${l.x} ${l.y}") }
+            pose.locals.forEach { (n, q) -> appendLine("bone $n ${q.w} ${q.x} ${q.y} ${q.z}") }
+        })
+        println("wrote ${pose.locals.size} bones and the camera for t=$t to $out")
+    }
+
+    /** A pose-log row as the detector's landmarks: 2D as logged, world from the 2D plus depth guessed as in [plankFromLog]. */
+    private fun landmarksFromLog(t: Long): Pair<List<Landmark>, Double> {
+        val lines = readFixture("cat_run.csv").lines().filter { it.isNotBlank() && !it.startsWith("#") }
+        val header = lines.first().split(',')
+        val row = lines.drop(1).map { it.split(',') }.first { it[0].toLong() >= t }
+        val aspect = row[header.indexOf("aspect")].toDouble()
+        val names = mapOf(
+            PoseIdx.NOSE to "nose", PoseIdx.L_SHOULDER to "lsho", PoseIdx.R_SHOULDER to "rsho", PoseIdx.L_ELBOW to "lelb",
+            PoseIdx.R_ELBOW to "relb", PoseIdx.L_WRIST to "lwri", PoseIdx.R_WRIST to "rwri", PoseIdx.L_HIP to "lhip", PoseIdx.R_HIP to "rhip",
+            PoseIdx.L_KNEE to "lkne", PoseIdx.R_KNEE to "rkne", PoseIdx.L_ANKLE to "lank", PoseIdx.R_ANKLE to "rank",
+            PoseIdx.L_EAR to "lear", PoseIdx.R_EAR to "rear",
+        )
+        fun xy(name: String): Pair<Double, Double>? {
+            val x = row.getOrNull(header.indexOf("${name}_x"))?.toDoubleOrNull() ?: return null
+            val y = row.getOrNull(header.indexOf("${name}_y"))?.toDoubleOrNull() ?: return null
+            return x to y
+        }
+        // model space (x right, y up) from the picture, then the body's left side pushed towards spine x down, as plankFromLog does
+        val flat = names.mapNotNull { (i, n) -> xy(n)?.let { (x, y) -> i to Vec3(x * aspect, -y, 0.0) } }.toMap()
+        val hips = Vec3.midpoint(flat.getValue(PoseIdx.L_HIP), flat.getValue(PoseIdx.R_HIP))
+        val chest = Vec3.midpoint(flat.getValue(PoseIdx.L_SHOULDER), flat.getValue(PoseIdx.R_SHOULDER))
+        val spine = chest - hips
+        val left = (spine cross Vec3(0.0, -1.0, 0.0)).normalized()
+        val d = spine.length * 0.25
+        val leftIdx = setOf(PoseIdx.L_SHOULDER, PoseIdx.L_ELBOW, PoseIdx.L_WRIST, PoseIdx.L_HIP, PoseIdx.L_KNEE, PoseIdx.L_ANKLE, PoseIdx.L_EAR)
+        val rightIdx = setOf(PoseIdx.R_SHOULDER, PoseIdx.R_ELBOW, PoseIdx.R_WRIST, PoseIdx.R_HIP, PoseIdx.R_KNEE, PoseIdx.R_ANKLE, PoseIdx.R_EAR)
+        val lms = List(PoseIdx.COUNT) { i ->
+            val p = xy(names[i] ?: "") ?: return@List Landmark(0f, 0f, 0f)
+            val m = flat.getValue(i).let { when (i) { in leftIdx -> it + left * d; in rightIdx -> it - left * d; else -> it } }
+            Landmark(p.first.toFloat(), p.second.toFloat(), 1f, world = Vec3(m.x, -m.y, -m.z)) // model -> MediaPipe's axes
+        }
+        return lms to aspect
+    }
+
     private fun plankFromLog(t: Long): Map<HumanJoint, Vec3> {
         val lines = readFixture("cat_run.csv").lines().filter { it.isNotBlank() && !it.startsWith("#") }
         val header = lines.first().split(',')

@@ -5,6 +5,32 @@ plugins {
     id("app.cash.paparazzi") // headless screenshots of the screens: ./gradlew :app:testDebugUnitTest, images in app/build/reports/paparazzi
 }
 
+// The rigged 3D character (issue #14, docs/CHARACTERS.md): tools/make_character.py's output, kept in the private assets repository
+// (never in this one; the asset's licence forbids redistributing it). By default it is read from a checkout of that repository next
+// to this one; -PauraFarm.characterDir=<dir> (or that line in ~/.gradle/gradle.properties) points elsewhere. Building the app
+// without one fails: the character is how the player is drawn. Tests and screenshot tests don't need it.
+val characterDir: File = (findProperty("auraFarm.characterDir") as String?)?.let { file(it) }
+    ?: rootProject.file("../../aura-farm-assets/built/stylized-skeleton")
+val characterFiles = listOf("character.glb", "rig.txt", "character.json")
+val syncCharacter = tasks.register<Sync>("syncCharacter") {
+    from(characterDir) { include(characterFiles) }
+    into(layout.buildDirectory.dir("generated/character/character"))
+}
+val checkCharacter = tasks.register("checkCharacter") {
+    val dir = characterDir
+    doLast {
+        val missing = characterFiles.filterNot { File(dir, it).isFile }
+        if (missing.isNotEmpty()) throw GradleException(
+            "No 3D character in $dir (missing ${missing.joinToString()}). See docs/CHARACTERS.md: with access to the private assets " +
+                "repository, check it out next to this one; without it, download the free Stylized Skeleton " +
+                "(https://hotstrikestudio.itch.io/free-stylized-skeleton/), convert it with tools/make_character.py, and build with " +
+                "-PauraFarm.characterDir=<its output folder>.",
+        )
+    }
+}
+tasks.named("preBuild") { dependsOn(syncCharacter) }
+tasks.matching { it.name.matches(Regex("(assemble|bundle|install)(Debug|Release)?")) }.configureEach { dependsOn(checkCharacter) }
+
 // Release signing comes from the environment (CI decodes a keystore secret). Without it the release build falls back
 // to the debug key, which is fine for a local build but means updates across machines need an uninstall first.
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
@@ -27,6 +53,7 @@ android {
     }
 
     androidResources { noCompress += "task" } // the pose model is memory-mapped
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/character")) // syncCharacter's copy, as assets/character/
 
     signingConfigs {
         if (releaseKeystore != null) {

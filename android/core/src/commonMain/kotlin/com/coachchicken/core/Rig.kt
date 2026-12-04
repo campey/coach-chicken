@@ -177,8 +177,17 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
  */
 fun groundOffset(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>, up: Vec3): Vec3 {
     val u = up.normalized()
-    val hips = rest[HumanJoint.HIPS] ?: return Vec3.ZERO
-    val posed = HashMap<HumanJoint, Vec3>()
+    val posed = posedJoints(rest, deltas)
+    if (posed.isEmpty()) return Vec3.ZERO
+    val floor = rest.values.minOf { it dot u } // where the rest pose stands (its feet)
+    val lowest = posed.values.minOf { it dot u }
+    return u * (floor - lowest)
+}
+
+/** Where the joints of [rest] go when the bones turn by [deltas], the hips staying put (before any [groundOffset]). */
+fun posedJoints(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>): Map<HumanJoint, Vec3> {
+    val hips = rest[HumanJoint.HIPS] ?: return emptyMap()
+    val posed = LinkedHashMap<HumanJoint, Vec3>()
     posed[HumanJoint.HIPS] = hips
     for (bone in HumanBone.entries) { // walk the chain: each bone's end is its start plus its rest vector turned by its delta
         val r0 = rest[bone.from] ?: continue
@@ -186,9 +195,7 @@ fun groundOffset(rest: Map<HumanJoint, Vec3>, deltas: Map<HumanBone, Quat>, up: 
         val start = posed[bone.from] ?: (hips + (deltas[HumanBone.HIPS] ?: Quat.IDENTITY).rotate(r0 - hips)).also { posed[bone.from] = it }
         posed.getOrPut(bone.to) { start + (deltas[bone] ?: Quat.IDENTITY).rotate(r1 - r0) }
     }
-    val floor = rest.values.minOf { it dot u } // where the rest pose stands (its feet)
-    val lowest = posed.values.minOf { it dot u }
-    return u * (floor - lowest)
+    return posed
 }
 
 /**

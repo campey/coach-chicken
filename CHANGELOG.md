@@ -12,6 +12,10 @@ What changed in each release, newest first. The full text of each release, as it
   camera, pose detection (MediaPipe for iOS, the same model) and motion steering are native. Bundle ID `ws.labs.aurafarm`, iOS 16+.
 - Backups are read and written by the app's own small zip code on both phones. Every backup Android ever wrote still restores.
 
+- **The player is a rigged 3D skeleton** on Android (issue #14): the free Stylized Skeleton by Hotstrike Studio, posed from the
+  pose detector's 3D points, levelled by the phone's gravity, and drawn by Filament over you in the picture, gold for a perfect
+  plank as before. The iPhone still draws the 2D bones for now; the win beat and the card still use them on both.
+
 ### Changed
 - Under the hood: `core` is Kotlin Multiplatform, and the screens moved to a shared `ui` module. Android looks and behaves the same
   (the screenshot tests are pixel-identical).

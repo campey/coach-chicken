@@ -1,0 +1,240 @@
+package com.coachchicken
+
+import android.content.Context
+import android.util.Log
+import android.view.Choreographer
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.viewinterop.AndroidView
+import com.coachchicken.core.BoneMap
+import com.coachchicken.core.CharacterFrame
+import com.coachchicken.core.CharacterPose
+import com.coachchicken.core.CharacterRig
+import com.coachchicken.core.Landmark
+import com.coachchicken.core.Vec3
+import com.coachchicken.core.trsColumnMajor
+import com.google.android.filament.Camera
+import com.google.android.filament.Colors
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
+import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
+import com.google.android.filament.SwapChain
+import com.google.android.filament.View
+import com.google.android.filament.Viewport
+import com.google.android.filament.android.UiHelper
+import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.Gltfio
+import com.google.android.filament.gltfio.ResourceLoader
+import com.google.android.filament.gltfio.UbershaderProvider
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.sqrt
+
+actual val drawsCharacter: Boolean = true
+
+/** Where the build puts the character (app/build.gradle.kts copies it from the private assets repository; docs/CHARACTERS.md). */
+private const val CHARACTER_DIR = "character"
+private const val TAG = "CharacterPlayer"
+
+@Composable
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, modifier: Modifier) {
+    if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
+    val context = LocalContext.current
+    val rig = remember { loadRig(context) } ?: return
+    val stage = remember { FilamentStage(context, rig) }
+    val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front))
+    stage.tint = tint
+    DisposableEffect(stage) {
+        stage.poseSource = {
+            val input = latest
+            rig.pose(input.landmarks, input.screenUp(), input.front)?.let { it to it.frameFor(input.landmarks, input.aspect.toDouble()) }
+        }
+        onDispose { stage.destroy() }
+    }
+    AndroidView(factory = { TextureView(it).also(stage::attach) }, modifier = modifier)
+}
+
+/** Filament's and gltfio's native code, loaded once; false off a phone (the JVM of the screenshot tests). */
+private val filamentLoaded: Boolean by lazy {
+    runCatching { Gltfio.init() }.onFailure { Log.w(TAG, "Filament's native code didn't load: no 3D character", it) }.isSuccess
+}
+
+private class Input(val landmarks: List<Landmark>, val aspect: Float, val screenUp: () -> Vec3?, val front: Boolean)
+
+private fun loadRig(context: Context): CharacterRig? = runCatching {
+    CharacterRig.parse(context.assets.open("$CHARACTER_DIR/rig.txt").bufferedReader().readText(), BoneMap.CC_BASE)
+}.onFailure { Log.e(TAG, "No character in the app's assets: the build should have refused to run without one", it) }.getOrNull()
+
+/**
+ * One Filament engine drawing the character into a transparent TextureView, on the main thread, once per display frame. The scene is
+ * the detector's (levelled) space, seen by an orthographic camera fitted so the character lies over the player in the picture
+ * ([CharacterPose.frameFor]); the view is the camera frame's box.
+ */
+private class FilamentStage(context: Context, private val rig: CharacterRig) {
+    var poseSource: () -> Pair<CharacterPose, CharacterFrame?>? = { null }
+    var tint: Color = Color.White
+    private var tinted: Color? = null
+
+    private val engine: Engine
+    private val renderer: Renderer
+    private val scene: Scene
+    private val view: View
+    private val camera: Camera
+    private val cameraEntity: Int
+    private val sun: Int
+    private val indirect: IndirectLight
+    private val materials: UbershaderProvider
+    private val assetLoader: AssetLoader
+    private val resourceLoader: ResourceLoader
+    private val asset: FilamentAsset
+    private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
+    private var swapChain: SwapChain? = null
+    private var running = false
+    private var framed = false
+
+    /** Per bone: its node, rest translation and scale (the pose only turns bones; the root also moves by the pose's offset). */
+    private class Node(val transform: Int, val translation: Vec3, val scale: Vec3)
+    private val nodes: Map<String, Node>
+    private val matrix = FloatArray(16)
+
+    init {
+        engine = Engine.create()
+        renderer = engine.createRenderer()
+        scene = engine.createScene()
+        view = engine.createView()
+        cameraEntity = EntityManager.get().create()
+        camera = engine.createCamera(cameraEntity)
+        view.scene = scene
+        view.camera = camera
+        view.blendMode = View.BlendMode.TRANSLUCENT // over the field, which Compose draws
+        renderer.clearOptions = renderer.clearOptions.apply { clear = true; clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0) }
+
+        sun = EntityManager.get().create()
+        LightManager.Builder(LightManager.Type.SUN)
+            .color(1f, 0.96f, 0.88f).intensity(100_000f).direction(-0.4f, -1f, -0.5f).castShadows(false)
+            .build(engine, sun)
+        scene.addEntity(sun)
+        // a soft sky-coloured fill from every side (one band of spherical harmonics: a constant), so the shadowed side isn't black
+        indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(0.85f, 0.9f, 1f)).intensity(30_000f).build(engine)
+        scene.indirectLight = indirect
+
+        materials = UbershaderProvider(engine)
+        assetLoader = AssetLoader(engine, materials, EntityManager.get())
+        resourceLoader = ResourceLoader(engine)
+        val bytes = context.assets.open("$CHARACTER_DIR/character.glb").use { it.readBytes() }
+        val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.flip() }
+        asset = assetLoader.createAsset(buffer) ?: error("Filament could not read the character's .glb")
+        resourceLoader.loadResources(asset)
+        asset.releaseSourceData()
+        scene.addEntities(asset.entities)
+
+        val tm = engine.transformManager
+        val rest = FloatArray(16)
+        nodes = rig.bones.mapNotNull { bone ->
+            val entity = asset.getFirstEntityByName(bone.name)
+            if (entity == 0) return@mapNotNull null
+            val ti = tm.getInstance(entity)
+            tm.getTransform(ti, rest)
+            fun len(i: Int) = sqrt((rest[i] * rest[i] + rest[i + 1] * rest[i + 1] + rest[i + 2] * rest[i + 2]).toDouble())
+            bone.name to Node(ti, Vec3(rest[12].toDouble(), rest[13].toDouble(), rest[14].toDouble()), Vec3(len(0), len(4), len(8)))
+        }.toMap()
+        if (nodes.size < rig.bones.size) Log.w(TAG, "${rig.bones.size - nodes.size} rig bones are not nodes of the .glb")
+
+        uiHelper.isOpaque = false
+        uiHelper.renderCallback = object : UiHelper.RendererCallback {
+            override fun onNativeWindowChanged(surface: Surface) {
+                swapChain?.let(engine::destroySwapChain)
+                swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags)
+            }
+            override fun onDetachedFromSurface() {
+                swapChain?.let { engine.destroySwapChain(it); engine.flushAndWait() }
+                swapChain = null
+            }
+            override fun onResized(width: Int, height: Int) {
+                view.viewport = Viewport(0, 0, width, height)
+            }
+        }
+    }
+
+    fun attach(texture: TextureView) {
+        uiHelper.attachTo(texture)
+        running = true
+        Choreographer.getInstance().postFrameCallback(frame)
+    }
+
+    private fun frameCamera(f: CharacterFrame) {
+        camera.setProjection(Camera.Projection.ORTHO, f.left, f.rightEdge, f.bottom, f.top, 0.1, 30.0)
+        val at = f.eye + f.forward
+        camera.lookAt(f.eye.x, f.eye.y, f.eye.z, at.x, at.y, at.z, f.up.x, f.up.y, f.up.z)
+    }
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!running) return
+            Choreographer.getInstance().postFrameCallback(this)
+            val posed = poseSource()
+            if (posed != null) {
+                apply(posed.first)
+                posed.second?.let { frameCamera(it); framed = true } // otherwise the last fit stands
+            }
+            if (tint != tinted) {
+                tinted = tint
+                for (m in asset.instance.materialInstances) m.setParameter("baseColorFactor", Colors.RgbaType.SRGB, tint.red, tint.green, tint.blue, 1f)
+            }
+            val chain = swapChain ?: return
+            if (!framed) return // nothing fitted yet: nowhere sensible to look
+            if (renderer.beginFrame(chain, frameTimeNanos)) {
+                renderer.render(view)
+                renderer.endFrame()
+            }
+        }
+    }
+
+    private fun apply(pose: CharacterPose) {
+        val tm = engine.transformManager
+        val root = rig.bones.first().name
+        tm.openLocalTransformTransaction()
+        for ((name, q) in pose.locals) {
+            val node = nodes[name] ?: continue
+            val t = if (name == root) node.translation + pose.offset else node.translation
+            System.arraycopy(trsColumnMajor(t, q, node.scale), 0, matrix, 0, 16)
+            tm.setTransform(node.transform, matrix)
+        }
+        tm.commitLocalTransformTransaction()
+        asset.instance.animator.updateBoneMatrices() // the skin follows the nodes
+    }
+
+    fun destroy() {
+        running = false
+        Choreographer.getInstance().removeFrameCallback(frame)
+        uiHelper.detach()
+        scene.removeEntities(asset.entities)
+        assetLoader.destroyAsset(asset)
+        materials.destroyMaterials()
+        materials.destroy()
+        assetLoader.destroy()
+        resourceLoader.destroy()
+        engine.destroyEntity(sun)
+        EntityManager.get().destroy(sun)
+        engine.destroyIndirectLight(indirect)
+        engine.destroyRenderer(renderer)
+        engine.destroyView(view)
+        engine.destroyScene(scene)
+        engine.destroyCameraComponent(cameraEntity)
+        EntityManager.get().destroy(cameraEntity)
+        engine.destroy()
+    }
+}

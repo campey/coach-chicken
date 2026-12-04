@@ -35,6 +35,10 @@ Record what you tested on at the bottom.
 - [ ] **Get up and stay up**: the plank ends about 3 s later, and it is back-dated to when you left. Before 60 s it first **pauses**: the clock stops and the hint says "Paused" with a 5 s countdown, then it ends.
 - [ ] **The resume window**: before 60 s, cover the camera (or get up) for about 4-6 s, then get straight back into plank. The plank carries on with the clock counting from the original start, the loop comes back, and the log has `TRACKER_PAUSED` then `TRACKER_RESUMED`.
 - [ ] Ending before 60 s: logged as incomplete, and you stay in the session to try again. Stop ends it.
+- [ ] **The 3D character (Android, issue #14)**: the skeleton appears over you in the camera picture and follows you, lying over your
+  body (the form dots sit on or near its joints). It turns gold for a perfect plank, yellow within tolerance, grey otherwise. It
+  doesn't flicker or vanish when you briefly leave the picture, and it lies level, not sloping, with the phone propped back. With
+  the front camera it mirrors like the preview. The frame rate stays smooth; note how warm the phone gets over a few planks.
 
 ## 4. The scene follows the phone *(unverified as of v0.6.0: please check)*
 
