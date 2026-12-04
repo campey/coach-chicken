@@ -132,8 +132,12 @@ Filament on both Android and iOS (decided in #14): the same renderer, materials 
   through the camera `frameFor` fitted. A sun and a constant sky-coloured fill light it. The view is the camera frame's box in the
   session's player slot (`PoseOverlay`), mirrored for the front camera and moving with the phone like the field; the 2D bones,
   glow and sparkles are not drawn there. Not yet on a phone: DEVICE-CHECKLIST §3.
-- **iPhone**: next (Filament for iOS, Metal). Until it lands `drawsCharacter` is false there and the session still draws the 2D
-  bones; once both phones draw the character they go.
+- **iPhone** (`ios/AuraFarm/CharacterView.mm`, `CharacterStage.swift`, `ui/src/iosMain/.../CharacterPlayer.ios.kt`): Filament
+  1.72.0 (the newest CocoaPod) on Metal, the same model, light and maths; Kotlin poses it through `IosCharacterRenderer`. Compose
+  Multiplatform 1.7 puts native views *behind* its canvas and clears the canvas over them (which would blank the field around the
+  character), so the character's view sits *above* the whole Compose view and is placed every frame from the player box's corners
+  on screen (mirror, roll and pan included). It ignores touches; nothing in the session overlaps the player. A later Compose with
+  overlay interop could put it back in the tree. Not yet on a phone: DEVICE-CHECKLIST §9.
 - Not yet 3D on either phone: the win beat, the card's replay and the share picture (still the 2D bones), and the grade's colour
   (the skeleton is its own colour; gold for a perfect plank is to come, with the skins).
 
@@ -149,3 +153,15 @@ Consequences:
   replay uses the same renderer).
 - **Pull requests from forks** don't get the secret that reads the private repository, so their CI can't build the apps; they still
   run the shared tests.
+
+### CI
+
+The workflows that build an app (`ci.yml`'s *iOS app*, `ios-testflight.yml`, `release.yml`) check out `campey/aura-farm-assets`'s
+`built/` folder with the `AURA_FARM_ASSETS_KEY` secret and point the build at it (`AURA_FARM_CHARACTER_DIR`,
+`-PauraFarm.characterDir`). Setting it up, once:
+
+1. Make a key pair with no passphrase: `ssh-keygen -t ed25519 -N "" -C aura-farm-ci -f aura-farm-ci`.
+2. In `campey/aura-farm-assets` → Settings → Deploy keys → Add deploy key: paste `aura-farm-ci.pub`, **leave "Allow write access"
+   off**.
+3. In `campey/coach-chicken` → Settings → Secrets and variables → Actions → New repository secret: `AURA_FARM_ASSETS_KEY`, the whole
+   private key file `aura-farm-ci` (including its BEGIN and END lines). Then delete both files.

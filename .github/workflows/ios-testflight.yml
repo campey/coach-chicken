@@ -60,6 +60,23 @@ jobs:
         with:
           gradle-version: 8.14.3
 
+      - name: Check access to the private assets repository (the 3D character; docs/CHARACTERS.md)
+        env:
+          KEY: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+        if: steps.secrets.outputs.skip != 'true'
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The AURA_FARM_ASSETS_KEY secret (a read-only deploy key for campey/aura-farm-assets) is missing: the app can't be built without its 3D character. See docs/CHARACTERS.md."
+            exit 1
+          fi
+      - name: Get the 3D character
+        uses: actions/checkout@v4
+        if: steps.secrets.outputs.skip != 'true'
+        with:
+          repository: campey/aura-farm-assets
+          ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+          path: aura-farm-assets
+          sparse-checkout: built
       - name: Generate the Xcode project and install MediaPipe
         if: steps.secrets.outputs.skip != 'true'
         run: brew install xcodegen && cd ios && xcodegen generate && pod install
@@ -69,6 +86,7 @@ jobs:
         env:
           KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          AURA_FARM_CHARACTER_DIR: ${{ github.workspace }}/aura-farm-assets/built/stylized-skeleton
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           F="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"

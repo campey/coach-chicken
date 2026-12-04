@@ -66,9 +66,30 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/build.gradle.kts') }}
+      - name: Check access to the private assets repository (the 3D character; docs/CHARACTERS.md)
+        id: assets
+        env:
+          KEY: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+        run: |
+          # without it the app still compiles, so compile errors show; its last build phase then stops for want of the character
+          if [ -z "$KEY" ]; then
+            echo "::error::The AURA_FARM_ASSETS_KEY secret (a read-only deploy key for campey/aura-farm-assets) is missing: the app can't be built without its 3D character. See docs/CHARACTERS.md."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Get the 3D character
+        if: steps.assets.outputs.ok == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: campey/aura-farm-assets
+          ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+          path: aura-farm-assets
+          sparse-checkout: built
       - name: Generate the Xcode project
         run: brew install xcodegen && cd ios && xcodegen generate && pod install
       - name: Build the app and its UI tests for the simulator
+        env:
+          AURA_FARM_CHARACTER_DIR: ${{ github.workspace }}/aura-farm-assets/built/stylized-skeleton
         run: |
           xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build \

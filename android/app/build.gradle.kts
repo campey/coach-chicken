@@ -7,9 +7,10 @@ plugins {
 
 // The rigged 3D character (issue #14, docs/CHARACTERS.md): tools/make_character.py's output, kept in the private assets repository
 // (never in this one; the asset's licence forbids redistributing it). By default it is read from a checkout of that repository next
-// to this one; -PauraFarm.characterDir=<dir> (or that line in ~/.gradle/gradle.properties) points elsewhere. Building the app
+// to this one; -PauraFarm.characterDir=<dir> (or that line in ~/.gradle/gradle.properties, or AURA_FARM_CHARACTER_DIR, as the
+// iPhone build reads) points elsewhere. Building the app
 // without one fails: the character is how the player is drawn. Tests and screenshot tests don't need it.
-val characterDir: File = (findProperty("auraFarm.characterDir") as String?)?.let { file(it) }
+val characterDir: File = ((findProperty("auraFarm.characterDir") as String?) ?: System.getenv("AURA_FARM_CHARACTER_DIR"))?.let { file(it) }
     ?: rootProject.file("../../aura-farm-assets/built/stylized-skeleton")
 val characterFiles = listOf("character.glb", "rig.txt", "character.json")
 val syncCharacter = tasks.register<Sync>("syncCharacter") {
