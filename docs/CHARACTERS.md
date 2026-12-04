@@ -34,7 +34,7 @@ The default character is free, so anyone can get it from its author instead of f
 By downloading it you accept its licence (see the asset page): use in finished projects, free or paid, is fine; redistributing the
 files is not. So don't commit it, attach it to issues or pull requests, or share the converted `.glb` either. `build/` is git-ignored
 for that reason. The bought packs (Stylized Skeleton Legion, the gamerz pack) aren't free: they stay in the private repository, and
-the app works without them.
+the app works without them (the free skeleton is the default player).
 
 ## The pipeline
 
@@ -68,3 +68,16 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
 ## Rendering
 
 Filament on both Android and iOS (decided in #14): the same renderer, materials and lighting on both phones. Not built yet.
+
+**The 3D character is the only way the player is drawn** (decided in #14). The 2D bones (`BoneArt`) go once it lands, and there is no
+2D or stick-figure fallback: a second renderer would have to follow every new look and cosmetic, and drift. So **building the app
+needs a character**: CI gets it from the private repository; anyone else downloads the free one (above). Without it the build stops
+and says where to get it. It's free, and anyone who likes it can support its creator on the same page.
+
+Consequences:
+- **Screenshot tests** (Paparazzi has no GPU) show the player's area empty; the layouts around it are still checked. The 3D player
+  itself is checked by the iOS simulator tour (#7), the video loop tests (#13) and on devices.
+- **The share picture** can't copy a 3D view from the screen, so Filament renders a still of the character for it (and the card's
+  replay uses the same renderer).
+- **Pull requests from forks** don't get the secret that reads the private repository, so their CI can't build the apps; they still
+  run the shared tests.
