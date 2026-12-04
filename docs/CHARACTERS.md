@@ -154,6 +154,16 @@ the palm side of the index finger's middle segment instead, by 40, 30 and 30, so
 Stylized Skeleton's fingers are long and claw-like, so they are drawn at 0.8 of their length (`FINGER_LENGTH`) with the same
 stretch as the limbs. Finger bones are found by their CC/AccuRig names (`_L_Index1` ... `_R_Thumb3`).
 
+### Toes
+
+In a plank the ball of the foot carries the weight and the toes bend up so their pads lie flat. Grounding puts the ball (the lowest
+joint) on the floor; then `CharacterRig` turns each toe bone (`_L_ToeBase`, along its +Y) that would point into the floor the
+shortest way onto it, heading where it already points along the floor or, with the foot near vertical, towards the hips (as on
+tiptoe). The Stylized Skeleton as sold has no toe bones: its mesh weights the left toes to a missing `CC_Base_L_ToeBase` and the
+right toes only to the foot, so on export the toes were welded to the feet. `make_character.py` mirrors the left toes' weights
+to the right (`mirror_missing_toe_weights`) and adds the missing bones from the ball of the foot along the weighted toes
+(`add_missing_toe_bones`).
+
 ### Checking the retargeting on the real rig
 
 Before any engine work, the shared maths can pose the real character with a real recorded plank and Blender renders it:

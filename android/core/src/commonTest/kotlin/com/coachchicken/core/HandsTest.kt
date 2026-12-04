@@ -26,7 +26,9 @@ class HandsTest {
             }
             bone("CC_Base_${s}_Thigh", "CC_Base_Hip", Quat.fromTo(Vec3(0.0, 1.0, 0.0), Vec3(0.0, -1.0, 0.0)), Vec3(0.0, 0.0, 0.1 * sign))
             bone("CC_Base_${s}_Calf", "CC_Base_${s}_Thigh", Quat.IDENTITY, Vec3(0.0, 0.4, 0.0))
-            bone("CC_Base_${s}_Foot", "CC_Base_${s}_Calf", Quat.IDENTITY, Vec3(0.0, 0.4, 0.0))
+            // the foot bone runs along the foot, forwards and down (in the calf's frame, turned half a turn from the world's)
+            bone("CC_Base_${s}_Foot", "CC_Base_${s}_Calf", Quat.fromTo(Vec3(0.0, 1.0, 0.0), Vec3(-1.0, 1.0, 0.0)), Vec3(0.0, 0.4, 0.0))
+            bone("CC_Base_${s}_ToeBase", "CC_Base_${s}_Foot", Quat.IDENTITY, Vec3(0.0, 0.15, 0.0))
         }
         val j = mapOf(
             "HIPS" to Vec3(0.0, 1.0, 0.0), "CHEST" to Vec3(0.0, 1.4, 0.0), "HEAD" to Vec3(0.0, 1.65, 0.0),
@@ -64,6 +66,25 @@ class HandsTest {
             assertTrue((fist.getValue("CC_Base_${s}_Thumb3") - index2).length < (open.getValue("CC_Base_${s}_Thumb3") - open.getValue("CC_Base_${s}_Index2")).length, "$s thumb tucks")
             // the knuckles stay where they were: a fist moves only the fingers
             assertTrue((fist.getValue("CC_Base_${s}_Index1") - open.getValue("CC_Base_${s}_Index1")).length < 1e-6)
+        }
+    }
+
+    @Test fun inAPlankTheToesBendFlatOntoTheFloorPointingTowardsTheHead() {
+        // the rest pose laid face down along +X (head at +X)
+        val lie = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), -PI / 2)
+        val laid = rig.rest.mapValues { (_, v) -> lie.rotate(v) }
+        // and on their toes, as in a plank: the ankle bent so each foot points down and a little towards the head, heels up
+        val plank = laid + listOf("L", "R").associate { s ->
+            HumanJoint.valueOf("${s}_TOE") to laid.getValue(HumanJoint.valueOf("${s}_ANKLE")) + Vec3(0.03, -0.1, 0.0)
+        }
+        val m = rig.matrices(rig.poseFrom(plank, hands = Hands.OPEN))
+        val w = HashMap<String, DoubleArray>()
+        for (b in rig.bones) { val l = m.getValue(b.name).map { it.toDouble() }.toDoubleArray(); w[b.name] = b.parent?.let { mat4Mul(w.getValue(it), l) } ?: l }
+        for (s in listOf("L", "R")) {
+            val t = w.getValue("CC_Base_${s}_ToeBase")
+            val toe = Vec3(t[4], t[5], t[6]).normalized() // the toe bone's +Y in the world
+            assertTrue(kotlin.math.abs(toe.y) < 0.05, "$s toe lies flat: $toe")
+            assertTrue(toe.x > 0.9, "$s toe points towards the head: $toe")
         }
     }
 

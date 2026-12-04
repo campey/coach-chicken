@@ -41,7 +41,40 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         if (fingerLength != 1.0) fingers.keys.forEach { byName[it] = fingerLength }
         var locals = poseSkeleton(bones, map.deltasByName(deltas))
         if (hands == Hands.FIST) locals = locals.mapValues { (n, q) -> fistCurl[n]?.let { (q * it).normalized() } ?: q }
+        locals = flattenToes(locals, measured)
         return CharacterPose(offset, locals, posedJoints(rest, deltas, stretch).mapValues { (_, v) -> v + offset }, turn, byName)
+    }
+
+    /**
+     * The toes on the floor: a toe bone (`_L_ToeBase`, along its +Y) that would point down into the floor turns the shortest way
+     * onto it, so the toe pads lie flat while the ball of the foot (the lowest joint, set on the floor by [groundOffset]) carries
+     * the weight. It heads where it already points along the floor, or, with the foot near vertical as in a plank, towards the
+     * hips, as on tiptoe.
+     */
+    private fun flattenToes(locals: Map<String, Quat>, measured: Map<HumanJoint, Vec3>): Map<String, Quat> {
+        val up = Vec3(0.0, 1.0, 0.0)
+        val out = LinkedHashMap(locals)
+        val global = HashMap<String, Quat>()
+        val re = Regex("_([LR])_ToeBase$")
+        for (b in bones) {
+            val local = out[b.name] ?: b.bindLocal
+            val g = b.parent?.let { global.getValue(it) * local } ?: local
+            global[b.name] = g
+            val side = re.find(b.name)?.groupValues?.get(1) ?: continue
+            val v = g.rotate(Vec3(0.0, 1.0, 0.0))
+            if (v.y > -0.2) continue // along the floor or above it already
+            var h = v.perpendicularTo(up)
+            if (h.length < 0.35) {
+                val ankle = measured[if (side == "L") HumanJoint.L_ANKLE else HumanJoint.R_ANKLE] ?: continue
+                val hips = measured[HumanJoint.HIPS] ?: continue
+                h = (hips - ankle).perpendicularTo(up)
+            }
+            if (h.length < 1e-6) continue
+            val turn = Quat.fromTo(v, h)
+            out[b.name] = (local * (g.conjugate() * turn * g)).normalized()
+            global[b.name] = turn * g
+        }
+        return out
     }
 
     /** Every node's rest orientation and position in model space (from the rest rotations and translations). */

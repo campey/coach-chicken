@@ -40,6 +40,81 @@ def one(pattern):
     return found[0]
 
 
+def mirror_missing_toe_weights(body):
+    """The Stylized Skeleton weights its left toes to CC_Base_L_ToeBase but its right toes only to the foot. Mirrors the left
+    toes' weights (toe and foot) onto the matching right vertices, so both feet can bend at the ball."""
+    from mathutils import kdtree
+    names = {g.name for g in body.vertex_groups}
+    for have, want, foot_have, foot_want in (("L", "R", "CC_Base_L_Foot", "CC_Base_R_Foot"), ("R", "L", "CC_Base_R_Foot", "CC_Base_L_Foot")):
+        src, dst = f"CC_Base_{have}_ToeBase", f"CC_Base_{want}_ToeBase"
+        if src not in names or dst in names or foot_want not in names:
+            continue
+        verts = body.data.vertices
+        gi = body.vertex_groups[src].index
+        fi = body.vertex_groups[foot_have].index
+        toe = [(v, next(g.weight for g in v.groups if g.group == gi)) for v in verts if any(g.group == gi and g.weight > 0 for g in v.groups)]
+        if not toe:
+            continue
+        # the axis that separates the sides: where the toes sit furthest from the middle
+        mean = [sum(v.co[a] for v, _ in toe) / len(toe) for a in range(3)]
+        axis = max(range(3), key=lambda a: abs(mean[a]))
+        tree = kdtree.KDTree(len(verts))
+        for v in verts:
+            tree.insert(v.co, v.index)
+        tree.balance()
+        size = max(body.dimensions) / max(max(body.scale), 1e-9)
+        dg = body.vertex_groups.new(name=dst)
+        fw = body.vertex_groups[foot_want]
+        n = 0
+        for v, w in toe:
+            co = v.co.copy(); co[axis] = -co[axis]
+            _, j, dist = tree.find(co)
+            if dist > size * 0.005:
+                continue
+            dg.add([j], w, "REPLACE")
+            foot_w = next((g.weight for g in v.groups if g.group == fi), 0.0)
+            fw.add([j], foot_w, "REPLACE")
+            n += 1
+        print("mirrored", src, "->", dst, "on", n, "of", len(toe), "vertices")
+
+
+def add_missing_toe_bones(armature, body):
+    """The Stylized Skeleton's mesh has CC_Base_<side>_ToeBase vertex groups (its toes) but its armature has no such bones, so on
+    export the toes would be welded to the foot and could never bend (to lie flat on the floor in a plank). Adds each missing toe
+    bone: a child of the foot, from the ball of the foot (the ToeBaseShareBone, or the foot's tail) along the weighted toes."""
+    from mathutils import Vector
+    groups = {g.name: g.index for g in body.vertex_groups}
+    wanted = [s for s in ("L", "R") if f"CC_Base_{s}_ToeBase" in groups and f"CC_Base_{s}_ToeBase" not in armature.data.bones]
+    if not wanted:
+        return
+    to_arm = armature.matrix_world.inverted() @ body.matrix_world
+    tips = {}
+    for s in wanted:
+        gi = groups[f"CC_Base_{s}_ToeBase"]
+        pts = [to_arm @ v.co for v in body.data.vertices for g in v.groups if g.group == gi and g.weight > 0.5]
+        tips[s] = pts
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = armature.data.edit_bones
+    for s in wanted:
+        foot = eb[f"CC_Base_{s}_Foot"]
+        share = eb.get(f"CC_Base_{s}_ToeBaseShareBone")
+        head = share.head.copy() if share else foot.tail.copy()
+        pts = tips[s]
+        if not pts:
+            continue
+        centre = sum(pts, Vector()) / len(pts)
+        far = max(pts, key=lambda p: (p - head).length)
+        toe = eb.new(f"CC_Base_{s}_ToeBase")
+        toe.head = head
+        toe.tail = head + (centre - head).normalized() * max((far - head).length, 0.02)
+        toe.parent = foot
+        toe.use_connect = False
+        toe.roll = foot.roll
+        print("added", toe.name, "length", round((toe.tail - toe.head).length, 3), "from", len(pts), "toe vertices")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 def main():
     asset = os.path.abspath(arg("--asset") or sys.exit("--asset is required"))
     out = os.path.abspath(arg("--out") or sys.exit("--out is required"))
@@ -54,6 +129,9 @@ def main():
     for o in list(bpy.data.objects):  # keep only the rig and the skinned mesh
         if o not in (armature, body):
             bpy.data.objects.remove(o, do_unlink=True)
+
+    mirror_missing_toe_weights(body)
+    add_missing_toe_bones(armature, body)
 
     skins = {}
     for path in sorted(glob.glob(os.path.join(tex, "*_Albedo.png"))):
