@@ -105,6 +105,8 @@ Each data row is one frame (about 4 a second) and is **raw camera output** (not 
 | `min_vis` | The lowest MediaPipe visibility among the joints used. |
 | `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
+| `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
+| `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
 
 Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),

@@ -51,6 +51,24 @@ class PoseLogTest {
         assertEquals(header.indexOf("min_vis") + 1, header.indexOf("min_pres"))
     }
 
+    @Test fun theDetectorsWorldPositionsAndTheToesComeAtTheEndOfARow() {
+        // issue #14: the 3D character is posed from world positions, so real logs can replay it; added at the end, so older readers
+        // (which look columns up by name) and older logs are unaffected
+        val log = PoseLog()
+        val p = pose().toMutableList().also {
+            it[23] = Landmark(0.50f, 0.54f, world = Vec3(0.1, -0.02, 0.3))
+            it[PoseIdx.L_FOOT_INDEX] = Landmark(0.85f, 0.60f)
+        }
+        log.addFrame(0, "PLANKING", p, 1f, PlankGrade.OK)
+        val header = log.render().lines().first { it.startsWith("t_ms,") }.split(',')
+        val row = rows(log).single().split(',')
+        assertEquals(header.size, row.size)
+        assertTrue(header.indexOf("rmou_y") < header.indexOf("lfoot_x"))
+        assertEquals("0.850", row[header.indexOf("lfoot_x")])
+        assertEquals(listOf("0.100", "-0.020", "0.300"), listOf("lhip_wx", "lhip_wy", "lhip_wz").map { row[header.indexOf(it)] })
+        assertEquals("", row[header.indexOf("lsho_wx")]) // no world position: empty
+    }
+
     @Test fun framesAreThrottled() {
         val log = PoseLog(minIntervalMs = 250)
         listOf(0L, 100L, 249L, 250L, 400L, 520L).forEach { log.addFrame(it, "IDLE", pose(), 1f, PlankGrade.NOT_PLANK) }
