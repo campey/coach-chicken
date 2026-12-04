@@ -110,7 +110,7 @@ Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKE
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
-on the screen, and the yaw, pitch and roll the scene is using; commas in these numbers are decimal commas in the app's locale).
+on the screen, and the yaw, pitch and roll the scene is using; decimal points always, though older logs used the phone's locale).
 
 ## Compatibility
 
