@@ -65,6 +65,23 @@ It opens the `.blend` (with its embedded scripts disabled), keeps the armature a
 4. `poseSkeleton`: every bone's local rotation by forward kinematics, for the renderer to set. Bones the pose doesn't drive (the
    CC rig's waist, twist bones, fingers) stay at rest relative to their parent.
 
+### Checking the retargeting on the real rig
+
+Before any engine work, the shared maths can pose the real character with a real recorded plank and Blender renders it:
+
+```
+B=venv/bin/python; C=build/characters/stylized-skeleton
+$B tools/character/export_rig.py -- $C/character.glb build/rig.txt          # the rig's rest pose (bones, joint positions)
+cd android && RIG_FILE=../build/rig.txt POSE_OUT=../build/pose.txt gradle :core:jvmTest --tests '*RigPoseExport*' && cd ..
+$B tools/character/pose_render.py -- $C/character.glb build/pose.txt build/plank   # build/plank-side.png, -three-quarter.png
+```
+
+`RigPoseExport` (a test that only runs when `RIG_FILE` is set) takes a perfect-plank row of the `cat_run` fixture (`POSE_T` picks
+another time), runs `retarget`, `poseSkeleton` and `groundOffset`, and writes each bone's rotation and the root's offset. A 2D log
+has no depth, so it puts the body's left side towards spine x down (a plank faces the floor); the app will use MediaPipe's 3D world
+landmarks. First result (2026-12-04): a clean forearm plank, both sides placed correctly, resting on the floor; the legs slope up
+a little because the phone was propped at a tilt, which levelling with the phone's gravity will fix.
+
 ## Rendering
 
 Filament on both Android and iOS (decided in #14): the same renderer, materials and lighting on both phones. Not built yet.

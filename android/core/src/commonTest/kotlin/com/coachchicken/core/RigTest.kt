@@ -80,6 +80,20 @@ class RigTest {
         assertEquals(listOf("CC_Base_Hip", "CC_Base_Waist", "CC_Base_Spine02"), local.keys.toList())
     }
 
+    @Test fun standingNeedsNoGroundingButAPlankComesDownToTheFloor() {
+        val up = Vec3(0.0, 1.0, 0.0)
+        assertTrue(groundOffset(rest, retarget(rest, rest), up).length < 1e-9)
+        // tipped forward a quarter turn about the hips: the head end would hang in the air at hip height
+        val turn = Quat.axisAngle(Vec3(1.0, 0.0, 0.0), PI / 2)
+        val hips = rest.getValue(HumanJoint.HIPS)
+        val lying = rest.mapValues { (_, v) -> hips + turn.rotate(v - hips) }
+        val offset = groundOffset(rest, retarget(rest, lying), up)
+        val lowestAfter = lying.values.minOf { it.y } + offset.y
+        val floor = rest.values.minOf { it.y }
+        assertTrue(kotlin.math.abs(lowestAfter - floor) < 1e-6, "lowest joint ends at ${'$'}lowestAfter, floor is ${'$'}floor")
+        assertTrue(offset.y < -0.5, "a plank comes down: ${'$'}offset")
+    }
+
     @Test fun theCcBoneMapNamesEveryDrivenBone() {
         assertEquals(HumanBone.entries.toSet(), BoneMap.CC_BASE.names.keys)
         assertTrue(BoneMap.CC_BASE.names.values.all { it.startsWith("CC_Base_") })
