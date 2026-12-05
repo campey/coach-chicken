@@ -39,6 +39,15 @@ a fast one on the JVM (Compose UI test with Robolectric, no emulator) run on eve
 a test-only way to feed recorded frames into `CoachViewModel.onPose`; and, for the emulator tier, **an x86_64 build**, because the app is arm64
 only today and GitHub's emulators are x86. (A development machine without hardware virtualisation cannot run an emulator at all.) **L.**
 
+**The 3D character, then better pose modelling** ([#14](https://github.com/campey/coach-chicken/issues/14), then
+[#16](https://github.com/campey/coach-chicken/issues/16)). #14 puts a rigged character in place of the bones, made believable by
+cheats that use what we know about a plank: the floor found from the elbows and toes, feet past the picture's edge rebuilt along the
+legs, forearms flat, fists, toes on the floor (see [CHARACTERS.md](CHARACTERS.md)). #16 is the parent for doing better than raw
+landmarks: a small learned pose prior to complete hidden and out-of-frame joints (extrapolation), fitting the skeleton to the
+points with bone lengths, contacts and smoothness (error minimisation), wiring in the existing temporal clean-up, correcting the
+close camera's perspective with the logged field of view, and a consented capture set with metrics to measure it all. The base for
+cosmetics. **L** each.
+
 **A second exercise and the switcher.** The mode strip and the ghost template are ready; the rest is plank-only. Doing it properly means:
 move grading, the timeline and the target onto `Exercise`; add `exercise=` to the recording header and show it on the card; make the mode
 strip selectable; give each exercise its own ghost. `sessions.csv` already has an `exercise` column. Candidates, roughly easiest first:

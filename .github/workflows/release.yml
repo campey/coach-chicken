@@ -61,6 +61,23 @@ jobs:
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check access to the private assets repository (the 3D character; docs/CHARACTERS.md)
+        env:
+          KEY: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+        if: steps.tag.outputs.skip != 'true'
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The AURA_FARM_ASSETS_KEY secret (a read-only deploy key for campey/aura-farm-assets) is missing: the app can't be built without its 3D character. See docs/CHARACTERS.md."
+            exit 1
+          fi
+      - name: Get the 3D character
+        uses: actions/checkout@v4
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          repository: campey/aura-farm-assets
+          ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+          path: aura-farm-assets
+          sparse-checkout: built
       - name: Test and build
         if: steps.tag.outputs.skip != 'true'
         env:
@@ -74,7 +91,8 @@ jobs:
           # release can be installed over an older one. (The run number made v0.5.0 code 3, below the 0.4.x test builds.)
           CODE=$(echo "$VERSION" | awk -F'[.-]' '{print $1*10000 + $2*100 + $3}')
           gradle -p android :core:test :app:assembleRelease \
-            -PversionName="$VERSION" -PversionCode="$CODE" --no-daemon
+            -PversionName="$VERSION" -PversionCode="$CODE" --no-daemon \
+            -PauraFarm.characterDir="$GITHUB_WORKSPACE/aura-farm-assets/built/stylized-skeleton"
 
       - name: Publish release
         if: steps.tag.outputs.skip != 'true'

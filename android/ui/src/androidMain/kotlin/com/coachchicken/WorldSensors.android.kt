@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import com.coachchicken.core.Scene
+import com.coachchicken.core.Vec3
+import com.coachchicken.core.screenUpFromDevice
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -68,13 +70,8 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
                 // the way the screen looks (into the screen, like looking through a window), in east/north/up
                 val de = -r[2]; val dn = -r[5]; val du = -r[8]
                 // which way is up, in the phone's own axes, then in the screen's axes for the current rotation
-                val ux = r[6]; val uy = r[7]
-                val (sx, sy) = when (view.display?.rotation ?: Surface.ROTATION_0) {
-                    Surface.ROTATION_90 -> -uy to ux
-                    Surface.ROTATION_180 -> -ux to -uy
-                    Surface.ROTATION_270 -> uy to -ux
-                    else -> ux to uy
-                }
+                val screenUp = screenUpFromDevice(Vec3(r[6].toDouble(), r[7].toDouble(), r[8].toDouble()), view.display?.rotation ?: Surface.ROTATION_0)
+                val sx = screenUp.x.toFloat(); val sy = screenUp.y.toFloat()
                 val heading = Math.toDegrees(atan2(de, dn).toDouble()).toFloat()
                 val h0 = heading0 ?: heading.also { heading0 = it }
                 var yaw = heading - h0
@@ -87,14 +84,14 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
                 val pitch = (pitchAbs - p0).coerceIn(-20f, 20f)
                 val rollRaw = Math.toDegrees(atan2(sx, sy).toDouble()).toFloat()
                 val roll = rollRaw.coerceIn(-20f, 20f)
-                smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll))
-                if (smooth != state.value) state.value = smooth
+                smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll), screenUp)
+                state.value = state.value.updatedTo(smooth)
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastLog > 500) {
                     lastLog = now
                     SessionDebug.sink?.invoke(
-                        "VIEW rot=${view.display?.rotation} up_dev=%.2f,%.2f,%.2f screen_up=%.2f,%.2f ".format(r[6], r[7], r[8], sx, sy) +
-                            "yaw=%.0f pitch=%.0f(abs %.0f) roll=%.0f".format(smooth.yaw, smooth.pitch, pitchAbs, smooth.roll),
+                        "VIEW rot=${view.display?.rotation} up_dev=%.2f,%.2f,%.2f screen_up=%.2f,%.2f,%.2f ".format(java.util.Locale.ROOT, r[6], r[7], r[8], sx, sy, screenUp.z) +
+                            "yaw=%.0f pitch=%.0f(abs %.0f) roll=%.0f".format(java.util.Locale.ROOT, smooth.yaw, smooth.pitch, pitchAbs, smooth.roll),
                     )
                 }
             }

@@ -67,6 +67,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
 | Screens, scene, HUD | `android/ui/.../SessionScreen.kt`, `FieldWorld.kt`, `PoseScene.kt`, `CameraControls.kt`, `Hud.kt` |
 | What the screens need from the phone | `android/ui/.../Platform.kt` (+ `androidMain`, `iosMain`), `AuraFarmApp.kt` (`AppHost`) |
 | iOS camera and pose | `ios/AuraFarm/PoseCamera.swift`; the rest of iOS is `android/ui/src/iosMain` |
+| The 3D character (issue #14) | `core/Rig.kt`, `core/CharacterRig.kt`; `ui/CharacterPlayer.kt` (+ `androidMain`, `iosMain`), `ios/AuraFarm/CharacterView.mm`; [docs/CHARACTERS.md](docs/CHARACTERS.md) |
 | The card | `core/PlankCard.kt`, `ui/PlankCard.kt` |
 | Formats | `core/PlankRecording.kt`, `Backup.kt`, `Zip.kt`, `SessionLog.kt`, `PoseLog.kt` |
 | Roadmap and open decisions | [docs/ROADMAP.md](docs/ROADMAP.md) |

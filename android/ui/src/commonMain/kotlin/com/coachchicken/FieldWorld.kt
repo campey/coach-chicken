@@ -37,8 +37,17 @@ import kotlin.math.sin
 /**
  * Where the phone is pointing, in degrees: [yaw] is the turn since the session opened (positive = turned right),
  * [pitch] how far it looks above (positive) or below the horizon, [roll] how far the world is tilted on the screen.
+ * [up] is the true vertical in the screen's axes (x right, y up, z out of the screen), unsmoothed, from gravity: with
+ * `cameraUpInModel` it levels the 3D pose (`levelToGravity`, issue #14). Null until the sensor has spoken.
  */
-data class WorldView(val yaw: Float = 0f, val pitch: Float = 0f, val roll: Float = 0f)
+data class WorldView(val yaw: Float = 0f, val pitch: Float = 0f, val roll: Float = 0f, val up: com.coachchicken.core.Vec3? = null)
+
+/** The new reading, or the old one when nothing visible changed and "up" moved less than about 1.5 degrees (fewer recompositions). */
+fun WorldView.updatedTo(next: WorldView): WorldView {
+    val a = up; val b = next.up
+    val upMoved = (a == null) != (b == null) || (a != null && b != null && (a - b).length > 0.025)
+    return if (upMoved || copy(up = null) != next.copy(up = null)) next else this
+}
 
 /** Where the sensor and screen facts for the pose log go (set by the view model). */
 object SessionDebug { @kotlin.concurrent.Volatile var sink: ((String) -> Unit)? = null }

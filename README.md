@@ -53,6 +53,7 @@ More in [docs/DESIGN.md](docs/DESIGN.md).
 | [docs/DESIGN.md](docs/DESIGN.md) | The product, the rules the form checks use and why, the visual language, the brand |
 | [docs/DATA.md](docs/DATA.md) | Every file format: plank recordings, session history, backups, the pose log |
 | [docs/RELEASING.md](docs/RELEASING.md) | Cutting a release, signing, version numbers, the package name change |
+| [docs/CHARACTERS.md](docs/CHARACTERS.md) | The 3D player: where the character assets live (privately), the conversion pipeline, driving the rig from the pose |
 | [docs/IOS-BUILD.md](docs/IOS-BUILD.md) | The iPhone build: how it works, the CI pipeline, the gotchas, and uploading a TestFlight build from a branch |
 | [docs/DEVICE-CHECKLIST.md](docs/DEVICE-CHECKLIST.md) | What the automated tests can't see, to check on a real phone before a release |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned, in what order, and the open decisions |

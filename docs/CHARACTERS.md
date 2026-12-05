@@ -1,0 +1,285 @@
+# Characters
+
+The player as a rigged 3D character, driven by the pose (issue #14), and the base for cosmetics (skins, characters). This page is
+how the pieces fit; the rules for the assets themselves are in the private assets repository's README.
+
+## Where the assets live
+
+The models and textures come from marketplaces, and their licences allow using them **inside** the app but not redistributing the
+files. This repository is public, so they live in a **private** repository, `campey/aura-farm-assets`:
+
+```
+aura-farm-assets/
+  skeleton-legion/stylized-skeleton/   the free Stylized Skeleton (Hotstrike Studio): the default player
+  skeleton-legion/...                  the Stylized Skeleton Legion pack, to come
+  gamerz-pack/...                      the character pack, to come
+  built/stylized-skeleton/             make_character.py's output for it: what the app build bundles
+```
+
+Each asset has a `SOURCE.md` with its source, licence and credit. **Nothing from that repository is ever committed here**, posted in
+an issue, or pasted into an outside service; only the converted files are bundled into the apps.
+
+Credits (shown in the app): Stylized Skeleton by Hotstrike Studio (credit not required by the licence, but appreciated).
+
+## Working on characters without access to the private repository
+
+The default character is free, so anyone can get it from its author instead of from us:
+
+1. Download **Free Stylized Dark Fantasy Skeleton** by Hotstrike Studio: https://hotstrikestudio.itch.io/free-stylized-skeleton/
+   ("name your own price"; 0 is fine). It's `Stylized Skeleton.zip`, about 10 MB.
+2. Unzip it anywhere outside this repository, for example next to it: `../Stylized Skeleton/` (it holds `Blender/`, `Mesh/`,
+   `Textures/` and `AccuRig/`, the same layout as the private copy).
+3. Convert it exactly as below, pointing `--asset` at that folder:
+   `venv/bin/python tools/make_character.py -- --asset "../Stylized Skeleton" --out build/characters/stylized-skeleton`
+4. Build the app with that output: `gradle :app:assembleDebug -PauraFarm.characterDir=$PWD/build/characters/stylized-skeleton`
+   (or put `auraFarm.characterDir=<that absolute path>` in `~/.gradle/gradle.properties` once).
+
+By downloading it you accept its licence (see the asset page): use in finished projects, free or paid, is fine; redistributing the
+files is not. So don't commit it, attach it to issues or pull requests, or share the converted `.glb` either. `build/` is git-ignored
+for that reason. The bought packs (Stylized Skeleton Legion, the gamerz pack) aren't free: they stay in the private repository, and
+the app works without them (the free skeleton is the default player).
+
+## The pipeline
+
+`tools/make_character.py` runs inside Blender (headless; `pip install "bpy==4.5.*"` gives Blender as a Python module, Python 3.11):
+
+```
+venv/bin/python tools/make_character.py -- --asset ../aura-farm-assets/skeleton-legion/stylized-skeleton --out build/characters/stylized-skeleton
+```
+
+It opens the `.blend` (with its embedded scripts disabled), keeps the armature and the skinned mesh, builds a clean PBR material
+(base colour, OpenGL normal map, roughness and metallic, emission) and exports:
+
+- `character.glb`: glTF 2.0 binary, the skinned mesh and the rig, skin A baked in. For the Stylized Skeleton: 3.2 MB, 89 joints,
+  9,402 triangles.
+- `skins/A.png`...`D.png`: the base colours, swapped at run time (the first cosmetics).
+- `rig.txt`: the rest pose for the retargeting, read back from the `.glb` by `tools/character/gltf_rig.py` (standard library), in
+  glTF's space: every node from the scene root through the skin with its rest rotation, translation and scale, and the canonical
+  joints' rest positions. (Files from before the limb fit lack translations and scales; the renderers need them now.)
+- `character.json`: which bone map drives it (`CC_BASE`), its skins, its default skin, and where its `SOURCE.md` is.
+
+With access to the private repository, copy `character.glb`, `rig.txt` and `character.json` into its `built/<name>/` and commit
+them there whenever the asset or the converter changes. The app build bundles them from `auraFarm.characterDir`, by default
+`../aura-farm-assets/built/stylized-skeleton` next to this repository's root (`-PauraFarm.characterDir=...` or
+`~/.gradle/gradle.properties` for anywhere else, such as from a git worktree), into the app's `assets/character/`. Assembling,
+bundling or installing the app without them fails with a pointer to this page; the tests and screenshot tests don't need them.
+
+## Driving it
+
+`core/Rig.kt` (shared, tested) turns the pose into the character's bones:
+
+0. Each `Landmark` carries MediaPipe's 3D **world** position (metres, origin between the hips) when the detector gives one, on
+   Android and iOS. `mediaPipeWorldToModel` turns its axes (x right, y down, z away) into the rig's (Y up), and
+   `jointsFromWorldLandmarks` builds the joints from them. (Not yet in the pose log or the recordings.)
+1. `jointsFromLandmarks`: the canonical joints (hips, chest, head, shoulders, elbows, wrists, hips, knees, ankles, toes) from
+   MediaPipe's landmarks.
+2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk and head get their twist from the hip and
+   shoulder lines; limbs carry their parent's twist.
+3. `BoneMap`: canonical bones to the rig's names (`CC_BASE` for Reallusion CC/AccuRig rigs, as the Stylized Skeleton; the packs
+   get their own maps).
+3b. `levelToGravity`: the pose turned about the hips so the phone's gravity is straight down (a propped phone tilts the camera, so
+   a plank looks like it slopes). Its "up" comes from `WorldView.up` (gravity in the screen's axes, from `screenUpFromDevice`
+   for the way the display is turned), then `cameraUpInModel` for the camera in use (the back camera's space is the screen's;
+   the front camera's is a half turn about Y, as its frames are not mirrored). Unconfirmed on a phone: DEVICE-CHECKLIST §4.
+4. `poseSkeleton`: every bone's local rotation by forward kinematics, for the renderer to set. Bones the pose doesn't drive (the
+   CC rig's waist, twist bones, fingers) stay at rest relative to their parent.
+5. `CharacterRig` (`core/CharacterRig.kt`) puts it together for one character: `parse` reads its `rig.txt`; `pose(landmarks,
+   screenUp, front)` gives every node's local rotation, the shift that grounds it (`groundOffset`) and where its joints ended up;
+   `CharacterPose.frameFor` fits an orthographic camera that looks the way the phone did and lays the character over the player
+   as the detector saw them in the picture (least squares, a scale and a shift), so the zone, form dots and shadow, drawn in
+   picture coordinates, line up. Without 3D landmarks there is no pose (nothing is drawn).
+
+### Cleaning up the points
+
+`core/Mocap.kt` (tested; **not yet wired into the players**). Tuned on a real session's pose log (30 Nov, 0.6.3, front camera,
+389 rows over 105 s, two planks and a cat; a person's log, so kept out of the repository) with `MocapExperiment`:
+
+```
+cd android && POSE_LOG=<a pose log> MOCAP_OUT=<dir> gradle :core:jvmTest --tests '*MocapExperiment*' --rerun-tasks
+```
+
+What the log showed: the left ankle is outside the picture in 261 of 389 rows (the right in 340), and the detector's guesses
+beyond the edge give shins 38% too long (median 0.257 picture heights against 0.186 when seen), so they are ignored. Holding
+still, joints jump 2% of the picture per row at the median, 7-10% at the 95th percentile and 30% with the cat in the way. Seen
+side on the detector swaps left and right joints (in 8% of rows for the shoulders), which looks like a jump no motion explains.
+
+The pieces, in order:
+1. `BodyCoherence`: a frame whose limbs (shoulder-hip, upper arm, forearm, thigh) are off this person's lengths by more than
+   30% at the median is not a body; the lengths are medians over the last 120 frames of all frames (limbs foreshorten as the
+   person moves, so the reference has to follow). Drops 4 of the 14 cat rows and 2 of the other 375.
+2. Holding the plank: while the session is planking, a frame not graded a plank is treated as unseen, so the character holds its
+   last good pose through the same blips the session's grace rides out (the cat's frames look like a knees-down body, which
+   nothing else can tell from a real one). The cost: after getting up it keeps planking until the session ends (up to its 3 s grace).
+3. `PoseFilter`: a constant-velocity Kalman filter per joint (a Gaussian model of the possible transitions), measurement noise
+   0.05 picture heights, acceleration 0.25 per s^2, readings beyond 3.5 standard deviations ignored, and swapped left/right twins
+   swapped back against their predictions.
+4. `LimbCompletion`: missing knees, ankles and toes hang off their parent at the limb's learned length (running median while
+   seen), turned by the angle last seen in a believed frame (4 s), or straight on (a plank's legs), toes turned 80 degrees towards
+   the floor. Checked by hiding seen ankles: median error 0.28 of a shin with the last-seen angle, 0.43 straight on (the
+   detector's own ankle noise is about the former).
+
+Results on that log (jitter: the mean second difference while holding, outside the cat; drift: the trunk's worst distance during
+the cat from where it was before, picture heights):
+
+| | jitter | drift with the cat |
+|---|---|---|
+| detector | 0.041 | 0.50 |
+| offline Gaussian, 300 ms (looks ahead: a reference, can't run live) | 0.007 | 0.45 |
+| Kalman alone | 0.018 | 0.64 |
+| coherence + Kalman + untangling | 0.017 | 0.32 |
+| **+ holding the plank** | **0.014** | **0.04** |
+
+The log is written at 4 rows a second, so a live filter has 4 readings a second to work with here and smoothing costs about
+a quarter of a second of delay; the camera analyses faster than that, so live it will do better than these numbers. A log written
+at the camera's full rate (and with the 3D points, now logged) would settle it.
+
+### The plank's floor
+
+The first log with the detector's 3D points (4 Dec, 0.7.0-3d.2, front camera propped low by the head, leaning back 20 degrees)
+showed two faults on the phone: no feet, and an elbow in the air. Both are in its numbers:
+
+- **No feet**: the ankles were past the picture's right edge (x about 1.1), and the 3D view was clipped to the camera frame's box.
+  The player now draws over the whole overlay (`pictureView`, `CharacterFrame.over`), at the same scale and place.
+- **The elbow**: levelling by the phone's gravity put the left elbow on the floor and the right one 24 cm up (t = 30 s). The
+  detector's 3D points barely follow the phone's tilt, and a camera this low and close tilts the body in the picture by
+  perspective (the forearms slope about 18 degrees towards the hands), so no gravity correction fits both arms.
+
+While the pose is a plank (graded perfect or OK), `CharacterRig.measure` now finds the floor from the body (`groundPlank`): feet
+past the picture's edge (`unreliableJoints`: landmarks outside the picture or barely visible) are rebuilt along the legs (straight
+on from hip and knee, a shin's length scaled by the thigh; the ball of the foot an ankle's height below the ankle); the floor is the
+plane holding the shoulder line that touches both elbows (a forearm's thickness, 4 cm, below their centres) and the balls of both
+feet; the forearms lie flat (wrists down to their elbows' height); and the body turns so that floor is level. On the same frame:
+both elbows and both wrists at the same height, toes on the floor. Off the plank, gravity levelling stays.
+
+The floor is found on the person, but the character's limbs aren't theirs (its own proportions, the adult fit): posed with the
+person's angles, its toes sat lower and its forearms 3 cm in the air. So `seatPlank` then tips the pose about the shoulder line
+(a bisection, within 30 degrees) until the *character's* contacts meet the floor: its elbows' centres a forearm's thickness above
+it and the balls of its feet at their rest height above it, the forearms flat from wrist to elbow (a forearm plank's whole forearm
+is on the floor).
+
+### Fitting the limbs
+
+The Stylized Skeleton's humerus is 0.9x its forearm (0.27 m against 0.30 m); an adult's is about 1.25x, and on screen the arms
+look short. `CharacterDriver` (core) stretches the upper arms, forearms, thighs and shins along their own axes to a target's
+limb-to-torso ratios, clamped to 0.75-1.4x: by default an average adult's (`BoneProportions.AVERAGE_ADULT`: upper arm 0.66,
+forearm 0.52, thigh 0.90, shin 0.86), which gives this skeleton humerus +21%, forearm -14%, thigh +11%, shin +5%. `nodeMatrices`
+turns that into each node's local matrix, `T(t) * S_parent^-1 * R * S_self * S_rest`: the bone at a stretched bone's end undoes
+the stretch, so nothing below it skews however the joint bends, and the twist bones carrying the limb's mesh inherit it. Both
+renderers set these matrices. Measuring the player instead (`LimbFit.PLAYER`, the 75th percentile of each limb against the torso,
+since foreshortening only shortens) is there but not the default: from the 30 Nov log's 2D points it shrank every limb by about a
+fifth (foreshortening and perspective), so it waits for logs with the detector's 3D points.
+
+### Hands
+
+The detector doesn't see fingers, so the hands are posed: fists by default (`Hands.FIST`), as a plank is held. Each finger segment
+turns on top of its rest pose about the axis across it (its direction crossed with the palm's normal, taken from the rest pose:
+across the knuckles crossed with the middle finger, whichever way points down), by 80, 95 and 65 degrees; the thumb turns towards
+the palm side of the index finger's middle segment instead, by 40, 30 and 30, so it wraps across rather than jutting out. The
+Stylized Skeleton's fingers are long and claw-like, so they are drawn at 0.8 of their length (`FINGER_LENGTH`) with the same
+stretch as the limbs. Finger bones are found by their CC/AccuRig names (`_L_Index1` ... `_R_Thumb3`).
+
+### Toes
+
+In a plank the ball of the foot carries the weight and the toes bend up so their pads lie flat. Grounding puts the ball (the lowest
+joint) on the floor; then `CharacterRig` turns each toe bone (`_L_ToeBase`, along its +Y) that would point into the floor the
+shortest way onto it, heading where it already points along the floor or, with the foot near vertical, towards the hips (as on
+tiptoe). The Stylized Skeleton as sold has no toe bones: its mesh weights the left toes to a missing `CC_Base_L_ToeBase` and the
+right toes only to the foot, so on export the toes were welded to the feet. `make_character.py` mirrors the left toes' weights
+to the right (`mirror_missing_toe_weights`) and adds the missing bones from the ball of the foot along the weighted toes
+(`add_missing_toe_bones`).
+
+### Checking the retargeting on the real rig
+
+Before any engine work, the shared maths can pose the real character with a real recorded plank and Blender renders it:
+
+```
+B=venv/bin/python; C=build/characters/stylized-skeleton
+$B tools/character/export_rig.py -- $C/character.glb build/rig.txt          # the rig's rest pose (bones, joint positions)
+cd android && RIG_FILE=../build/rig.txt POSE_OUT=../build/pose.txt gradle :core:jvmTest --tests '*RigPoseExport*' && cd ..
+$B tools/character/pose_render.py -- $C/character.glb build/pose.txt build/plank   # build/plank-side.png, -three-quarter.png
+```
+
+`RigPoseExport` (a test that only runs when `RIG_FILE` is set) takes a perfect-plank row of the `cat_run` fixture (`POSE_T` picks
+another time), runs `retarget`, `poseSkeleton` and `groundOffset`, and writes each bone's rotation and the root's offset. A 2D log
+has no depth, so it puts the body's left side towards spine x down (a plank faces the floor); the app will use MediaPipe's 3D world
+landmarks. First result (2026-12-04): a clean forearm plank, both sides placed correctly, resting on the floor; the legs slope up
+a little because the phone was propped at a tilt, which levelling with the phone's gravity will fix.
+
+### Checking the renderer's path
+
+The same check through the app's own path: `CharacterRig.pose` and `frameFor` on the built `rig.txt`, the rotations written into
+the `.glb`'s nodes (what the renderer sets), drawn through the fitted camera with the detector's 2D points marked in red:
+
+```
+cd android && CHARACTER_RIG=$PWD/../$C/rig.txt CHARACTER_POSE_OUT=$PWD/../build/char-pose.txt \
+  gradle :core:jvmTest --tests '*RigPoseExport*' --rerun-tasks && cd ..
+python3 -I tools/character/pose_glb.py $C/character.glb build/char-pose.txt build/posed.glb
+$B tools/character/render_frame.py -- build/posed.glb build/char-pose.txt build/frame-check.png
+```
+
+First result (2026-12-04, the same plank): a clean forearm plank lying over the player; hips, knees, elbows and wrists within a
+few percent of the detector's points, the head and shoulders about a tenth of the frame off (the skeleton's proportions aren't
+the person's).
+
+### Previewing it in the screens
+
+The screenshot tests can't draw the character (no GPU), so to see it in a screen without a phone: export a pose from the
+recording the session screenshots use, render it on a transparent background with the grade's tint, and paste it onto a
+screenshot so its points land on that screen's form dots (judged shoulder, hip and lowest point):
+
+```
+cd android && RECORDING=$PWD/app/src/test/resources/run.txt POSE_T=20000 CHARACTER_RIG=$PWD/../$C/rig.txt \
+  CHARACTER_POSE_OUT=$PWD/../build/run-pose.txt gradle :core:jvmTest --tests '*RigPoseExport*' --rerun-tasks && cd ..
+python3 -I tools/character/pose_glb.py $C/character.glb build/run-pose.txt build/run-posed.glb
+$B tools/character/render_frame.py -- build/run-posed.glb build/run-pose.txt build/char.png --transparent --no-dots --tint 1 0.702 0 --width 749
+$B tools/character/composite_screen.py -- <screenshot.png> build/char.png build/run-pose.txt build/screen.png 11,23,25 278:345,591:412,791:466
+```
+
+The last two arguments are the dots' landmark indices and their rough positions in the screenshot (the script finds each dot's
+centre). On the start sequence's final frame the fit lands within a pixel at scale 1.00, which confirms the renderer's box and
+camera fit match the 2D drawing's.
+
+## Rendering
+
+Filament on both Android and iOS (decided in #14): the same renderer, materials and lighting on both phones.
+
+- **Android** (`ui/src/androidMain/.../CharacterPlayer.android.kt`): Filament 1.75.1 and gltfio (from 1.76.1 they need compileSdk
+  37 and Kotlin 2.4's standard library). One engine per session screen draws into a transparent `TextureView` on the main thread,
+  once per display frame: it loads `assets/character/character.glb`, sets each node's local transform from `CharacterRig.pose`
+  (rest translation and scale, the pose's rotation; the root also moves by the grounding shift), updates the skin, and looks
+  through the camera `frameFor` fitted. A sun and a constant sky-coloured fill light it. The view is the camera frame's box in the
+  session's player slot (`PoseOverlay`), mirrored for the front camera and moving with the phone like the field; the 2D bones,
+  glow and sparkles are not drawn there. Not yet on a phone: DEVICE-CHECKLIST §3.
+- **iPhone** (`ios/AuraFarm/CharacterView.mm`, `CharacterStage.swift`, `ui/src/iosMain/.../CharacterPlayer.ios.kt`): Filament
+  1.72.0 (the newest CocoaPod) on Metal, the same model, light and maths; Kotlin poses it through `IosCharacterRenderer`. Compose
+  Multiplatform 1.7 puts native views *behind* its canvas and clears the canvas over them (which would blank the field around the
+  character), so the character's view sits *above* the whole Compose view and is placed every frame from the player box's corners
+  on screen (mirror, roll and pan included). It ignores touches; nothing in the session overlaps the player. A later Compose with
+  overlay interop could put it back in the tree. Not yet on a phone: DEVICE-CHECKLIST §9.
+- Not yet 3D on either phone: the win beat, the card's replay and the share picture (still the 2D bones), and the grade's colour
+  (the skeleton is its own colour; gold for a perfect plank is to come, with the skins).
+
+**The 3D character is the only way the player is drawn** (decided in #14). The 2D bones (`BoneArt`) go once it lands, and there is no
+2D or stick-figure fallback: a second renderer would have to follow every new look and cosmetic, and drift. So **building the app
+needs a character**: CI gets it from the private repository; anyone else downloads the free one (above). Without it the build stops
+and says where to get it. It's free, and anyone who likes it can support its creator on the same page.
+
+Consequences:
+- **Screenshot tests** (Paparazzi has no GPU) show the player's area empty; the layouts around it are still checked. The 3D player
+  itself is checked by the iOS simulator tour (#7), the video loop tests (#13) and on devices.
+- **The share picture** can't copy a 3D view from the screen, so Filament renders a still of the character for it (and the card's
+  replay uses the same renderer).
+- **Pull requests from forks** don't get the secret that reads the private repository, so their CI can't build the apps; they still
+  run the shared tests.
+
+### CI
+
+The workflows that build an app (`ci.yml`'s *iOS app*, `ios-testflight.yml`, `release.yml`) check out `campey/aura-farm-assets`'s
+`built/` folder with the `AURA_FARM_ASSETS_KEY` secret and point the build at it (`AURA_FARM_CHARACTER_DIR`,
+`-PauraFarm.characterDir`). Setting it up, once:
+
+1. Make a key pair with no passphrase: `ssh-keygen -t ed25519 -N "" -C aura-farm-ci -f aura-farm-ci`.
+2. In `campey/aura-farm-assets` → Settings → Deploy keys → Add deploy key: paste `aura-farm-ci.pub`, **leave "Allow write access"
+   off**.
+3. In `campey/coach-chicken` → Settings → Secrets and variables → Actions → New repository secret: `AURA_FARM_ASSETS_KEY`, the whole
+   private key file `aura-farm-ci` (including its BEGIN and END lines). Then delete both files.

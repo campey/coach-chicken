@@ -48,7 +48,11 @@ class PoseAnalyzer(
                 Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
 
             val result = lm.detectForVideo(BitmapImageBuilder(upright).build(), ts)
-            val points = result.landmarks().firstOrNull()?.map { Landmark(it.x(), it.y(), it.visibility().orElse(0f), it.presence().orElse(0f)) }
+            val world = result.worldLandmarks().firstOrNull() // 3D, metres, for the rigged character
+            val points = result.landmarks().firstOrNull()?.mapIndexed { i, it ->
+                Landmark(it.x(), it.y(), it.visibility().orElse(0f), it.presence().orElse(0f),
+                    world?.getOrNull(i)?.let { w -> com.coachchicken.core.Vec3(w.x().toDouble(), w.y().toDouble(), w.z().toDouble()) })
+            }
             onResult(points, upright.width.toFloat() / upright.height)
         } catch (t: Throwable) {
             Log.w(TAG, "Pose analysis failed", t)

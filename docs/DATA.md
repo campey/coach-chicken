@@ -82,10 +82,14 @@ the phone are diagnosed. It holds the last 1000 lines.
 # camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
 11720,READY,PERFECT,0.17,0.02,0.35,1.333,R,A,0.3,170.7,161.0,0.49,0.08,0.74,0.909,0.584,...
 # 13469 PLANK_START
-# 13587 VIEW rot=1 up_dev=0,96,0,00,0,29 screen_up=-0,00,0,96 yaw=0 pitch=0(abs -17) roll=0
+# 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
 ```
 
-Each data row is one frame (about 4 a second) and is **raw camera output** (not mirrored). The columns:
+`VIEW` lines are the phone's orientation, twice a second: `up_dev` is gravity's "up" in the phone's axes and `screen_up` the same in
+the screen's (x right, y up, z out of the screen). Older logs printed `screen_up` without z, and on phones whose language
+writes decimal commas the numbers ran together (`0,96,0,00`); they are always written with points now.
+
+Each data row is one frame (about 8 a second; 4 before the 3D character) and is **raw camera output** (not mirrored). The columns:
 
 | Column | Meaning |
 |---|---|
@@ -101,12 +105,16 @@ Each data row is one frame (about 4 a second) and is **raw camera output** (not 
 | `min_vis` | The lowest MediaPipe visibility among the joints used. |
 | `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
+| `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
+| `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
+| `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
 
 Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
-and with which display rotation) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
-on the screen, and the yaw, pitch and roll the scene is using; commas in these numbers are decimal commas in the app's locale).
+and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's
+long and short sides) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
+on the screen, and the yaw, pitch and roll the scene is using; decimal points always, though older logs used the phone's locale).
 
 ## Compatibility
 

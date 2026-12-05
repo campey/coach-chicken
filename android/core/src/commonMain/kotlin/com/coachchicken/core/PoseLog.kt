@@ -6,8 +6,9 @@ package com.coachchicken.core
  * Keeps only the most recent [capacity] lines.
  */
 class PoseLog(
-    private val capacity: Int = 1000,
-    private val minIntervalMs: Long = 250,
+    private val capacity: Int = 2000,
+    /** 8 rows a second (4 until the 3D character's clean-up needed to see its delay). */
+    private val minIntervalMs: Long = 125,
 ) {
     private val lines = ArrayDeque<String>()
     private var meta = ""
@@ -41,7 +42,16 @@ class PoseLog(
         }
         val metrics = if (m == null) ",,,,,,,,"
         else "${m.side},${m.lower},${f(m.bodyAngleDeg, 1)},${f(m.hipAngleDeg, 1)},${m.kneeLineDeg?.let { f(it, 1) } ?: ""},${f(m.elbowDropRatio, 2)},${f(m.elbowOffsetRatio, 2)},${f(m.minVisibility.toDouble(), 2)},${f(m.minPresence.toDouble(), 2)}"
-        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints")
+        val feet = FEET.joinToString(",") { i ->
+            val l = landmarks?.getOrNull(i)
+            if (l == null) "," else "${f(l.x.toDouble(), 3)},${f(l.y.toDouble(), 3)}"
+        }
+        val world = WORLD.joinToString(",") { i ->
+            val w = landmarks?.getOrNull(i)?.world
+            if (w == null) ",," else "${f(w.x, 3)},${f(w.y, 3)},${f(w.z, 3)}"
+        }
+        val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
+        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints,$feet,$world,$vis")
     }
 
     fun render(): String = buildString {
@@ -68,7 +78,14 @@ class PoseLog(
             "nose", "lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank",
             "leye", "reye", "lear", "rear", "lmou", "rmou",
         )
+        /** The toes (foot index points), logged after the joints above since the 3D character (issue #14). */
+        private val FEET = listOf(PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        /** The points the 3D character is posed from, as the detector's world positions (metres, x right, y down, z away). */
+        private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot")
         private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_deg,knee_deg,elbow_drop,elbow_off,min_vis,min_pres," +
-            NAMES.joinToString(",") { "${it}_x,${it}_y" }
+            NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
+            WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" }
     }
 }

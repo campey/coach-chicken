@@ -35,6 +35,10 @@ Record what you tested on at the bottom.
 - [ ] **Get up and stay up**: the plank ends about 3 s later, and it is back-dated to when you left. Before 60 s it first **pauses**: the clock stops and the hint says "Paused" with a 5 s countdown, then it ends.
 - [ ] **The resume window**: before 60 s, cover the camera (or get up) for about 4-6 s, then get straight back into plank. The plank carries on with the clock counting from the original start, the loop comes back, and the log has `TRACKER_PAUSED` then `TRACKER_RESUMED`.
 - [ ] Ending before 60 s: logged as incomplete, and you stay in the session to try again. Stop ends it.
+- [ ] **The 3D character (issue #14)**: the skeleton appears over you in the camera picture and follows you, lying over your
+  body (the form dots sit on or near its joints). It turns gold for a perfect plank, yellow within tolerance, grey otherwise. It
+  doesn't flicker or vanish when you briefly leave the picture, and it lies level, not sloping, with the phone propped back. With
+  the front camera it mirrors like the preview. The frame rate stays smooth; note how warm the phone gets over a few planks.
 
 ## 4. The scene follows the phone *(unverified as of v0.6.0: please check)*
 
@@ -44,6 +48,8 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] **Tilt the phone up:** the horizon moves **down**. **Tilt it down:** the horizon moves up.
 - [ ] **Roll the phone:** the scene tilts the opposite way, and it never goes upside down.
 - [ ] Propped and still: nothing jitters, and the horizon is where it started, not shoved off the screen.
+- [ ] Propped leaning back, in each landscape direction: the `VIEW` line's `screen_up` (x,y,z) has x near 0 when the phone is level
+  side to side, y positive, and z positive (more so the further it leans back). It levels the 3D character (issue #14).
 - [ ] The log has `VIEW` lines, a `CAMERA_BOUND` line, and **no gap of a second or more in the frame times** around when the camera fades (a gap means the camera restarted).
 
 ## 5. The win
@@ -82,6 +88,9 @@ Install from TestFlight, then run sections 1 to 8 on the iPhone as well. In part
 - [ ] The camera preview is upright in **both** landscape directions, and the skeleton sits on the person (if it is mirrored or
       rotated, the frame orientation in `PoseCamera.swift` is wrong).
 - [ ] A plank is detected and graded as on Android (the same model; please send a pose log).
+- [ ] **The 3D character** behaves as section 3 says for Android. As well: it stays over the player box when the field pans and
+      rolls, and with the front camera; the session's buttons still respond everywhere; nothing of it is left on screen after the
+      session closes.
 - [ ] The field follows the phone: turn right and the barn slides left; tilt and roll as section 4. The pose log has `VIEW ios` lines.
 - [ ] Sounds play (and stay silent with the mute switch on).
 - [ ] Reminders arrive at 6:00 and 13:00 without opening the app, and not once today's plank is done.

@@ -134,6 +134,11 @@ Signing & Capabilities.
 - Everything iOS is built and tested in CI (`.github/workflows/ci.yml`, on every pull request): the shared tests on the iOS simulator,
   then the app is built, launched on the simulator and screenshotted (the image is an artifact of the run, and a small copy is in the log).
 
+## The 3D character
+
+The player's 3D character comes from a free asset you download yourself (we can't redistribute it): see
+[CHARACTERS.md](CHARACTERS.md#working-on-characters-without-access-to-the-private-repository) for the link and the one-line conversion.
+
 ## Generated assets (`tools/`)
 
 Standard library only. Run from anywhere.

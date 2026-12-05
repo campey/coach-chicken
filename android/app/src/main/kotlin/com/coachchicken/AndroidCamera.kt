@@ -151,11 +151,26 @@ private fun CameraPreview(front: Boolean, analyzer: ImageAnalysis.Analyzer, exec
                 .also { it.setAnalyzer(executor, analyzer) }
             val camera = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             provider.unbindAll()
-            provider.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
+            val bound = provider.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
             SessionDebug.sink?.invoke("CAMERA_BOUND display_rot=$rotation front=$front")
+            cameraFov(bound)?.let { SessionDebug.sink?.invoke(it) }
         }, ContextCompat.getMainExecutor(context))
         onDispose { runCatching { future.get().unbindAll() } }
     }
     AndroidView({ previewView }, modifier)
 }
 
+
+/**
+ * The lens's field of view, for correcting the perspective of a camera propped low and close (docs/CHARACTERS.md): from the sensor's
+ * physical size and the shortest focal length, as a pose log line `CAMERA_FOV h=<deg> v=<deg> focal_mm=.. sensor_mm=WxH`
+ * (the sensor's own axes, landscape). Null when the camera doesn't say.
+ */
+@androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
+private fun cameraFov(camera: androidx.camera.core.Camera): String? = runCatching {
+    val info = androidx.camera.camera2.interop.Camera2CameraInfo.from(camera.cameraInfo)
+    val size = info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return null
+    val focal = info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.minOrNull() ?: return null
+    fun fov(mm: Float) = Math.toDegrees(2 * kotlin.math.atan(mm / (2.0 * focal)))
+    "CAMERA_FOV h=%.1f v=%.1f focal_mm=%.2f sensor_mm=%.2fx%.2f".format(java.util.Locale.ROOT, fov(size.width), fov(size.height), focal, size.width, size.height)
+}.getOrNull()
