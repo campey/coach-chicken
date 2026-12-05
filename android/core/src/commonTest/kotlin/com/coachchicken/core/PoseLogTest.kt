@@ -67,10 +67,12 @@ class PoseLogTest {
         assertEquals("0.850", row[header.indexOf("lfoot_x")])
         assertEquals(listOf("0.100", "-0.020", "0.300"), listOf("lhip_wx", "lhip_wy", "lhip_wz").map { row[header.indexOf(it)] })
         assertEquals("", row[header.indexOf("lsho_wx")]) // no world position: empty
+        assertEquals("1.00", row[header.indexOf("lhip_v")]) // each joint's visibility, after everything else
+        assertEquals(header.size - 1, header.indexOf("rfoot_v"))
     }
 
     @Test fun framesAreThrottled() {
-        val log = PoseLog(minIntervalMs = 250)
+        val log = PoseLog(minIntervalMs = 250) // the throttle itself, at the old rate
         listOf(0L, 100L, 249L, 250L, 400L, 520L).forEach { log.addFrame(it, "IDLE", pose(), 1f, PlankGrade.NOT_PLANK) }
         assertEquals(listOf("0", "250", "520"), rows(log).map { it.substringBefore(',') })
     }

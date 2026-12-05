@@ -6,8 +6,9 @@ package com.coachchicken.core
  * Keeps only the most recent [capacity] lines.
  */
 class PoseLog(
-    private val capacity: Int = 1000,
-    private val minIntervalMs: Long = 250,
+    private val capacity: Int = 2000,
+    /** 8 rows a second (4 until the 3D character's clean-up needed to see its delay). */
+    private val minIntervalMs: Long = 125,
 ) {
     private val lines = ArrayDeque<String>()
     private var meta = ""
@@ -49,7 +50,8 @@ class PoseLog(
             val w = landmarks?.getOrNull(i)?.world
             if (w == null) ",," else "${f(w.x, 3)},${f(w.y, 3)},${f(w.z, 3)}"
         }
-        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints,$feet,$world")
+        val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
+        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints,$feet,$world,$vis")
     }
 
     fun render(): String = buildString {
@@ -83,6 +85,7 @@ class PoseLog(
         private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot")
         private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_deg,knee_deg,elbow_drop,elbow_off,min_vis,min_pres," +
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
-            WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" }
+            WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" }
     }
 }
