@@ -528,3 +528,50 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
     val turn = Quat.fromTo(n, Vec3(0.0, 1.0, 0.0))
     return m.mapValues { (_, v) -> elbowMid + turn.rotate(v - elbowMid) } to turn
 }
+
+/**
+ * [measured] (a plank levelled by [groundPlank]) tipped about the shoulder line, through the elbows, until the *character's* own
+ * contacts meet: its elbows a forearm's thickness ([PLANK_ELBOW_HEIGHT]) above the floor and the balls of its feet on it, posed with
+ * [rest]'s proportions and [stretch]. The floor was found on the person, whose limbs aren't the character's; posed with the person's
+ * angles, the character's toes sank or its elbows lifted (forearms 3 cm in the air on the first 3D log). A bisection on the tip,
+ * within 30 degrees either way. The forearms stay flat on the floor, wrist to elbow. Returns the tipped joints and the tip (for
+ * the camera).
+ */
+fun seatPlank(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>, stretch: Map<HumanBone, Double>): Pair<Map<HumanJoint, Vec3>, Quat> {
+    val ls = measured[HumanJoint.L_SHOULDER]; val rs = measured[HumanJoint.R_SHOULDER]
+    val le = measured[HumanJoint.L_ELBOW]; val re = measured[HumanJoint.R_ELBOW]
+    if (ls == null || rs == null || le == null || re == null) return measured to Quat.IDENTITY
+    val axis = (ls - rs).perpendicularTo(Vec3(0.0, 1.0, 0.0)).normalized()
+    val pivot = Vec3.midpoint(le, re)
+    fun tipped(angle: Double): Map<HumanJoint, Vec3> {
+        val q = Quat.axisAngle(axis, angle)
+        val m = LinkedHashMap(measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) })
+        // the whole forearm, wrist to elbow, stays on the floor: the wrist at its elbow's height
+        for ((e, w) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST)) {
+            val ep = m[e] ?: continue; val wp = m[w] ?: continue
+            m[w] = Vec3(wp.x, ep.y, wp.z)
+        }
+        return m
+    }
+    // the ball of the foot's joint sits this far above the floor in the rest pose (the rig's floor is its lowest joint's level,
+    // [groundOffset], and the rest pose stands on the floor at y = 0)
+    val ballHeight = listOfNotNull(rest[HumanJoint.L_TOE], rest[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: 0.0
+    fun gap(angle: Double): Double? {
+        val p = posedJoints(rest, retarget(rest, tipped(angle)), stretch)
+        val e = listOfNotNull(p[HumanJoint.L_ELBOW], p[HumanJoint.R_ELBOW]).minOfOrNull { it.y } ?: return null
+        val t = listOfNotNull(p[HumanJoint.L_TOE], p[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: return null
+        return (e - PLANK_ELBOW_HEIGHT) - (t - ballHeight) // both contacts' floor levels: under the forearm and under the foot
+    }
+    val limit = 30 * kotlin.math.PI / 180
+    var lo = -limit; var hi = limit
+    val glo = gap(lo) ?: return measured to Quat.IDENTITY; val ghi = gap(hi) ?: return measured to Quat.IDENTITY
+    if (glo * ghi > 0) return measured to Quat.IDENTITY // no tip within reach makes them meet: leave it
+    var gLo = glo
+    repeat(40) {
+        val mid = (lo + hi) / 2
+        val g = gap(mid)!!
+        if (g * gLo <= 0) hi = mid else { lo = mid; gLo = g }
+    }
+    val angle = (lo + hi) / 2
+    return tipped(angle) to Quat.axisAngle(axis, angle)
+}

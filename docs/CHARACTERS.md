@@ -151,6 +151,12 @@ plane holding the shoulder line that touches both elbows (a forearm's thickness,
 feet; the forearms lie flat (wrists down to their elbows' height); and the body turns so that floor is level. On the same frame:
 both elbows and both wrists at the same height, toes on the floor. Off the plank, gravity levelling stays.
 
+The floor is found on the person, but the character's limbs aren't theirs (its own proportions, the adult fit): posed with the
+person's angles, its toes sat lower and its forearms 3 cm in the air. So `seatPlank` then tips the pose about the shoulder line
+(a bisection, within 30 degrees) until the *character's* contacts meet the floor: its elbows' centres a forearm's thickness above
+it and the balls of its feet at their rest height above it, the forearms flat from wrist to elbow (a forearm plank's whole forearm
+is on the floor).
+
 ### Fitting the limbs
 
 The Stylized Skeleton's humerus is 0.9x its forearm (0.27 m against 0.30 m); an adult's is about 1.25x, and on screen the arms

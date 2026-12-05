@@ -71,6 +71,28 @@ class PlankGroundTest {
         assertTrue(abs((g.getValue(k) - g.getValue(HumanJoint.L_KNEE)).length - (before.getValue(k) - before.getValue(HumanJoint.L_KNEE)).length) < 1e-9)
     }
 
+    @Test fun theCharactersOwnElbowsAndToesMeetTheFloorWhateverItsProportions() {
+        // the floor is found on the person, but the character's limbs differ (here longer legs and shorter forearms): posed with the
+        // person's angles its toes would sink and its elbows lift. Seating tips it about the shoulder line until they meet.
+        val (g, _) = groundPlank(seen(feetGarbage = true), cutOff, rest)!!
+        val stretch = mapOf(HumanBone.L_THIGH to 1.3, HumanBone.R_THIGH to 1.3, HumanBone.L_CALF to 1.2, HumanBone.R_CALF to 1.2)
+        fun gap(m: Map<HumanJoint, Vec3>): Double {
+            val p = posedJoints(rest, retarget(rest, m), stretch)
+            val elbows = minOf(p.getValue(HumanJoint.L_ELBOW).y, p.getValue(HumanJoint.R_ELBOW).y) - PLANK_ELBOW_HEIGHT
+            val toes = minOf(p.getValue(HumanJoint.L_TOE).y, p.getValue(HumanJoint.R_TOE).y) - rest.getValue(HumanJoint.L_TOE).y // its floor
+            return elbows - toes
+        }
+        assertTrue(abs(gap(g)) > 0.05, "unseated, the character's contacts disagree: ${gap(g)}")
+        val (seated, tip) = seatPlank(rest, g, stretch)
+        assertTrue(abs(gap(seated)) < 0.005, "seated: ${gap(seated)}")
+        for ((e, w) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST))
+            assertTrue(abs(seated.getValue(e).y - seated.getValue(w).y) < 1e-9, "the forearm lies flat, wrist to elbow")
+        assertTrue(tip.angleTo(Quat.IDENTITY) < 30 * PI / 180, "a small tip, not a somersault")
+        // nothing to fix: no turn
+        val (same, none) = seatPlank(rest, g.mapValues { it.value }, emptyMap())
+        assertTrue(abs(gap(same)) < 0.005 || none.angleTo(Quat.IDENTITY) < 30 * PI / 180)
+    }
+
     private fun scaleOf(m: Map<HumanJoint, Vec3>) =
         (m.getValue(HumanJoint.CHEST) - m.getValue(HumanJoint.HIPS)).length / (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
 }

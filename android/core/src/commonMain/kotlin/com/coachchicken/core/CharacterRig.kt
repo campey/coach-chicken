@@ -14,7 +14,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
      */
     fun pose(
         landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, stretch: Map<HumanBone, Double> = emptyMap(), planking: Boolean = false,
-    ): CharacterPose? = measure(landmarks, screenUp, front, planking)?.let { (measured, turn) -> poseFrom(measured, turn, stretch) }
+    ): CharacterPose? = measure(landmarks, screenUp, front, planking)?.let { (measured, turn) -> poseFrom(measured, turn, stretch, planking = planking) }
 
     /**
      * The detector's joints in the rig's space, levelled, with the levelling's turn; null without world positions. While
@@ -40,7 +40,14 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         stretch: Map<HumanBone, Double> = emptyMap(),
         hands: Hands = Hands.FIST,
         fingerLength: Double = FINGER_LENGTH,
+        planking: Boolean = false,
     ): CharacterPose {
+        // in a plank, tip the body until the character's own elbows and toes meet the floor ([seatPlank])
+        val (joints, tip) = if (planking) seatPlank(rest, measured, stretch) else measured to Quat.IDENTITY
+        return poseSeated(joints, tip * turn, stretch, hands, fingerLength)
+    }
+
+    private fun poseSeated(measured: Map<HumanJoint, Vec3>, turn: Quat, stretch: Map<HumanBone, Double>, hands: Hands, fingerLength: Double): CharacterPose {
         val deltas = retarget(rest, measured)
         val offset = groundOffset(rest, deltas, Vec3(0.0, 1.0, 0.0), stretch)
         val byName = HashMap(stretch.mapNotNull { (b, k) -> map.names[b]?.let { it to k } }.toMap())
@@ -298,7 +305,7 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
             LimbFit.AVERAGE_ADULT -> adult
             LimbFit.PLAYER -> proportions.stretch(rig.rest).ifEmpty { adult }
         }
-        return rig.poseFrom(measured, turn, stretch)
+        return rig.poseFrom(measured, turn, stretch, planking = planking)
     }
 }
 
