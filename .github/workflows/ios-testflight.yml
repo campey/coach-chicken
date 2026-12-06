@@ -87,7 +87,6 @@ jobs:
         env:
           KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          AURA_FARM_CHARACTER_DIR: ${{ github.workspace }}/aura-farm-assets/built/stylized-skeleton
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           F="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
@@ -108,6 +107,9 @@ jobs:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          # where the build's "Bundle the 3D character" phase finds it (checked out above). It was on the API key step, where the
+          # build never saw it; the signing error before it hid that until the v0.8.0 trial.
+          AURA_FARM_CHARACTER_DIR: ${{ github.workspace }}/aura-farm-assets/built/stylized-skeleton
         run: |
           xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/AuraFarm.xcarchive" \
