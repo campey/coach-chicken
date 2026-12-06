@@ -8,8 +8,9 @@ name: iOS TestFlight
 # APP_STORE_CONNECT_API_KEY (the .p8, base64), the bundle ID ws.labs.aurafarm registered, and the app record in App Store Connect.
 on:
   push:
-    branches: [main]
-    paths: ["RELEASE"]
+    # TEMPORARY: a trial upload from the branch; remove both additions once it has worked
+    branches: [main, testflight-unsigned-archive]
+    paths: ["RELEASE", ".github/workflows/ios-testflight.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -98,7 +99,10 @@ jobs:
           fi
           echo "KEY_PATH=$F" >> "$GITHUB_ENV"
 
-      - name: Archive (signed for the App Store)
+      # Archived unsigned, then signed for the App Store by the export below. Signed here with automatic signing, Xcode 26.6
+      # wanted a development profile, which Apple only makes for a team with a registered device ("Your team has no devices
+      # from which to generate a provisioning profile", the v0.8.0 release, 6 Dec); App Store signing needs no device.
+      - name: Archive (unsigned; the upload signs it)
         if: steps.secrets.outputs.skip != 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -108,7 +112,7 @@ jobs:
           xcodebuild -workspace ios/AuraFarm.xcworkspace -scheme AuraFarm -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/AuraFarm.xcarchive" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="${{ steps.version.outputs.marketing }}" CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}" \
             archive > archive.log 2>&1 || { grep -E "error:" archive.log | sort -u | head -40; tail -30 archive.log; exit 1; }
           tail -5 archive.log
