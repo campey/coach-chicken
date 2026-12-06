@@ -27,8 +27,8 @@ installs *next to* the old one rather than over it. To bring your planks with yo
 **Back up data**, install Aura Farm, open its menu and tap **Restore data**, then uninstall the old app so you don't get
 reminders twice. See [docs/RELEASING.md](docs/RELEASING.md#the-package-name-change) for the detail.
 
-**iPhone (iOS 16 or newer):** through TestFlight. Once a release has been uploaded, the maintainer invites testers in App Store
-Connect; install the TestFlight app and accept the invitation. *(The iPhone app is new; see issue #7.)*
+**iPhone (iOS 16 or newer):** through TestFlight. Install Apple's TestFlight app, then open the public beta link,
+**https://testflight.apple.com/join/wnNdTvkX**, on the phone and tap Accept. *(The iPhone app is new; see issue #7.)*
 
 ## What it does
 
