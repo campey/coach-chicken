@@ -4,14 +4,16 @@ Orientation for AI coding assistants (and a quick read for people). It points at
 
 ## What this is
 
-**Aura Farm** (formerly Coach Chicken) is an Android app that watches you plank with the phone's camera (on-device MediaPipe Pose),
+**Aura Farm** (formerly Coach Chicken) is an Android and iPhone app that watches you plank with the phone's camera (on-device MediaPipe Pose),
 grades your form, times a 60 s hold, draws you as a gold skeleton in a field, and keeps a streak calendar. The mascot, a rubber chicken, is the coach.
 Kotlin, Jetpack Compose, CameraX. Start with [README.md](README.md), then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Layout
 
-- `android/core`: plain Kotlin/JVM. Rules, maths, file formats. **No Android classes.** Unit tests.
-- `android/app`: Compose UI, CameraX, MediaPipe, sensors, notifications, files. Screenshot tests (Paparazzi).
+- `android/core`: Kotlin Multiplatform (JVM for Android, and iOS). Rules, maths, file formats, the backup zip. **No Android classes.** Unit tests (`gradle :core:test` runs the JVM ones; CI also runs them on the iOS simulator).
+- `android/ui`: Compose Multiplatform: every screen, the session logic (`CoachController`) and storage, shared by Android and iOS. No Android APIs in `commonMain`; platform bits are expect/actual or the `CoachPlatform`/`AppHost` interfaces.
+- `android/app`: the Android shell: activity, CameraX + MediaPipe, reminders (AlarmManager), file pickers. Screenshot tests (Paparazzi) of the shared screens.
+- `ios/`: the iPhone app's thin Swift host, the iOS camera + MediaPipe (`PoseCamera.swift`); XcodeGen `project.yml` + CocoaPods. Built only on macOS (CI).
 - `tools/`: Python (stdlib) generators for the icon, mascot and sounds. `docs/`: the documentation. `coach.py`: an old Python prototype, unused.
 
 ## Commands
@@ -19,6 +21,7 @@ Kotlin, Jetpack Compose, CameraX. Start with [README.md](README.md), then [docs/
 ```
 cd android
 gradle :core:test                                         # unit tests, fast
+gradle :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata  # shared code uses no java.*/Android API (iOS can't)
 gradle :app:testDebugUnitTest --tests '*ScreenshotTest*'  # render screens to PNG; see docs/DEVELOPMENT.md
 gradle :app:assembleRelease -PversionName=0.7.0 -PversionCode=700
 ```
@@ -28,7 +31,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
 ## Rules of the house
 
 1. **Decisions go in `core` with a test; drawing, playing, scheduling and storing go in `app`.** If a rule is hard to test, it is in the wrong place.
-2. **Test first, on real data.** The form checks were tuned on real recordings; those are fixtures (`android/core/src/test/resources`). Write the failing
+2. **Test first, on real data.** The form checks were tuned on real recordings; those are fixtures (`android/core/src/commonTest/resources`). Write the failing
    test from real rows, then change the limit, then run all of `:core:test`. Put the data you used in the comment on the threshold.
 3. **Every new screen or animation gets a screenshot test that renders its first and zero states.** A zero-radius gradient once crashed a phone
    at the end of every plank while all the tests passed. Do not render CameraX; pull the UI into a composable that takes plain state.
@@ -60,9 +63,11 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
 | | |
 |---|---|
 | Form rules, thresholds | `android/core/.../PlankPose.kt`, `PlankTracker.kt` |
-| Session logic | `android/app/.../CoachViewModel.kt` |
-| Session screen, scene, sensors | `SessionScreen.kt`, `FieldWorld.kt`, `CameraControls.kt`, `Hud.kt` |
-| The card | `core/PlankCard.kt`, `app/PlankCard.kt` |
-| Formats | `core/PlankRecording.kt`, `Backup.kt`, `SessionLog.kt`, `PoseLog.kt` |
+| Session logic | `android/ui/.../CoachController.kt` (Android's `CoachViewModel` only owns it) |
+| Screens, scene, HUD | `android/ui/.../SessionScreen.kt`, `FieldWorld.kt`, `PoseScene.kt`, `CameraControls.kt`, `Hud.kt` |
+| What the screens need from the phone | `android/ui/.../Platform.kt` (+ `androidMain`, `iosMain`), `AuraFarmApp.kt` (`AppHost`) |
+| iOS camera and pose | `ios/AuraFarm/PoseCamera.swift`; the rest of iOS is `android/ui/src/iosMain` |
+| The card | `core/PlankCard.kt`, `ui/PlankCard.kt` |
+| Formats | `core/PlankRecording.kt`, `Backup.kt`, `Zip.kt`, `SessionLog.kt`, `PoseLog.kt` |
 | Roadmap and open decisions | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | What to check on a phone | [docs/DEVICE-CHECKLIST.md](docs/DEVICE-CHECKLIST.md) |

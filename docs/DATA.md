@@ -67,6 +67,11 @@ time and exercise, and replays are added only if that file does not exist yet. E
 file with neither sessions nor replays is rejected. Backups made by Coach Chicken (v0.5 and earlier) restore into Aura Farm
 unchanged.
 
+The zip is read and written by the app's own small zip code (`core/Zip.kt`), the same on Android and iOS, with the platform's zlib
+for compression: ordinary deflated entries that any zip tool opens. It reads every backup Android has ever written (Java's
+`ZipOutputStream`, with data descriptors); `ZipTest` checks that on every platform against a Java-written fixture, and
+`ZipJavaCompatTest` checks that Java reads what the app writes now. Not supported, and never written: ZIP64, encryption.
+
 ## The pose log
 
 The **Copy log** button puts this on the clipboard. It is how the form checks are tuned from real planks, and how most bugs on
@@ -110,5 +115,5 @@ on the screen, and the yaw, pitch and roll the scene is using; commas in these n
 - New header keys must be optional, with a safe default. `scene` is the model: missing or unknown reads as `farm`.
 - A recording that cannot be parsed returns null and is skipped; one bad file must never stop the others loading.
 - The backup zip is a promise to the user. Test any change against `BackupTest`, and against a real backup if you have one.
-- The real recordings used as test fixtures (`android/core/src/test/resources`, `android/app/src/test/resources/run.txt`) are
+- The real recordings used as test fixtures (`android/core/src/commonTest/resources`, `android/app/src/test/resources/run.txt`) are
   kept in their original form on purpose: they prove old data still loads.

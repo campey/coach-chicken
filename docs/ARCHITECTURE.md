@@ -1,10 +1,14 @@
 # Architecture
 
-Aura Farm is one Android app (`android/app`) on top of one plain-Kotlin library (`android/core`).
+Aura Farm is one Android app (`android/app`) on top of one Kotlin Multiplatform library (`android/core`).
 
 ```
 android/
-  core/   plain Kotlin/JVM, no Android classes: the rules, the maths and the file formats. Unit tested on the JVM.
+  core/   Kotlin Multiplatform, no Android classes: the rules, the maths and the file formats. Unit tested on the JVM.
+          Targets: jvm (used by the app), iosArm64 and iosSimulatorArm64 (built on macOS only; issue #7).
+          Code still using java.* sits in jvmMain while it moves to commonMain.
+  ui/     Compose Multiplatform, the shared screens and drawing (Android and iOS): the HUD, menu, calendar, card, bones,
+          the field scene, the pose overlay. Platform bits (date text) are expect/actual. Being filled in under issue #7.
   app/    Android: Compose UI, CameraX, MediaPipe, sensors, notifications, files. Screenshot tested on the JVM.
 tools/    Python scripts that generate the mascot, the launcher icon and the placeholder sounds
 docs/     these documents
@@ -14,6 +18,24 @@ docs/     these documents
 plays, schedules and stores. If you find yourself importing `android.*` in `core`, the logic belongs one layer up or the
 Android part should be passed in. `core` is what makes the form checks tunable against real recordings (see
 [DEVELOPMENT.md](DEVELOPMENT.md#tuning-the-form-checks-from-a-pose-log)).
+
+## Android and iPhone
+
+```
+android/core   rules, maths, file formats, backup zip       Kotlin Multiplatform: jvm (Android) + iOS
+android/ui     every screen, the session logic, storage     Compose Multiplatform: Android + iOS (framework AuraFarmUI)
+android/app    the Android app: activity, CameraX + MediaPipe, sensors, reminders (AlarmManager), file pickers
+ios/           the iPhone app: a SwiftUI host, the camera + MediaPipe for iOS (PoseCamera.swift); built with XcodeGen + CocoaPods
+```
+
+The shared UI asks the platform for what only a phone can do, through small contracts:
+- `Platform.kt` (expect/actual): lock the orientation, the back button, keep the screen on, share the card, the motion sensor.
+- `CoachPlatform` (`CoachController.kt`): text files, sounds, a monotonic clock, the app version, clearing reminders.
+- `AppHost` (`AuraFarmApp.kt`): the camera permission, messages, the backup pickers, reminders, and the camera itself
+  (a composable slot: Android's CameraX + MediaPipe, iOS's `IosCamera` implemented in Swift).
+
+`CoachController` is the session (what `CoachViewModel` used to be); Android's view model only owns it. Both phones use the same
+MediaPipe pose model, so the landmarks, and every threshold tuned on them, mean the same.
 
 ## How a camera frame becomes a plank
 

@@ -73,6 +73,21 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] Leaving the app mid-plank (home button, an incoming call) winds the session up instead of leaving it running.
 - [ ] The screen stays on during a session and goes back to normal after.
 
+## 9. iPhone *(new; nothing below has been seen on a real iPhone yet)*
+
+Install from TestFlight, then run sections 1 to 8 on the iPhone as well. In particular:
+
+- [ ] First launch asks for notifications once; a session asks for the camera once. Refusing either works as on Android.
+- [ ] The session turns the screen landscape by itself, and the card comes back upright.
+- [ ] The camera preview is upright in **both** landscape directions, and the skeleton sits on the person (if it is mirrored or
+      rotated, the frame orientation in `PoseCamera.swift` is wrong).
+- [ ] A plank is detected and graded as on Android (the same model; please send a pose log).
+- [ ] The field follows the phone: turn right and the barn slides left; tilt and roll as section 4. The pose log has `VIEW ios` lines.
+- [ ] Sounds play (and stay silent with the mute switch on).
+- [ ] Reminders arrive at 6:00 and 13:00 without opening the app, and not once today's plank is done.
+- [ ] **Back up data** saves a zip through the Files sheet; **Restore data** reads one, including a backup made on Android.
+- [ ] Share opens the iOS share sheet with the card picture.
+
 ## Tested on
 
 | Date | Version | Device | Android | Notes |
