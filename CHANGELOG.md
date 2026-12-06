@@ -19,8 +19,8 @@ What changed in each release, newest first. The full text of each release, as it
 ### Changed
 - The 3D view marks the phone camera's frame with pale corners on a plane through the player, to see what the camera sees
   once the view has drifted and pulled back (a development aid).
-- **The pose log is shared as a file** (**Share log**, **Share pose log**): a `.txt` named with the version and time, to attach
-  instead of pasting. It still goes on the clipboard too.
+- **The pose log is saved as a file** (**Save log**, **Save pose log**): a `.txt` in Downloads/Aura Farm named with the version
+  and time, to attach instead of pasting. It still goes on the clipboard too.
 - The field follows the phone's turns from the gyroscope alone (the game rotation vector): the compass-corrected reading jumped
   32° just after a plank started with the phone lying still, and the view swung the player off the side of the screen.
 - **The 3D character** (issue #14, still on its branch): it lays a soft shadow on the floor under itself, instead of the flat

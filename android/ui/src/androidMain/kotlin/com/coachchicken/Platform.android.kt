@@ -66,26 +66,29 @@ private suspend fun shareCard(context: Context, bitmap: Bitmap, text: String) {
 }
 
 @Composable
-actual fun rememberTextFileSharer(): suspend (String, String) -> Unit {
+actual fun rememberTextFileSaver(): suspend (String, String) -> String? {
     val context = LocalContext.current
-    return remember(context) { { name, text -> shareTextFile(context, name, text) } }
+    return remember(context) { { name, text -> saveTextFile(context, name, text) } }
 }
 
-/** Writes [text] to the cache as [name] and opens the share sheet with it, as [shareCard] does with the card. */
-private suspend fun shareTextFile(context: Context, name: String, text: String) {
-    val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        dir.listFiles { f -> f.name.endsWith(".txt") }?.forEach { it.delete() } // only the latest log is kept
-        File(dir, name).also { it.writeText(text) }
-    }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, name)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, null))
+/** Into Downloads/Aura Farm through MediaStore (no permission needed from Android 10); before that, the app's own folder. */
+private suspend fun saveTextFile(context: Context, name: String, text: String): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Aura Farm")
+            }
+            val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: return@runCatching null
+            "Downloads/Aura Farm/$name"
+        } else {
+            val dir = context.getExternalFilesDir(null) ?: return@runCatching null
+            File(dir, name).writeText(text)
+            File(dir, name).path
+        }
+    }.onFailure { android.util.Log.w("AuraFarm", "pose log not saved", it) }.getOrNull()
 }
 
 @Composable

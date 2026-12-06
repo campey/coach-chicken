@@ -31,6 +31,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
 import platform.Foundation.create
+import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
@@ -88,16 +89,15 @@ actual fun KeepScreenOn(on: Boolean) {
 @Composable
 actual fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit = remember { { picture, text -> share(picture, text) } }
 
-/** iOS shares the log's text itself (the sheet offers Save to Files); a named file is Android's for now. */
+/** Into the app's Documents folder, the way IosPlatform writes its files. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 @Composable
-actual fun rememberTextFileSharer(): suspend (String, String) -> Unit = remember {
-    { _, text ->
-        val root = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.keyWindow?.rootViewController
-        if (root != null) {
-            val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
-            sheet.popoverPresentationController?.sourceView = root.view
-            root.presentViewController(sheet, animated = true, completion = null)
-        }
+actual fun rememberTextFileSaver(): suspend (String, String) -> String? = remember {
+    { name, text ->
+        val docs = platform.Foundation.NSSearchPathForDirectoriesInDomains(platform.Foundation.NSDocumentDirectory, platform.Foundation.NSUserDomainMask, true).firstOrNull() as? String
+        val ok = docs != null && platform.Foundation.NSString.create(string = text)
+            .writeToFile("$docs/$name", atomically = true, encoding = platform.Foundation.NSUTF8StringEncoding, error = null)
+        if (ok) "the app's Documents/$name" else null
     }
 }
 

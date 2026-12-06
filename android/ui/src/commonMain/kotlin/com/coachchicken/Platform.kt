@@ -33,11 +33,11 @@ expect fun rememberDebugScreenshot(): (label: String) -> Unit
 expect fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit
 
 /**
- * A function that saves [text] as a file called fileName and opens the share sheet with it (the pose log: attached as a file, it
- * can be searched in part instead of pasted whole into a chat).
+ * A function that saves [text] as a file called fileName where it can be picked up whole (the pose log, to attach to a Claude
+ * Code chat: the share sheet only reaches the Claude app's chat) and returns where it went, or null if it couldn't.
  */
 @Composable
-expect fun rememberTextFileSharer(): suspend (fileName: String, text: String) -> Unit
+expect fun rememberTextFileSaver(): suspend (fileName: String, text: String) -> String?
 
 /** Live phone orientation, steering the field behind the skeleton. See [WorldView]. */
 @Composable
