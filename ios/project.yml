@@ -39,12 +39,30 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../android/ui/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"] # inherited: CocoaPods' MediaPipe
         OTHER_LDFLAGS: ["$(inherited)", "-framework", "AuraFarmUI"]
+        SWIFT_OBJC_BRIDGING_HEADER: AuraFarm/AuraFarm-Bridging-Header.h # CharacterView (ObjC++, Filament)
+        CLANG_CXX_LANGUAGE_STANDARD: "c++20" # Filament's headers
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
         script: |
           cd "$SRCROOT/../android"
           gradle :ui:embedAndSignAppleFrameworkForXcode
+    postBuildScripts:
+      # the 3D character (issue #14, docs/CHARACTERS.md): from the private assets repository, never this one. The app can't be
+      # built without it; AURA_FARM_CHARACTER_DIR points elsewhere (CI sets it; so can anyone who downloaded the free one)
+      - name: Bundle the 3D character
+        basedOnDependencyAnalysis: false
+        script: |
+          CHAR="${AURA_FARM_CHARACTER_DIR:-$SRCROOT/../../aura-farm-assets/built/stylized-skeleton}"
+          for f in character.glb rig.txt character.json; do
+            if [ ! -f "$CHAR/$f" ]; then
+              echo "error: No 3D character in $CHAR (missing $f). See docs/CHARACTERS.md: check out the private assets repository next to this one, or download the free Stylized Skeleton (https://hotstrikestudio.itch.io/free-stylized-skeleton/), convert it with tools/make_character.py, and set AURA_FARM_CHARACTER_DIR to its output folder."
+              exit 1
+            fi
+          done
+          OUT="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/character"
+          mkdir -p "$OUT"
+          cp "$CHAR/character.glb" "$CHAR/rig.txt" "$CHAR/character.json" "$OUT/"
     scheme:
       testTargets: [AuraFarmUITests]
   # A tour of the app on the simulator (CI): AuraFarmUITests/AppTourUITests.swift

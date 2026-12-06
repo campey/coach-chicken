@@ -1,0 +1,151 @@
+package com.coachchicken.core
+
+import kotlin.math.PI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class HandsTest {
+    // a left arm and hand like the CC rig's: the arm along -Z (the character's left), fingers carrying on along it, palm down
+    private val text = buildString {
+        fun bone(n: String, p: String, q: Quat, t: Vec3) = appendLine("bone $n $p ${q.w} ${q.x} ${q.y} ${q.z} ${t.x} ${t.y} ${t.z} 1 1 1")
+        val alongMinusZ = Quat.fromTo(Vec3(0.0, 1.0, 0.0), Vec3(0.0, 0.0, -1.0)) // a bone's +Y pointing along -Z
+        appendLine("bone Armature - 1 0 0 0 0 0 0 1 1 1")
+        bone("CC_Base_Hip", "Armature", Quat.IDENTITY, Vec3(0.0, 1.0, 0.0))
+        bone("CC_Base_Spine02", "CC_Base_Hip", Quat.IDENTITY, Vec3(0.0, 0.4, 0.0))
+        bone("CC_Base_Head", "CC_Base_Spine02", Quat.IDENTITY, Vec3(0.0, 0.25, 0.0))
+        for (s in listOf("L", "R")) {
+            val sign = if (s == "L") -1.0 else 1.0
+            bone("CC_Base_${s}_Upperarm", "CC_Base_Spine02", Quat.fromTo(Vec3(0.0, 1.0, 0.0), Vec3(0.0, 0.0, sign)), Vec3(0.0, 0.1, 0.18 * sign))
+            bone("CC_Base_${s}_Forearm", "CC_Base_${s}_Upperarm", Quat.IDENTITY, Vec3(0.0, 0.27, 0.0))
+            bone("CC_Base_${s}_Hand", "CC_Base_${s}_Forearm", Quat.IDENTITY, Vec3(0.0, 0.30, 0.0))
+            for ((f, x) in listOf("Index" to 0.03, "Mid" to 0.01, "Ring" to -0.01, "Pinky" to -0.03, "Thumb" to 0.05)) {
+                bone("CC_Base_${s}_${f}1", "CC_Base_${s}_Hand", Quat.IDENTITY, Vec3(x, 0.08, 0.0))
+                bone("CC_Base_${s}_${f}2", "CC_Base_${s}_${f}1", Quat.IDENTITY, Vec3(0.0, 0.05, 0.0))
+                bone("CC_Base_${s}_${f}3", "CC_Base_${s}_${f}2", Quat.IDENTITY, Vec3(0.0, 0.04, 0.0))
+            }
+            bone("CC_Base_${s}_Thigh", "CC_Base_Hip", Quat.fromTo(Vec3(0.0, 1.0, 0.0), Vec3(0.0, -1.0, 0.0)), Vec3(0.0, 0.0, 0.1 * sign))
+            bone("CC_Base_${s}_Calf", "CC_Base_${s}_Thigh", Quat.IDENTITY, Vec3(0.0, 0.4, 0.0))
+            // the foot bone runs along the foot, forwards and down (in the calf's frame, turned half a turn from the world's)
+            bone("CC_Base_${s}_Foot", "CC_Base_${s}_Calf", Quat.fromTo(Vec3(0.0, 1.0, 0.0), Vec3(-1.0, 1.0, 0.0)), Vec3(0.0, 0.4, 0.0))
+            bone("CC_Base_${s}_ToeBase", "CC_Base_${s}_Foot", Quat.IDENTITY, Vec3(0.0, 0.15, 0.0))
+        }
+        val j = mapOf(
+            "HIPS" to Vec3(0.0, 1.0, 0.0), "CHEST" to Vec3(0.0, 1.4, 0.0), "HEAD" to Vec3(0.0, 1.65, 0.0),
+            "L_SHOULDER" to Vec3(0.0, 1.5, -0.18), "L_ELBOW" to Vec3(0.0, 1.5, -0.45), "L_WRIST" to Vec3(0.0, 1.5, -0.75),
+            "R_SHOULDER" to Vec3(0.0, 1.5, 0.18), "R_ELBOW" to Vec3(0.0, 1.5, 0.45), "R_WRIST" to Vec3(0.0, 1.5, 0.75),
+            "L_HIP" to Vec3(0.0, 1.0, -0.1), "L_KNEE" to Vec3(0.0, 0.6, -0.1), "L_ANKLE" to Vec3(0.0, 0.2, -0.1), "L_TOE" to Vec3(0.1, 0.1, -0.1),
+            "R_HIP" to Vec3(0.0, 1.0, 0.1), "R_KNEE" to Vec3(0.0, 0.6, 0.1), "R_ANKLE" to Vec3(0.0, 0.2, 0.1), "R_TOE" to Vec3(0.1, 0.1, 0.1),
+        )
+        j.forEach { (k, v) -> appendLine("joint $k ${v.x} ${v.y} ${v.z}") }
+    }
+    private val rig = CharacterRig.parse(text, BoneMap.CC_BASE)
+
+    /** Where each node ends up, from the matrices the renderer would set. */
+    private fun worldOrigins(m: Map<String, FloatArray>): Map<String, Vec3> {
+        val w = HashMap<String, DoubleArray>()
+        for (b in rig.bones) {
+            val local = m.getValue(b.name).map { it.toDouble() }.toDoubleArray()
+            w[b.name] = b.parent?.let { mat4Mul(w.getValue(it), local) } ?: local
+        }
+        return w.mapValues { (_, a) -> Vec3(a[12], a[13], a[14]) }
+    }
+
+    @Test fun aFistCurlsEveryFingerIntoThePalmAndTheHandsMoveWithTheArms() {
+        val open = worldOrigins(rig.matrices(rig.poseFrom(rig.rest, hands = Hands.OPEN)))
+        val fist = worldOrigins(rig.matrices(rig.poseFrom(rig.rest, hands = Hands.FIST)))
+        for (s in listOf("L", "R")) {
+            val hand = fist.getValue("CC_Base_${s}_Hand")
+            for (f in listOf("Index", "Mid", "Ring", "Pinky")) {
+                val tipOpen = open.getValue("CC_Base_${s}_${f}3"); val tipFist = fist.getValue("CC_Base_${s}_${f}3")
+                assertTrue((tipFist - hand).length < (tipOpen - open.getValue("CC_Base_${s}_Hand")).length * 0.8, "$s $f curls in")
+                assertTrue(tipFist.y < open.getValue("CC_Base_${s}_${f}1").y, "$s $f curls towards the palm (down), not the back of the hand")
+            }
+            // the thumb tucks across towards the index finger instead of jutting out
+            val index2 = fist.getValue("CC_Base_${s}_Index2")
+            assertTrue((fist.getValue("CC_Base_${s}_Thumb3") - index2).length < (open.getValue("CC_Base_${s}_Thumb3") - open.getValue("CC_Base_${s}_Index2")).length, "$s thumb tucks")
+            // the knuckles stay where they were: a fist moves only the fingers
+            assertTrue((fist.getValue("CC_Base_${s}_Index1") - open.getValue("CC_Base_${s}_Index1")).length < 1e-6)
+        }
+    }
+
+    /** A forearm plank along +X (head at +X): elbows under the shoulders, forearms flat on the floor, [leftLegLift] raising the left foot. */
+    private fun forearmPlank(leftLegLift: Double = 0.0): Map<HumanJoint, Vec3> {
+        val lie = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), -PI / 2)
+        val laid = rig.rest.mapValues { (_, v) -> lie.rotate(v) }.toMutableMap()
+        for (s in listOf("L", "R")) {
+            val sh = laid.getValue(HumanJoint.valueOf("${s}_SHOULDER"))
+            val elbow = Vec3(sh.x, sh.y - 0.27, sh.z)
+            laid[HumanJoint.valueOf("${s}_ELBOW")] = elbow
+            laid[HumanJoint.valueOf("${s}_WRIST")] = elbow + Vec3(0.30, 0.0, 0.0)
+            val ankle = laid.getValue(HumanJoint.valueOf("${s}_ANKLE"))
+            laid[HumanJoint.valueOf("${s}_TOE")] = ankle + Vec3(0.03, -0.1, 0.0)
+        }
+        if (leftLegLift != 0.0) {
+            // the left leg swung up about its hip, as a foot seen badly can come out
+            val hip = laid.getValue(HumanJoint.L_HIP)
+            val q = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), leftLegLift)
+            for (j in listOf(HumanJoint.L_KNEE, HumanJoint.L_ANKLE, HumanJoint.L_TOE)) laid[j] = hip + q.rotate(laid.getValue(j) - hip)
+        }
+        return laid
+    }
+
+    @Test fun plankFistsRestOnTheirLittleFingerSide() {
+        val posed = rig.poseFrom(forearmPlank(), planking = true)
+        val w = worldOrigins(rig.matrices(posed))
+        for (s in listOf("L", "R")) {
+            val index = w.getValue("CC_Base_${s}_Index1"); val pinky = w.getValue("CC_Base_${s}_Pinky1")
+            assertTrue(pinky.y < index.y - 0.04, "$s: little finger under the index finger (thumb up), not side by side palm down: $pinky $index")
+        }
+        // standing (not planking) the hands are left as they were
+        val stand = worldOrigins(rig.matrices(rig.poseFrom(rig.rest, hands = Hands.FIST)))
+        assertEquals(stand.getValue("CC_Base_L_Index1").y, stand.getValue("CC_Base_L_Pinky1").y, 1e-6)
+    }
+
+    @Test fun aRaisedFootIsSwungDownToTheOther() {
+        val posed = rig.poseFrom(forearmPlank(leftLegLift = -0.08), planking = true)
+        assertEquals(posed.joints.getValue(HumanJoint.R_TOE).y, posed.joints.getValue(HumanJoint.L_TOE).y, CONTACT_TOLERANCE + 1e-6)
+    }
+
+    @Test fun aPlankSettlesTheDrawnSkeletonOntoItsContacts() {
+        // seated on the approximation the drawn skeleton's feet floated and its back elbow stood up (6 Dec log): the drawn one is
+        // what must touch. A badly seen left leg, raised, and the forearms on the floor
+        val pose = rig.poseFrom(forearmPlank(leftLegLift = -0.08), planking = true)
+        val j = pose.joints // the drawn skeleton's joints (each carried by its bone's drawn node)
+        val lt = j.getValue(HumanJoint.L_TOE); val rt = j.getValue(HumanJoint.R_TOE)
+        val le = j.getValue(HumanJoint.L_ELBOW); val re = j.getValue(HumanJoint.R_ELBOW)
+        assertEquals(lt.y, rt.y, CONTACT_TOLERANCE + 1e-6) // both feet down
+        assertEquals(le.y, re.y, CONTACT_TOLERANCE + 1e-6) // both elbows down
+        assertEquals(minOf(lt.y, rt.y) - rig.floorHeight, minOf(le.y, re.y) - PLANK_ELBOW_HEIGHT, CONTACT_TOLERANCE + 1e-6) // on one floor
+        // and they are the drawn ones: the elbow is the drawn forearm bone's start (where this rig's rest elbow is)
+        assertTrue((rig.nodeOrigins(pose).getValue("CC_Base_R_Forearm") - re).length < 1e-6)
+    }
+
+    @Test fun inAPlankTheToesBendFlatOntoTheFloorPointingTowardsTheHead() {
+        // the rest pose laid face down along +X (head at +X)
+        val lie = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), -PI / 2)
+        val laid = rig.rest.mapValues { (_, v) -> lie.rotate(v) }
+        // and on their toes, as in a plank: the ankle bent so each foot points down and a little towards the head, heels up
+        val plank = laid + listOf("L", "R").associate { s ->
+            HumanJoint.valueOf("${s}_TOE") to laid.getValue(HumanJoint.valueOf("${s}_ANKLE")) + Vec3(0.03, -0.1, 0.0)
+        }
+        val m = rig.matrices(rig.poseFrom(plank, hands = Hands.OPEN))
+        val w = HashMap<String, DoubleArray>()
+        for (b in rig.bones) { val l = m.getValue(b.name).map { it.toDouble() }.toDoubleArray(); w[b.name] = b.parent?.let { mat4Mul(w.getValue(it), l) } ?: l }
+        for (s in listOf("L", "R")) {
+            val t = w.getValue("CC_Base_${s}_ToeBase")
+            val toe = Vec3(t[4], t[5], t[6]).normalized() // the toe bone's +Y in the world
+            assertTrue(kotlin.math.abs(toe.y) < 0.05, "$s toe lies flat: $toe")
+            assertTrue(toe.x > 0.9, "$s toe points towards the head: $toe")
+        }
+    }
+
+    @Test fun shorterFingersAreShorterAndOpenHandsAreTheRig() {
+        val open = worldOrigins(rig.matrices(rig.poseFrom(rig.rest, hands = Hands.OPEN, fingerLength = 0.8)))
+        val first = (open.getValue("CC_Base_L_Index2") - open.getValue("CC_Base_L_Index1")).length
+        assertEquals(0.05 * 0.8, first, 1e-6)
+        val plain = worldOrigins(rig.matrices(rig.poseFrom(rig.rest, hands = Hands.OPEN, fingerLength = 1.0)))
+        assertEquals(0.05, (plain.getValue("CC_Base_L_Index2") - plain.getValue("CC_Base_L_Index1")).length, 1e-6)
+        assertTrue(PI > 0)
+    }
+}

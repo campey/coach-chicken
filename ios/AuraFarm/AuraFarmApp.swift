@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(camera: PoseCamera())
+        MainViewControllerKt.MainViewController(camera: PoseCamera(), characters: CharacterStage())
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

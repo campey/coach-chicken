@@ -6,15 +6,50 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
 ### Added
 - **An iPhone app** (issue #7), through TestFlight: the same app as on Android, from the same code. The screens, the session,
   the form rules, the card, the calendar, reminders, and backup and restore are shared Kotlin (Compose Multiplatform); the iPhone
   camera, pose detection (MediaPipe for iOS, the same model) and motion steering are native. Bundle ID `ws.labs.aurafarm`, iOS 16+.
 - Backups are read and written by the app's own small zip code on both phones. Every backup Android ever wrote still restores.
 
+- **The player is a rigged 3D skeleton** (issue #14): the free Stylized Skeleton by Hotstrike Studio, posed from the pose detector's
+  3D points, levelled by the phone's gravity, and drawn by Filament over you in the picture, gold for a perfect plank as before.
+  The win beat and the card still use the 2D bones for now.
+
 ### Changed
+- The 3D view marks the phone camera's frame with pale corners on a plane through the player, to see what the camera sees
+  once the view has drifted and pulled back (a development aid).
+- The "A chicken?" page shows the app's version at the bottom.
+- iPhone: the pose detector's frames turn with the screen. They were set once, before the screen had turned to landscape, so the
+  detector saw the picture sideways: standing up was graded as a plank and the skeleton was drawn outside the picture.
+- **The pose log is saved as a file** (**Save log**, **Save pose log**): a `.txt` in Downloads/Aura Farm named with the version
+  and time, to attach instead of pasting. It still goes on the clipboard too.
+- The field follows the phone's turns from the gyroscope alone (the game rotation vector): the compass-corrected reading jumped
+  32° just after a plank started with the phone lying still, and the view swung the player off the side of the screen.
+- **The 3D character** (issue #14): it lays a soft shadow on the floor under itself, instead of the flat
+  band that made it look as if it floated; plank fists rest on their little-finger side; both feet go down when one is barely
+  seen. Planks now keep the detector's 3D points, and their cards replay with the 3D character; older planks replay in 2D.
+- **A 3D farm** (issue #14): the character lies on 3D grass seen through the phone's own lens, with a fence, barns, silos,
+  windmills and a treeline behind (Quaternius's CC0 packs); the painted field is now only the sky behind it.
+- The plank clock holds while the form is lost, and time away from a plank you come back from no longer counts towards the 60 s.
+- In the field the 3D camera pulls back to show the whole player, head to feet, as it starts to drift.
+- In the 3D view the form dots sit on the skeleton's joints and the goal zone moves with it; the 3D camera follows twice as fast.
+- Losing track of the player (out of view, or the detector glitching) fades back to the camera's picture and pauses the plank as
+  when the form is lost, until they are found again. The goal zone and form dots show over the 3D view again.
+- Debug builds save screenshots at 1, 10, 30 and 60 s into a plank (Pictures/Aura Farm debug).
+- The 3D farm holds still: the camera is steadied and the ground held under a plank (it bounced), and turning the phone turns the 3D
+  camera instead of sliding the view (which showed a panel down the left).
+- The 3D character no longer levitates in a plank: its drawn feet, elbows and fists are settled onto the ground (they were seated
+  on an approximation of the skeleton, and the drawn one floated: feet 4.5 cm up, the back elbow 8 cm).
+- **Streak milestones** (issue #20): day one starts your streak, and Fibonacci-ish days, every tenth day and days with number lore
+  (un dos tres, sweet sixteen, the answer, Nelson...) get a big gold shout-out on the home screen. A 0 is now an egg: "Zero: l'œuf,
+  the egg. Do a plank today to hatch a new streak!" instead of inviting you to extend a streak of 0 (issue #17).
 - Under the hood: `core` is Kotlin Multiplatform, and the screens moved to a shared `ui` module. Android looks and behaves the same
   (the screenshot tests are pixel-identical).
+- The pose log's `VIEW` lines always use decimal points (they followed the phone's language) and include how far the phone leans
+  back; the pose detector's 3D positions are now read too, for the coming 3D character (issue #14).
 
 ## [0.7.0] - 2026-12-02
 

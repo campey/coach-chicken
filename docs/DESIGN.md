@@ -35,14 +35,27 @@ Principles, as they have shown up in decisions so far:
    grace runs out, the plank ends back-dated to when you left it. 60 s or more counts and earns the egg; ending earlier is logged as incomplete and
    you stay in the session to try again.
 
+   **Lapses don't count.** The clock holds through a lapse (from the last frame that was a plank) and the time of a lapse the plank
+   comes back from is left out of the plank's time (`PlankTracker.countedMs`), so it never comes back as a jump. Why: two drops to the
+   floor near the end of a plank (6 Dec, 1.4 s and 2 s, each under the grace) counted towards the 60 s. The elbow alone can't catch
+   the drop sooner: the down frames read 0.11-0.17 torso lengths of elbow drop, and a loose sleeve on a steady plank reads 0.13.
+
    **The resume window.** A plank that has not reached 60 s does not end when the grace runs out: it **pauses** for **5 s**. The clock
    stops, the quiet cluck loop stops, and the hint says "Paused. Get back into plank to carry on" with a countdown. Get back into position
-   and the plank carries on as if it had never been lost (the clock still counts from the original start, so the time away counts). Stay
+   and the plank carries on where the clock stopped (the time away doesn't count). Stay
    away and it ends, back-dated as above. Why: something in front of the camera garbles the pose in a way that looks just like getting up.
    A real run had a cat walk through for about 3.6 s while the plank was held; MediaPipe fitted a confident kneeling body through the cat
    (visibility 0.83-0.90, higher than during the good plank), and the 3 s grace ended the plank 50 ms before good frames came back
    (`core/src/commonTest/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
    A plank past 60 s still ends after 3 s, so the win is not delayed.
+
+   **Losing track.** When the player isn't tracked well enough to draw (`TrackingWatch`: no body; no shoulder and hip seen well
+   inside the picture; or the detector glitching, the hips jumping more than 1.5 picture heights a second or the torso changing
+   length by more than 35%), for **0.4 s**, the session fades back to the camera's picture (the viewfinder, with the 2D skeleton,
+   dots and zone) and the plank is treated as lost (the grace and the resume window above apply). Found again for **0.8 s**, the
+   field and the 3D player come back. Why: the phone's owner reaching over it to take a screenshot (6 Dec) was drawn as a giant
+   through the 3D camera; a plank barely moves, so a jump like that is the detector, not the player. On the logs (4 and 6 Dec, the
+   cat run) it never fires during a clean plank, only where no body was seen.
 5. **The win.** A golden egg pops in the field and a banner slides in. Then the screen turns portrait and the plank card is shown, with Share
    and Done.
 
@@ -96,6 +109,12 @@ The streak counts consecutive days with a completed plank and survives until the
 (1 to 5), Sunday first, with a golden egg ring on each day with a completed plank, and a clock mark for the time of day.
 Tapping a day opens that day's cards.
 
+The home card's line (`core/StreakMessages.kt`, issue #20): a 0 is an egg 🥚 ("Zero: l'œuf, the egg. Do a plank today to hatch a new
+streak!"), a streak still to keep up today asks for today's plank, and once today's plank is in an ordinary day says "Streak extended!".
+**Milestone days** get a bigger, gold shout-out: day one hatches the streak 🐣, then 2, 3, 5, 8 and 13 (Fibonacci-ish), every tenth day,
+and the days with number lore of their own (3 un dos tres, 8, 13, 16, 21, 22, 33, 42, 67, 69, 100 century, 111 Nelson). Each lore day holds
+a list of lines; only the first is used so far.
+
 ## Reminders
 
 Three a day: **6:00**, **13:00** and a **21:00 streak saver**. None is sent once today's plank is done (and any still showing is cleared the moment a plank counts); the streak saver is only
@@ -131,6 +150,7 @@ Monkey Island*, which Guybrush Threepwood was sure would be completely useless u
 one is a squeaky rubber chicken with a pivoting neck, bought in Malaysia, that served as an exercise squeaker through covid. The
 job: a quiet cluck while you hold, a louder one every ten seconds, a squawk at the minute, and a long building bwaaak if form slips.
 *This chicken is not useless either: it is helping you train.* Keep to these facts; an earlier line that was invented was removed.
+Under the story, in small print, the page shows the app's version ("Aura Farm 0.7.0").
 
 The sounds are synthesised placeholders (`tools/generate_sounds.py`) and are meant to be replaced by recordings.
 

@@ -37,8 +37,17 @@ import kotlin.math.sin
 /**
  * Where the phone is pointing, in degrees: [yaw] is the turn since the session opened (positive = turned right),
  * [pitch] how far it looks above (positive) or below the horizon, [roll] how far the world is tilted on the screen.
+ * [up] is the true vertical in the screen's axes (x right, y up, z out of the screen), unsmoothed, from gravity: with
+ * `cameraUpInModel` it levels the 3D pose (`levelToGravity`, issue #14). Null until the sensor has spoken.
  */
-data class WorldView(val yaw: Float = 0f, val pitch: Float = 0f, val roll: Float = 0f)
+data class WorldView(val yaw: Float = 0f, val pitch: Float = 0f, val roll: Float = 0f, val up: com.coachchicken.core.Vec3? = null)
+
+/** The new reading, or the old one when nothing visible changed and "up" moved less than about 1.5 degrees (fewer recompositions). */
+fun WorldView.updatedTo(next: WorldView): WorldView {
+    val a = up; val b = next.up
+    val upMoved = (a == null) != (b == null) || (a != null && b != null && (a - b).length > 0.025)
+    return if (upMoved || copy(up = null) != next.copy(up = null)) next else this
+}
 
 /** Where the sensor and screen facts for the pose log go (set by the view model). */
 object SessionDebug { @kotlin.concurrent.Volatile var sink: ((String) -> Unit)? = null }
@@ -131,7 +140,7 @@ private val FIELD_PALETTE = listOf(0xFFE0C15F, 0xFF8FB85A, 0xFFC9A64A, 0xFF6EA24
  * move more than far ones), pitch moves the horizon, roll tilts it. Everything is sized from the canvas so it works
  * in either orientation.
  */
-fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
+fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float, skyOnly: Boolean = false) {
     val w = size.width; val h = size.height
     val k = h / 680f // the scene was drawn for a 680-pixel-high canvas
     val hfov = if (w > h) 80f else 55f
@@ -159,6 +168,11 @@ fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
                     drawOval(Color.White.copy(alpha = 0.88f), Offset(cx + dx * s - r * s * 1.5f, cy + dy * s - r * s * 0.8f), Size(r * s * 3f, r * s * 1.6f))
                 }
             }
+            if (skyOnly) {
+                // the 3D world (issue #14) brings the ground, the farm and the horizon; the sky's haze carries on below this horizon
+                // so wherever the two horizons disagree it shows sky, not a black band
+                drawRect(Color(0xFFFFE3B0), Offset(-w, hz), Size(3 * w, 3 * h))
+            } else {
             // far hills
             fun hill(y: Float, col: Color, amp: Float, d: Float, ph: Float) {
                 val p = Path().apply {
@@ -226,20 +240,21 @@ fun DrawScope.drawFieldWorld(view: WorldView, nowSec: Float) {
             drawRect(Color(0xFFE9DFC8), Offset(-w, fy - 28f * k), Size(3 * w, 6f * k))
             drawRect(Color(0xFFE9DFC8), Offset(-w, fy - 6f * k), Size(3 * w, 6f * k))
             drawRect(Brush.verticalGradient(listOf(Color(0x47FFF0C8), Color(0x00FFF0C8)), startY = hz, endY = hz + h * 0.2f), Offset(-w, hz), Size(3 * w, h * 0.2f))
+            }
         }
     }
     drawRect(Brush.verticalGradient(listOf(Color(0x0D000000), Color(0x1F000000), Color(0x73000000)), startY = 0f, endY = h)) // keeps the gold skeleton the brightest thing
 }
 
 /** Draws the [scene] (the location a plank happens in) steered by [view]. New locations get a branch here. */
-fun DrawScope.drawScene(scene: Scene, view: WorldView, nowSec: Float) = when (scene) {
-    Scene.FARM -> drawFieldWorld(view, nowSec)
+fun DrawScope.drawScene(scene: Scene, view: WorldView, nowSec: Float, skyOnly: Boolean = false) = when (scene) {
+    Scene.FARM -> drawFieldWorld(view, nowSec, skyOnly)
 }
 
 /** The scene behind everything, shown as the camera clears away. */
 @Composable
-fun SceneWorld(scene: Scene, view: () -> WorldView, nowSec: () -> Float, modifier: Modifier = Modifier) {
-    Canvas(modifier) { drawScene(scene, view(), nowSec()) }
+fun SceneWorld(scene: Scene, view: () -> WorldView, nowSec: () -> Float, modifier: Modifier = Modifier, skyOnly: () -> Boolean = { false }) {
+    Canvas(modifier) { drawScene(scene, view(), nowSec(), skyOnly()) }
 }
 
 /**
@@ -249,11 +264,13 @@ fun SceneWorld(scene: Scene, view: () -> WorldView, nowSec: () -> Float, modifie
 @Composable
 fun StartSequenceLayers(
     progress: Float, view: () -> WorldView, nowSec: () -> Float, modifier: Modifier = Modifier, scene: Scene = Scene.FARM, positionAlpha: Float = 1f,
+    /** True while the 3D world draws the ground and the farm: the field is then only the sky behind it. */
+    skyOnly: () -> Boolean = { false },
     camera: @Composable (Modifier) -> Unit, pose: @Composable (avatar: Float) -> Unit,
 ) {
     val s = StartStages(progress)
     Box(modifier.background(Color.Black)) {
-        if (s.worldAlpha > 0f) SceneWorld(scene, view, nowSec, Modifier.fillMaxSize().graphicsLayer { alpha = s.worldAlpha })
+        if (s.worldAlpha > 0f) SceneWorld(scene, view, nowSec, Modifier.fillMaxSize().graphicsLayer { alpha = s.worldAlpha }, skyOnly)
         // one call site, always: moving the camera between two places would rebuild it and restart the camera mid-start
         camera(Modifier.fillMaxSize().graphicsLayer { scaleX = s.cameraScale; scaleY = s.cameraScale; alpha = s.cameraAlpha })
         if (s.overlayAlpha * positionAlpha > 0.01f) PositionOverlay(s.found, nowSec, Modifier.fillMaxSize().graphicsLayer { alpha = s.overlayAlpha * positionAlpha })

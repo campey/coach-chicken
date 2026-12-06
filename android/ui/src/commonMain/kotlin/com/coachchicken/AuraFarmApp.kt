@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.SessionRecord
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
 /** The daily reminders as the platform keeps them (Android: AlarmManager and preferences; iOS: local notifications). */
@@ -60,7 +62,17 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
             val clipboard = LocalClipboardManager.current
             val uriHandler = LocalUriHandler.current
             val onStartSession = { host.requestCamera { granted -> coach.openSession(camera = granted) } }
-            val copyLog: (() -> Unit)? = if (coach.hasPoseLog()) ({ clipboard.setText(AnnotatedString(coach.poseLogText())) }) else null
+            val saveText = rememberTextFileSaver()
+            val shareScope = rememberCoroutineScope()
+            // the pose log is saved as a file to attach (a pasted log is hundreds of kilobytes of chat); the clipboard keeps a copy too
+            val copyLog: (() -> Unit)? = if (coach.hasPoseLog()) ({
+                val text = coach.poseLogText()
+                clipboard.setText(AnnotatedString(text))
+                shareScope.launch {
+                    val at = saveText(coach.poseLogFileName(Clock.System.now().toString()), text)
+                    host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log; it's on the clipboard")
+                }
+            }) else null
             var lore by rememberSaveable { mutableStateOf(false) }
             var showReminders by rememberSaveable { mutableStateOf(false) }
             val reminders = host.reminders
@@ -95,7 +107,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
             }
             val day = state.day
             if (lore) {
-                LoreScreen { lore = false }
+                LoreScreen(coach.appVersion) { lore = false }
             } else if (day != null) {
                 DayScreen(day, coach::closeDay)
             } else when (state.phase) {

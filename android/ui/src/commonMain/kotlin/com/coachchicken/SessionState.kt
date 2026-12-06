@@ -51,6 +51,8 @@ data class DayView(val date: LocalDate, val cards: List<CardData>)
 
 data class UiState(
     val phase: Phase = Phase.HOME,
+    /** The player isn't tracked well enough to draw (core's TrackingWatch): the session shows the camera's picture until they are. */
+    val trackingLost: Boolean = false,
     /** Plank time so far (while PLANKING) or the length of the plank just finished (DONE). */
     val elapsedMs: Long = 0,
     val goalMs: Long = PlankTimeline.DEFAULT_DURATION_MS,

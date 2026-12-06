@@ -14,6 +14,7 @@ The app stores two things in its private storage (`filesDir`):
 | `planks/<start time in epoch ms>.txt` | The replay of one plank (see below). Written when a plank ends. |
 
 The pose log (below) is **not** stored: it lives in memory, is cleared when a camera session opens, and is gone if the app dies.
+Saving it writes `aura-farm-pose-log-<version>-<time>.txt` to the phone's **Downloads/Aura Farm** (iPhone: the app's Documents).
 
 ## Session history: `sessions.csv`
 
@@ -59,6 +60,12 @@ Row columns:
 
 Frames with no body store no joints (whatever the model guessed was noise).
 
+Since 0.7.0-3d.8 a row may carry **88 more values**: the 3D points, so the card can replay the plank with the 3D character. First
+x, y for the left and right foot (in the picture, as above), then for each of the 19 joints and the two feet (21) the detector's
+world x, y, z (metres, hips at the origin, y down, as MediaPipe gives them) and the joint's visibility (0..1; the 3D character
+mistrusts joints under 0.5). Optional: rows without them (every recording before 3d.8, and frames with no body) replay in 2D,
+and readers take a row with 42, 4 + 38 or 4 + 38 + 88 cells.
+
 ## Backup: `aura-farm-backup-<date>.zip`
 
 A plain zip made through the system file picker: `sessions.csv`, `planks/<ms>.txt` (one per replay), and `about.txt` (a short note
@@ -74,7 +81,9 @@ for compression: ordinary deflated entries that any zip tool opens. It reads eve
 
 ## The pose log
 
-The **Copy log** button puts this on the clipboard. It is how the form checks are tuned from real planks, and how most bugs on
+The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm and puts it on the
+clipboard too. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
+searched in part. (It was a share sheet first, but that only reaches the Claude app's chat, not Claude Code.) It is how the form checks are tuned from real planks, and how most bugs on
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
@@ -82,10 +91,14 @@ the phone are diagnosed. It holds the last 1000 lines.
 # camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
 11720,READY,PERFECT,0.17,0.02,0.35,1.333,R,A,0.3,170.7,161.0,0.49,0.08,0.74,0.909,0.584,...
 # 13469 PLANK_START
-# 13587 VIEW rot=1 up_dev=0,96,0,00,0,29 screen_up=-0,00,0,96 yaw=0 pitch=0(abs -17) roll=0
+# 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
 ```
 
-Each data row is one frame (about 4 a second) and is **raw camera output** (not mirrored). The columns:
+`VIEW` lines are the phone's orientation, twice a second: `up_dev` is gravity's "up" in the phone's axes and `screen_up` the same in
+the screen's (x right, y up, z out of the screen). Older logs printed `screen_up` without z, and on phones whose language
+writes decimal commas the numbers ran together (`0,96,0,00`); they are always written with points now.
+
+Each data row is one frame (about 8 a second; 4 before the 3D character) and is **raw camera output** (not mirrored). The columns:
 
 | Column | Meaning |
 |---|---|
@@ -101,12 +114,16 @@ Each data row is one frame (about 4 a second) and is **raw camera output** (not 
 | `min_vis` | The lowest MediaPipe visibility among the joints used. |
 | `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
+| `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
+| `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
+| `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
 
 Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
-and with which display rotation) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
-on the screen, and the yaw, pitch and roll the scene is using; commas in these numbers are decimal commas in the app's locale).
+and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's
+long and short sides) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
+on the screen, and the yaw, pitch and roll the scene is using; decimal points always, though older logs used the phone's locale).
 
 ## Compatibility
 

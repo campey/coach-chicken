@@ -24,7 +24,7 @@ These change what gets built, and only the maintainer can make them:
 |---|---|
 | Walk the [device checklist](DEVICE-CHECKLIST.md) and confirm the open item: **which way the scene pans** when the phone turns (never confirmed on a device). Fix the yaw sign if it is backwards. | S |
 | Collect pose logs from a few people and body types, and check the **150° thigh-line limit** holds on a good plank (it is tuned on three runs of one person). | S, ongoing |
-| Remove or hide the `y p r` readout (decision 5). Keep the `VIEW` lines in the pose log. | S |
+| Remove or hide the `y p r` readout and the 3D view's camera corners (decision 5). Keep the `VIEW` lines in the pose log. | S |
 | **CI on every pull request**: run `:core:test` and the screenshot tests. Today tests run only when a release is built, so a broken change is found late. | S |
 | Make the release workflow use `docs/release-notes/vX.Y.Z.md` as the release body, so notes live in the repository and not in a hand-edit of the release page. | S |
 | Update the published **v0.6.0 release page** with the real notes: it still has the generic text and no upgrade steps, and the package change needs them. The text is drafted in [release-notes/v0.6.0.md](release-notes/v0.6.0.md). | S |
@@ -38,6 +38,15 @@ portrait, the card and the calendar, so regressions like the win-beat crash are 
 a fast one on the JVM (Compose UI test with Robolectric, no emulator) run on every build, and an emulator one on GitHub for releases. Needs:
 a test-only way to feed recorded frames into `CoachViewModel.onPose`; and, for the emulator tier, **an x86_64 build**, because the app is arm64
 only today and GitHub's emulators are x86. (A development machine without hardware virtualisation cannot run an emulator at all.) **L.**
+
+**The 3D character, then better pose modelling** ([#14](https://github.com/campey/coach-chicken/issues/14), then
+[#16](https://github.com/campey/coach-chicken/issues/16)). #14 puts a rigged character in place of the bones, made believable by
+cheats that use what we know about a plank: the floor found from the elbows and toes, feet past the picture's edge rebuilt along the
+legs, forearms flat, fists, toes on the floor (see [CHARACTERS.md](CHARACTERS.md)). #16 is the parent for doing better than raw
+landmarks: a small learned pose prior to complete hidden and out-of-frame joints (extrapolation), fitting the skeleton to the
+points with bone lengths, contacts and smoothness (error minimisation), wiring in the existing temporal clean-up, correcting the
+close camera's perspective with the logged field of view, and a consented capture set with metrics to measure it all. The base for
+cosmetics. **L** each.
 
 **A second exercise and the switcher.** The mode strip and the ghost template are ready; the rest is plank-only. Doing it properly means:
 move grading, the timeline and the target onto `Exercise`; add `exercise=` to the recording header and show it on the card; make the mode

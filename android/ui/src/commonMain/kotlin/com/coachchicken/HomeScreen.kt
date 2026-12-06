@@ -1,5 +1,7 @@
 package com.coachchicken
 
+import com.coachchicken.core.streakMessage
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -111,7 +113,7 @@ fun HomeScreen(
                         fun go(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
                         HudMenuPanel(
                             listOf(
-                                MenuEntry(MenuIcon.LOG, "Copy pose log", onCopyLog != null, go { onCopyLog?.invoke() }),
+                                MenuEntry(MenuIcon.LOG, "Save pose log", onCopyLog != null, go { onCopyLog?.invoke() }),
                                 MenuEntry(MenuIcon.BELL, "Daily reminder", onClick = go(onReminders)),
                                 MenuEntry(MenuIcon.BACKUP, "Back up data", onClick = go(onBackup)),
                                 MenuEntry(MenuIcon.RESTORE, "Restore data", onClick = go(onRestore)),
@@ -152,11 +154,14 @@ fun HomeScreen(
             // the big call to action, or the affirmation once it's done
             HudTile(Modifier.fillMaxWidth(), edge = if (done) StreakGold else HudCyan, lean = 18.dp) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val message = streakMessage(state.streak) // a milestone day (issue #20) gets the bigger, gold shout-out
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(if (done) "✅" else "⏱️", fontSize = 34.sp) // a check when it's done, a stopwatch when a plank is due
+                        Text(message.icon, fontSize = if (message.milestone) 40.sp else 34.sp)
                         Text(
-                            if (done) "Today's plank is done. Streak extended!" else "Do a plank today to extend your streak!",
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = Color.White,
+                            message.text,
+                            style = if (message.milestone) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                            fontWeight = if (message.milestone) FontWeight.Black else FontWeight.ExtraBold, fontStyle = FontStyle.Italic,
+                            color = if (message.milestone) StreakGold else Color.White,
                         )
                     }
                     if (done) HudButton("Another session", onStartSession, Modifier.fillMaxWidth(), HudStyle.SECONDARY, height = 52.dp)

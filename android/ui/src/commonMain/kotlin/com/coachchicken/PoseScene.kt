@@ -3,6 +3,11 @@ package com.coachchicken
 import com.coachchicken.core.Exercise
 import com.coachchicken.core.Exercises
 import com.coachchicken.core.PoseIdx
+import com.coachchicken.core.HumanJoint
+import com.coachchicken.core.Vec3
+import com.coachchicken.core.overlayPin
+import com.coachchicken.core.OVERLAY_PINS
+import com.coachchicken.core.OVERLAY_SNAP_EXTRA
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.runtime.mutableFloatStateOf
@@ -19,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -45,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.coachchicken.core.CharacterFrame
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PlankTolerances
@@ -64,9 +73,9 @@ import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.sin
 
-private val Gold = Color(0xFFFFB300)       // a perfect plank, with its aura
-private val Yellow = Color(0xFFFFF176)     // within tolerance: still a plank
-private val Grey = Color(0xFF9E9E9E)        // not a plank
+internal val Gold = Color(0xFFFFB300)       // a perfect plank, with its aura
+internal val Yellow = Color(0xFFFFF176)     // within tolerance: still a plank
+internal val Grey = Color(0xFF9E9E9E)        // not a plank
 private val Green = Color(0xFF43A047)      // the goal zone
 val Scrim = Color(0xB3000000)
 
@@ -194,13 +203,19 @@ fun PoseOverlay(
     exercise: Exercise = Exercises.PLANK, templateAlpha: Float = 0f,
 ) {
     val sparkling = (pose?.aura ?: 0f) > 0.12f
+    val in3d = drawsCharacter && avatar > 0.01f // the 3D world is up: the zone and dots are drawn over it, through its camera
     var clockMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(sparkling) {
-        while (sparkling) withFrameNanos { clockMs = it / 1_000_000 } // only animates while there is something to animate
+    LaunchedEffect(sparkling, in3d) {
+        // only animates while there is something to animate (or a 3D camera to follow)
+        while (sparkling || in3d) withFrameNanos { clockMs = it / 1_000_000 }
     }
+    // the 3D camera of the last frame drawn (fitted, and as drawn): the zone and dots go over the 3D view through it
+    val cameras = remember { arrayOfNulls<CharacterFrame>(2) }
+    val drawnJoints = remember { arrayOf<Map<HumanJoint, Vec3>>(emptyMap()) }
     // which way the player faces, as it appears on screen: the ghost turns to match once a body has been seen
     val facingRight = remember { booleanArrayOf(false) }
-    Canvas(modifier) {
+    BoxWithConstraints(modifier) {
+    Canvas(Modifier.matchParentSize()) {
         val aspect = pose?.aspect ?: (4f / 3f)
         val viewAspect = size.width / size.height
         // the whole camera frame, like the live preview; the avatar lives inside this same frame, so the corner marks
@@ -231,8 +246,103 @@ fun PoseOverlay(
                 translate(-v.yaw * pxDegX * avatar, v.pitch * pxDegY * avatar)
             }
         }) {
-            if (avatar > 0f) drawGroundShadow(pose, avatar, ::at)
-            drawPoseScene(pose, clockMs, heightPx = h) { x, y -> at(x, y) }
+            if (avatar > 0f && !drawsCharacter) drawGroundShadow(pose, avatar, ::at) // the 3D character lays its own on the floor
+            // over the camera's picture: the 2D skeleton, dots and zone, as ever (the 3D view is hidden there); in the 3D world they
+            // are drawn over it instead (below)
+            if (!in3d) drawPoseScene(pose, clockMs, heightPx = h, bones = true) { x, y -> at(x, y) }
+        }
+    }
+    if (drawsCharacter) {
+        // the 3D player, over the whole overlay (not just the camera frame's box, so legs past the picture's edge still show), its
+        // camera fitted to the picture as the Canvas above lays the frame out, and moving with it. Always composed, and hidden while
+        // no body is seen: leaving the composition would tear down the renderer and reload the model
+        val seen = pose != null && pose.grade != PlankGrade.NO_BODY
+        val aspect = pose?.aspect ?: (4f / 3f)
+        CharacterPlayer(
+            if (seen) pose!!.landmarks else emptyList(), aspect, { view().up }, front = mirror,
+            tint = when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
+            orbit = { avatar.coerceIn(0f, 1f) }, // the camera drifts around the player once they're in the field
+            planking = pose?.grade == PlankGrade.PERFECT || pose?.grade == PlankGrade.OK,
+            pictureView = {
+                // the overlay's edges in picture units: the frame is fh tall, fw wide, pinned left until the scene centres it; the
+                // front camera's preview is mirrored (by the layer below), so the frame's place is mirrored too
+                val wPx = constraints.maxWidth.toFloat(); val hPx = constraints.maxHeight.toFloat()
+                val wide = wPx / hPx > aspect
+                val fh = if (wide) hPx else wPx / aspect; val fw = fh * aspect
+                val ox = (wPx - fw) / 2 * avatar.coerceIn(0f, 1f)
+                val left = if (mirror) wPx - ox - fw else ox
+                floatArrayOf(-left / fh, (wPx - left) / fh, 0f, hPx / fh)
+            },
+            // the phone's turn moves the 3D world through its camera, not by sliding the view: it fills the screen, and slid it showed
+            // its edge (a panel down the left, 6 Dec)
+            pan = { val v = view(); val k = avatar.coerceIn(0f, 1f); floatArrayOf(v.yaw * k, v.pitch * k, v.roll * k) },
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    // only in the field: over the camera's picture (finding you, or found again after losing you) its ground would
+                    // cover the viewfinder
+                    alpha = if (seen) (avatar / 0.3f).coerceIn(0f, 1f) else 0f
+                    if (mirror) scaleX = -1f // the preview is mirrored for the front camera; the detector's picture isn't
+                },
+            onCamera = { fit, camera, drawn -> cameras[0] = fit; cameras[1] = camera; drawnJoints[0] = drawn },
+        )
+        // the goal zone and form dots over the 3D view: each picture point carried onto the body's plane through the fitted camera,
+        // then seen through the drifting, turning one, then pinned to the skeleton as drawn (overlayPin): the dots on its joints, the
+        // zone turned, scaled and shifted with them
+        Canvas(Modifier.matchParentSize().graphicsLayer { alpha = if (seen) (avatar / 0.3f).coerceIn(0f, 1f) else 0f }) {
+            clockMs.let { } // redrawn every frame the camera moves
+            val fit = cameras[0]; val camera = cameras[1]
+            if (!in3d || pose == null || fit == null || camera == null || pose.grade == PlankGrade.NO_BODY) return@Canvas
+            val wPx = size.width; val hPx = size.height
+            val wide = wPx / hPx > aspect
+            val fh = if (wide) hPx else wPx / aspect; val fw = fh * aspect
+            val oxv = (wPx - fw) / 2 * avatar.coerceIn(0f, 1f)
+            val left = if (mirror) wPx - oxv - fw else oxv
+            val pv = doubleArrayOf((-left / fh).toDouble(), ((wPx - left) / fh).toDouble(), 0.0, (hPx / fh).toDouble())
+            fun through(x: Float, y: Float): Offset {
+                val p = camera.project(fit.pictureToWorld(x.toDouble() * aspect, y.toDouble(), pv)) ?: return Offset(-1e4f, -1e4f)
+                val sx = (p[0] * wPx).toFloat()
+                return Offset(if (mirror) wPx - sx else sx, (p[1] * hPx).toFloat())
+            }
+            fun drawnAt(j: HumanJoint): Offset? = drawnJoints[0][j]?.let { camera.project(it) }?.let {
+                val sx = (it[0] * wPx).toFloat()
+                Offset(if (mirror) wPx - sx else sx, (it[1] * hPx).toFloat())
+            }
+            val lms = pose.landmarks
+            val pin = overlayPin(lms, { x, y -> through(x, y).let { doubleArrayOf(it.x.toDouble(), it.y.toDouble()) } },
+                { j -> drawnAt(j)?.let { doubleArrayOf(it.x.toDouble(), it.y.toDouble()) } })
+            val snapped = (OVERLAY_PINS + OVERLAY_SNAP_EXTRA).mapNotNull { (i, j) -> lms.getOrNull(i)?.let { l -> drawnAt(j)?.let { Triple(l.x, l.y, it) } } }
+            drawPoseScene(pose, clockMs, heightPx = fh, bones = false) { x, y ->
+                snapped.firstOrNull { it.first == x && it.second == y }?.third // a joint's dot on the joint as drawn
+                    ?: through(x, y).let { o -> pin?.apply(o.x.toDouble(), o.y.toDouble())?.let { Offset(it[0].toFloat(), it[1].toFloat()) } ?: o }
+            }
+            // what the phone's camera sees: its picture's corners on the plane through the player's middle, through the 3D camera
+            val middle = drawnJoints[0][HumanJoint.HIPS]
+            if (middle != null) drawCameraCorners(fit.pictureCorners(aspect.toDouble(), pv, middle).map { c ->
+                camera.project(c)?.let { val sx = (it[0] * wPx).toFloat(); Offset(if (mirror) wPx - sx else sx, (it[1] * hPx).toFloat()) }
+            })
+        }
+    }
+    }
+}
+
+/**
+ * The phone camera's frame as the 3D camera sees it (a development aid, with the y p r readout): an L at each of [corners] (top
+ * left, top right, bottom right, bottom left, on screen; null where one is behind the camera) along the edges to its neighbours,
+ * and a faint line between them. When the 3D camera hasn't drifted or pulled back, they sit on the green viewfinder corners.
+ */
+fun DrawScope.drawCameraCorners(corners: List<Offset?>) {
+    if (corners.size != 4) return
+    val ink = Color(0xFFE0F7FA)
+    val arm = 40.dp.toPx()
+    for (i in 0 until 4) {
+        val c = corners[i] ?: continue
+        for (n in listOf(corners[(i + 1) % 4], corners[(i + 3) % 4])) {
+            n ?: continue
+            val d = n - c
+            val len = d.getDistance().takeIf { it > 1f } ?: continue
+            drawLine(ink.copy(alpha = 0.35f), c, n, 1.dp.toPx())
+            drawLine(ink, c, c + d * (minOf(arm, len * 0.2f) / len), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }
@@ -261,6 +371,8 @@ fun DrawScope.drawGroundShadow(pose: PoseUi, avatar: Float, at: (Float, Float) -
  */
 fun DrawScope.drawPoseScene(
     pose: PoseUi, nowMs: Long, baseColor: Color? = null, heightPx: Float = size.height, yaw: Float = 0f, pitch: Float = 0f,
+    /** False where the 3D character is the player (issue #14): then only the zone, form dots and hip marker are drawn. */
+    bones: Boolean = true,
     map: (Float, Float) -> Offset,
 ) {
         fun at(x: Float, y: Float) = map(x, y)
@@ -299,7 +411,7 @@ fun DrawScope.drawPoseScene(
         }
         val visibleBones = BONES.filter { (a, b) -> visible(a) && visible(b) }.map { (a, b) -> at(lms[a]) to at(lms[b]) }
 
-        if (pose.aura > 0.02f) { // the cheesy part: a pulsing gold glow, bigger the longer the form is held
+        if (bones && pose.aura > 0.02f) { // the cheesy part: a pulsing gold glow, bigger the longer the form is held
             val pulse = 0.88f + 0.12f * sin(nowMs / 1200.0 * 2 * PI).toFloat()
             val power = pose.aura * pulse
             val grow = 1f + 1.2f * pose.streak
@@ -326,7 +438,7 @@ fun DrawScope.drawPoseScene(
         }
 
         val palette = BonePalette(ink = Ink, fill = base, shine = Color.White)
-        drawBoneSkeleton(lms, { at(it) }, pose.judgedSide, palette, yaw, pitch)
+        if (bones) drawBoneSkeleton(lms, { at(it) }, pose.judgedSide, palette, yaw, pitch)
         drawFormDots(pose) { at(it) }
         if (pose.hipInZone == true) {
             val judgedHip = if (pose.judgedSide == 'L') 23 else 24

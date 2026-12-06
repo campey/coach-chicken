@@ -8,13 +8,17 @@ final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
 
+    /// Told the screen's orientation at every layout, so the detector's frames turn with it (see PoseCamera.turn).
+    var onOrientation: ((UIInterfaceOrientation) -> Void)?
+
     /// Keeps the preview upright for the way the screen is turned (the session is locked to landscape).
     override func layoutSubviews() {
         super.layoutSubviews()
-        if let orientation = window?.windowScene?.interfaceOrientation, let connection = previewLayer.connection,
-           connection.isVideoOrientationSupported {
+        guard let orientation = window?.windowScene?.interfaceOrientation else { return }
+        if let connection = previewLayer.connection, connection.isVideoOrientationSupported {
             connection.videoOrientation = AVCaptureVideoOrientation(interface: orientation)
         }
+        onOrientation?(orientation)
     }
 }
 
@@ -33,8 +37,13 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         let view = PreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspect
-        interface = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.interfaceOrientation }.first ?? .landscapeRight
+        let now = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.interfaceOrientation }.first ?? .landscapeRight
+        // The screen turns to landscape just after the session opens, so the orientation read here is often still portrait.
+        // Taken only once, the detector got portrait frames under a landscape screen: a person standing looked to it like one
+        // lying down (graded a plank), and the skeleton was drawn sideways outside the picture (a tester's report, Dec 2026).
+        view.onOrientation = { [weak self] orientation in self?.queue.async { self?.turn(to: orientation) } }
         queue.async {
+            self.interface = now
             self.sink = sink
             self.configure(front: front)
             self.session.startRunning()
@@ -79,6 +88,15 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         session.commitConfiguration()
     }
 
+    /// Turns the detector's frames to the screen's [orientation] when it changes (on the session queue).
+    private func turn(to orientation: UIInterfaceOrientation) {
+        guard orientation != interface else { return }
+        interface = orientation
+        if let connection = output.connection(with: .video), connection.isVideoOrientationSupported {
+            connection.videoOrientation = AVCaptureVideoOrientation(interface: orientation)
+        }
+    }
+
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let sink = sink, let landmarker = landmarker, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
               let image = try? MPImage(sampleBuffer: sampleBuffer) else { return }
@@ -88,8 +106,12 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         let aspect = Float(CVPixelBufferGetWidth(pixels)) / Float(CVPixelBufferGetHeight(pixels))
         guard let result = try? landmarker.detect(videoFrame: image, timestampInMilliseconds: timestamp) else { return }
         // CoreLandmark is the shared Kotlin Landmark (core module); MediaPipe has its own Landmark type
+        let world = result.worldLandmarks.first // 3D, metres, for the rigged character
         let landmarks: [CoreLandmark]? = result.landmarks.first.map { pose in
-            pose.map { CoreLandmark(x: $0.x, y: $0.y, visibility: $0.visibility?.floatValue ?? 0, presence: $0.presence?.floatValue ?? 0) }
+            pose.enumerated().map { i, l in
+                let w: CoreVec3? = world.flatMap { i < $0.count ? CoreVec3(x: Double($0[i].x), y: Double($0[i].y), z: Double($0[i].z)) : nil }
+                return CoreLandmark(x: l.x, y: l.y, visibility: l.visibility?.floatValue ?? 0, presence: l.presence?.floatValue ?? 0, world: w)
+            }
         }
         sink.deliver(landmarks: landmarks, aspect: aspect)
     }

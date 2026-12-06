@@ -21,9 +21,23 @@ expect fun PlatformBackHandler(onBack: () -> Unit)
 @Composable
 expect fun KeepScreenOn(on: Boolean)
 
+/**
+ * In a debug build, saves a screenshot of the whole screen (3D view included) to the phone's pictures, named with [label]; does
+ * nothing in a release build or where it isn't built yet (iOS). For the plank's debug shots (core's DEBUG_SHOT_SECONDS).
+ */
+@Composable
+expect fun rememberDebugScreenshot(): (label: String) -> Unit
+
 /** A function that opens the share sheet with a picture of the card and a line of text. */
 @Composable
 expect fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit
+
+/**
+ * A function that saves [text] as a file called fileName where it can be picked up whole (the pose log, to attach to a Claude
+ * Code chat: the share sheet only reaches the Claude app's chat) and returns where it went, or null if it couldn't.
+ */
+@Composable
+expect fun rememberTextFileSaver(): suspend (fileName: String, text: String) -> String?
 
 /** Live phone orientation, steering the field behind the skeleton. See [WorldView]. */
 @Composable

@@ -272,4 +272,35 @@ class CatRunReplayTest {
         assertTrue(paused in 38_000..39_500, "paused at $paused")
         assertTrue(resumed - paused < 2_000, "resumed ${resumed - paused} ms after pausing")
     }
+
+    // --- counting -------------------------------------------------------------------------
+
+    /**
+     * Two drops to the floor near the end of a real plank (6 Dec, app 0.7.0-3d.12, front camera): the graded readings from the
+     * pose log, OK and PERFECT both reading PLANK. Each was shorter than the 3 s grace, so the plank carried on, and the clock used to
+     * count them; now the lapses (from the last plank frame to recovering) are left out.
+     */
+    @Test fun dropsToTheFloorTheyCameBackFromDontCount() {
+        val t = PlankTracker()
+        var now = 8000L
+        while (now < 62477) { t.update(now, PLANK); now += 140 }
+        val log = listOf(62477 to PLANK, 62623 to PLANK, 62757 to PLANK, 62913 to PLANK, 63083 to NOT_PLANK, 63232 to NOT_PLANK,
+            63363 to NOT_PLANK, 63512 to NOT_PLANK, 63659 to NOT_PLANK, 63815 to NOT_PLANK, 63952 to PLANK, 64129 to PLANK, 64299 to PLANK,
+            64444 to PLANK, 64658 to PLANK) + (64829..66833 step 150).map { it to PLANK } + listOf(67029 to PLANK, 67154 to NOT_PLANK,
+            67286 to NOT_PLANK, 67456 to NOT_PLANK, 67606 to NOT_PLANK, 67739 to NOT_PLANK, 67908 to NOT_PLANK, 68039 to NOT_PLANK,
+            68204 to NOT_PLANK, 68371 to PLANK) + (68543..70000 step 150).map { it to PLANK }
+        val events = log.mapNotNull { (ms, r) -> t.update(ms.toLong(), r) }
+        assertTrue(Event.ENDED !in events && Event.PAUSED !in events, "$events")
+        assertTrue(t.uncountedMs in 3000L..3800L, "uncounted ${t.uncountedMs}") // 62913-64299 and 67029-69045 in the log's own filter
+        assertEquals(70000L - 8000 - t.uncountedMs, t.countedMs(70000, 8000))
+    }
+
+    @Test fun theClockHoldsDuringALapse() {
+        val t = PlankTracker()
+        for (ms in 0L..3000L step 100) t.update(ms, PLANK)
+        for (ms in 3100L..4000L step 100) t.update(ms, NOT_PLANK)
+        val lapse = t.lapseMs(4000)
+        assertTrue(lapse > 0)
+        assertEquals(4000L - 1000 - lapse, t.countedMs(4000, 1000)) // held from the last plank frame
+    }
 }

@@ -98,7 +98,9 @@ camera is gone.
 
 ### The scene follows the phone
 
-`rememberWorldView` reads the rotation vector sensor. **Yaw** (turning) is relative to where the session opened and limited to ±60°;
+`rememberWorldView` reads the game rotation vector sensor (no compass; the compass-corrected one jumped 32° in its first second
+with the phone lying still, and the view panned the player off the screen), falling back to the rotation vector where a phone has
+no game sensor; the pose log's `VIEW_SENSOR` line says which. **Yaw** (turning) is relative to where the session opened and limited to ±60°;
 **pitch** is relative to how the phone was propped (a propped phone leans back, so absolute pitch would push the horizon off
 screen) and limited to ±20°; **roll** comes from where gravity points on the screen and is limited to ±20°. The mapping from the
 sensor's axes to the screen's depends on the display rotation, and the two landscape directions are different, so it is spelled out

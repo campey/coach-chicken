@@ -37,13 +37,39 @@ class ScreenshotTest {
         }
     }
 
+    /** A lost streak (issue #17): 0 days, nothing today, a plank most other days; the card invites a new streak. */
+    @Test fun homeLostStreak() {
+        val today = LocalDate(2026, 12, 6)
+        val cal = buildCalendar(today, (2..20).associate { today.minus(it, DateTimeUnit.DAY) to listOf(LocalTime(8, 30)) })
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { HomeScreen(UiState(calendar = cal, streak = Streak(0, false)), {}, null) {} }
+            }
+        }
+    }
+
+    /** Streak days today (issue #20): day one starts the streak, day 42 is a lore milestone (the longest line), day 4 an ordinary day. */
+    @Test fun homeStreakDayOne() = homeOnStreakDay(1)
+    @Test fun homeStreakMilestone() = homeOnStreakDay(42)
+    @Test fun homeStreakOrdinaryDay() = homeOnStreakDay(4)
+
+    private fun homeOnStreakDay(days: Int) {
+        val today = LocalDate(2026, 12, 6)
+        val cal = buildCalendar(today, (0 until days).associate { today.minus(it, DateTimeUnit.DAY) to listOf(LocalTime(8, 30)) })
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { HomeScreen(UiState(calendar = cal, streak = Streak(days, true)), {}, null) {} }
+            }
+        }
+    }
+
     /** The home menu panel (the popup around it cannot be rendered headless): every row with its icon, and the pose-log row disabled. */
     @Test fun homeMenu() {
         paparazzi.snapshot {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B1230)).padding(16.dp)) {
                 HudMenuPanel(
                     listOf(
-                        MenuEntry(MenuIcon.LOG, "Copy pose log", false) {},
+                        MenuEntry(MenuIcon.LOG, "Save pose log", false) {},
                         MenuEntry(MenuIcon.BELL, "Daily reminder") {},
                         MenuEntry(MenuIcon.BACKUP, "Back up data") {},
                         MenuEntry(MenuIcon.RESTORE, "Restore data") {},
@@ -56,7 +82,7 @@ class ScreenshotTest {
     }
 
     @Test fun lore() {
-        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { LoreScreen {} } } }
+        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { LoreScreen("0.7.0") {} } } }
     }
 
     private fun card(): CardData {
@@ -67,6 +93,25 @@ class ScreenshotTest {
 
     @Test fun plankCard() {
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(card()) } } } }
+    }
+
+    /**
+     * A card from a plank that kept its 3D points: it replays with the 3D character, which a screenshot can't draw (no GPU), so
+     * this shows the field with the zone and dots but no 2D skeleton or shadow, and checks the 3D path composes.
+     */
+    @Test fun plankCard3d() {
+        val base = card()
+        val rec = base.recording!!
+        val frames = rec.frames.map { fr ->
+            val j = fr.joints ?: return@map fr
+            val lms = MutableList(com.coachchicken.core.PoseIdx.COUNT) { com.coachchicken.core.Landmark(0f, 0f, 0f) }
+            com.coachchicken.core.PoseLog.LOGGED.forEachIndexed { q, idx ->
+                if (!j[2 * q].isNaN()) lms[idx] = com.coachchicken.core.Landmark(j[2 * q], j[2 * q + 1], 0.9f, world = com.coachchicken.core.Vec3(j[2 * q] * 1.33, j[2 * q + 1].toDouble(), 0.0))
+            }
+            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipDeg, fr.joints, com.coachchicken.core.worldOf(lms))
+        }
+        val rec3d = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene)
+        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(base.copy(recording = rec3d)) } } } }
     }
 
     /** The first frame of the win beat has the egg at scale 0; that used to crash on a zero-radius gradient. */
@@ -84,6 +129,20 @@ class ScreenshotTest {
     }
 
     /** The win beat's banner once it has slid in, over the field. */
+    // the phone camera's frame through the 3D camera: drifted (a skewed frame), one corner behind the camera, and none (no body)
+    @Test fun cameraCorners() {
+        val o = androidx.compose.ui.geometry.Offset(0f, 0f)
+        listOf(
+            "drifted" to listOf(o.copy(300f, 120f), o.copy(1500f, 200f), o.copy(1400f, 780f), o.copy(380f, 900f)),
+            "behind" to listOf(o.copy(300f, 120f), null, o.copy(1400f, 780f), o.copy(380f, 900f)),
+            "none" to emptyList(),
+        ).forEach { (name, corners) ->
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4E8A3A))) { drawCameraCorners(corners) }
+            }
+        }
+    }
+
     @Test fun winBanner() {
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

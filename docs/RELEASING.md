@@ -123,6 +123,8 @@ Without them the workflow says so and stops (it doesn't fail). Keep the `.p8` in
 
 After an upload Apple processes the build for a few minutes. Then, in App Store Connect, TestFlight: add testers (internal testers
 see it at once; external testers need Apple's quick beta review the first time). Testers install the **TestFlight** app and accept.
+Anyone can join through the **public link**, https://testflight.apple.com/join/wnNdTvkX (in the README and the release notes);
+a new build can need Apple's beta review before the link offers it.
 
 ## If something goes wrong
 

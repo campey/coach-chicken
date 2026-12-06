@@ -14,6 +14,8 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.useContents
 import com.coachchicken.core.formatFixed
+import com.coachchicken.core.Vec3
+import com.coachchicken.core.screenUpFromDevice
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -29,6 +31,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
 import platform.Foundation.create
+import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
@@ -86,6 +89,18 @@ actual fun KeepScreenOn(on: Boolean) {
 @Composable
 actual fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit = remember { { picture, text -> share(picture, text) } }
 
+/** Into the app's Documents folder, the way IosPlatform writes its files. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+@Composable
+actual fun rememberTextFileSaver(): suspend (String, String) -> String? = remember {
+    { name, text ->
+        val docs = platform.Foundation.NSSearchPathForDirectoriesInDomains(platform.Foundation.NSDocumentDirectory, platform.Foundation.NSUserDomainMask, true).firstOrNull() as? String
+        val ok = docs != null && platform.Foundation.NSString.create(string = text)
+            .writeToFile("$docs/$name", atomically = true, encoding = platform.Foundation.NSUTF8StringEncoding, error = null)
+        if (ok) "the app's Documents/$name" else null
+    }
+}
+
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun share(picture: ImageBitmap, text: String) {
     val png = Image.makeFromBitmap(picture.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes ?: return
@@ -138,20 +153,22 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
             val pitch = (pitchAbs - p0).coerceIn(-20f, 20f)
             // "up" on the screen for the way the interface is turned (iOS landscapeRight = top of the phone to the left = Android ROTATION_90)
             val turned = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.interfaceOrientation
-            val (sx, sy) = when (turned) {
-                UIInterfaceOrientationLandscapeRight -> -uy to ux
-                UIInterfaceOrientationLandscapeLeft -> uy to -ux
-                UIInterfaceOrientationPortraitUpsideDown -> -ux to -uy
-                else -> ux to uy
+            val quarterTurns = when (turned) {
+                UIInterfaceOrientationLandscapeRight -> 1
+                UIInterfaceOrientationPortraitUpsideDown -> 2
+                UIInterfaceOrientationLandscapeLeft -> 3
+                else -> 0
             }
+            val screenUp = screenUpFromDevice(Vec3(ux.toDouble(), uy.toDouble(), uz.toDouble()), quarterTurns)
+            val sx = screenUp.x.toFloat(); val sy = screenUp.y.toFloat()
             val roll = (atan2(sx, sy) * 180.0 / PI).toFloat().coerceIn(-20f, 20f)
-            smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll))
-            if (smooth != state.value) state.value = smooth
+            smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll), screenUp)
+            state.value = state.value.updatedTo(smooth)
             if (dm.timestamp - lastLog > 0.5) {
                 lastLog = dm.timestamp
                 SessionDebug.sink?.invoke(
                     "VIEW ios turned=$turned up_dev=${formatFixed(ux.toDouble(), 2)},${formatFixed(uy.toDouble(), 2)},${formatFixed(uz.toDouble(), 2)} " +
-                        "screen_up=${formatFixed(sx.toDouble(), 2)},${formatFixed(sy.toDouble(), 2)} cols=$cols yaw=${formatFixed(smooth.yaw.toDouble(), 0)} " +
+                        "screen_up=${formatFixed(sx.toDouble(), 2)},${formatFixed(sy.toDouble(), 2)},${formatFixed(screenUp.z, 2)} cols=$cols yaw=${formatFixed(smooth.yaw.toDouble(), 0)} " +
                         "pitch=${formatFixed(smooth.pitch.toDouble(), 0)}(abs ${formatFixed(pitchAbs.toDouble(), 0)}) roll=${formatFixed(smooth.roll.toDouble(), 0)}",
                 )
             }
@@ -160,3 +177,6 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
     }
     return state
 }
+
+@Composable
+actual fun rememberDebugScreenshot(): (label: String) -> Unit = remember { { _: String -> } } // not on iOS yet: the Metal view needs its own capture

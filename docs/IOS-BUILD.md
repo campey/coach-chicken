@@ -20,6 +20,10 @@ ios/           Swift + XcodeGen        a thin host, the camera + MediaPipe for i
   model (`assets/pose_landmarker_lite.task`) are taken straight from the Android app, so both apps ship the same files.
 - **MediaPipe for iOS comes from CocoaPods** (`ios/Podfile`, `MediaPipeTasksVision`). `pod install` makes `AuraFarm.xcworkspace`, which is
   what gets built.
+- **Filament comes from CocoaPods too** (`Filament/gltfio_core`), for the 3D character (issue #14): `ios/AuraFarm/CharacterView.mm`
+  (ObjC++, Metal) draws it, `CharacterStage.swift` hands it to the shared code. **The character itself** (`character.glb`, `rig.txt`,
+  `character.json`) is copied into the app by the last build phase from `AURA_FARM_CHARACTER_DIR`, by default the private assets
+  repository checked out next to this one; without it the build stops and says where to get one ([CHARACTERS.md](CHARACTERS.md)).
 - **The app icon** is rendered from the Android icon layers (`IosIconTest`, then `tools/make_ios_icon.py`): 1024 px, no alpha channel.
 
 ## The pipeline
@@ -30,6 +34,10 @@ ios/           Swift + XcodeGen        a thin host, the camera + MediaPipe for i
 | Every pull request | `ci.yml`, *iOS (core tests on the simulator, shared UI build)* | the shared tests on the iOS simulator; `ui` compiled for iOS |
 | Every pull request | `ci.yml`, *iOS app* | XcodeGen, `pod install`, then **`AppTourUITests`** (`ios/AuraFarmUITests`) on the simulator: it taps through every screen with the buttons (home, a session, an early stop, the menu, the lore page, a full 60 s plank, the win beat, the card, home with today's egg) and screenshots each (artifact `ios-tour-screenshots`; each one also shrunk into the log between `SHOT-BEGIN <name>` and `SHOT-END`). The app is launched with `-uitest`, which keeps Compose's accessibility tree in sync so the test can find the buttons by their labels. |
 | A release (`RELEASE` changes on `main`), or by hand | `ios-testflight.yml` | archive signed for the App Store, upload to TestFlight |
+
+**The 3D character in CI**: the *iOS app* job, TestFlight and the Android release check out `campey/aura-farm-assets` (its `built/`
+folder only) with the **`AURA_FARM_ASSETS_KEY`** secret, a read-only deploy key; without it they stop and say so. See
+[CHARACTERS.md](CHARACTERS.md#ci).
 
 **TestFlight signing** is Xcode's automatic signing through an App Store Connect API key (`-allowProvisioningUpdates` with
 `-authenticationKeyPath/ID/IssuerID`): Xcode creates the distribution certificate and profile in Apple's cloud, so no certificates or
@@ -70,6 +78,10 @@ The cloud sessions this project is often worked from are Linux, and Kotlin 2.0 c
 13. **"Cloud signing permission error" / "No profiles for 'ws.labs.aurafarm'"** at the upload step: the API key's role can't create the
     cloud-managed distribution certificate. Only an **Admin** key can, and a key's role can't be changed: create a new Admin key and
     update `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_API_KEY`.
+14. **The detector's frames sideways** (a tester, Dec 2026): a person standing was graded as planking and the skeleton was drawn
+    lying down outside the picture. `PoseCamera` turned its frames to the screen's orientation once, when the camera started, and
+    the screen only turns to landscape just after: the preview followed (it re-checks at every layout), the detector stayed in
+    portrait. The preview view now tells the camera the orientation at every layout and the frames turn with it.
 
 Also worth knowing:
 - **The orientation lock**: the shared UI sets `OrientationLock.mask` and asks the scene to rotate; the Swift app delegate returns

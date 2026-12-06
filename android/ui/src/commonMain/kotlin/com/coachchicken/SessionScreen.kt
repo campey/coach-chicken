@@ -1,6 +1,7 @@
 package com.coachchicken
 
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import com.coachchicken.core.debugShotsDue
 import com.coachchicken.core.formatFixed
 import com.coachchicken.core.Exercise
 import com.coachchicken.core.Exercises
@@ -93,8 +94,20 @@ fun SessionScreen(
     LockOrientation(if (onCam) ScreenLock.LANDSCAPE else null)
     // The start sequence: looking for you -> found -> the camera bounces away -> just the avatar in a field.
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(state.phase, onCam) {
-        if (onCam && state.phase == Phase.PLANKING) progress.animateTo(1f, tween(2400, easing = LinearEasing)) else progress.animateTo(0f, tween(450))
+    // lost (out of view, or the detector glitching: TrackingWatch), it fades back to the camera's picture, and returns when found
+    val tracked = !state.trackingLost
+    LaunchedEffect(state.phase, onCam, tracked) {
+        if (onCam && state.phase == Phase.PLANKING && tracked) progress.animateTo(1f, tween(if (progress.value > 0.05f) 1200 else 2400, easing = LinearEasing))
+        else progress.animateTo(0f, tween(450))
+    }
+    // a debug build saves screenshots at 1, 10, 30 and 60 s into the hold (taking them by hand meant reaching over the phone, which
+    // the detector saw)
+    val debugShot = rememberDebugScreenshot()
+    val shotsUpTo = remember { longArrayOf(0L) }
+    LaunchedEffect(state.phase, state.elapsedMs) {
+        if (state.phase != Phase.PLANKING) { shotsUpTo[0] = 0L; return@LaunchedEffect }
+        debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot("plank-${it}s") }
+        shotsUpTo[0] = state.elapsedMs
     }
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(onCam) { while (onCam) withFrameNanos { clock.floatValue = it / 1e9f } } // read only while drawing, so no recomposition
@@ -125,7 +138,7 @@ fun SessionScreen(
         val extras = buildList {
             if (state.phase == Phase.READY) add("Close" to onClose)
             if (onCam) add((if (state.frontCamera) "Rear cam" else "Front cam") to onFlip)
-            if (onCam && onCopyLog != null && !planking) add("Copy log" to onCopyLog)
+            if (onCam && onCopyLog != null && !planking) add("Save log" to onCopyLog)
         }
         val extraButtons: @Composable RowScope.() -> Unit = {
             extras.forEach { (label, click) -> HudButton(label, click, Modifier.weight(1f)) }
@@ -189,6 +202,7 @@ private fun CameraLayer(
     val findingAlpha by androidx.compose.animation.core.animateFloatAsState(if (bodyFound) 0f else 1f, tween(350), label = "finding")
     StartSequenceLayers(
         progress, view, nowSec, Modifier.fillMaxSize(), positionAlpha = findingAlpha,
+        skyOnly = { drawsCharacter && bodyFound && progress >= 1f }, // the 3D world is up: it shows only with the player
         camera = { m -> camera(state.frontCamera, m) { lm, aspect -> latestOnPose.value(lm, aspect) } },
         pose = { avatar -> PoseOverlay(state.pose, mirror = state.frontCamera, modifier = Modifier.fillMaxSize(), avatar = avatar, view = view, templateAlpha = ghost) },
     )

@@ -1,9 +1,12 @@
 # MediaPipe's pose landmarker for iOS: the same model and landmarks as Android's com.google.mediapipe:tasks-vision.
+# Filament draws the 3D character, as on Android.
 platform :ios, '16.0'
 
 target 'AuraFarm' do
   use_frameworks!
   pod 'MediaPipeTasksVision', '~> 0.10.14'
+  # The 3D character (issue #14): Filament and its glTF loader, as on Android (the newest pod; Android's is 1.75.1)
+  pod 'Filament/gltfio_core', '1.72.0'
 end
 
 post_install do |installer|

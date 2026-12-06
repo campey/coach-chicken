@@ -10,6 +10,8 @@ import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PlankRecorder
 import com.coachchicken.core.PlankRecording
 import com.coachchicken.core.jointsOf
+import com.coachchicken.core.worldOf
+import com.coachchicken.core.TrackingWatch
 import com.coachchicken.core.PlankTarget
 import com.coachchicken.core.PlankTimeline
 import com.coachchicken.core.PlankTracker
@@ -79,6 +81,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     private var lastAspect = 1f
     private val sounds = platform.sounds
     private val tracker = PlankTracker()
+    private val trackingWatch = TrackingWatch()
     private val poseLog = PoseLog()
     private val aura = AuraMeter()
     private var target: PlankTarget? = null
@@ -112,6 +115,13 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     /** Everything the camera saw in the latest session, ready to paste. */
     fun poseLogText(): String = poseLog.render()
 
+    /** The app's version, as the "A chicken?" page shows it. */
+    val appVersion: String get() = platform.appVersion
+
+    /** The pose log's file name: the app version and [stamp] (an ISO time), with only letters, digits, dots and dashes. */
+    fun poseLogFileName(stamp: String): String =
+        "aura-farm-pose-log-${platform.appVersion}-${stamp.take(19)}.txt".replace(Regex("[^A-Za-z0-9.-]"), "-")
+
     /** True once the camera has recorded anything this run, so the log can be copied after the session ends. */
     fun hasPoseLog(): Boolean = poseLog.size > 0
 
@@ -121,6 +131,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     fun openSession(camera: Boolean) {
         if (_state.value.phase != Phase.HOME) return
         tracker.reset()
+        trackingWatch.reset()
         resetGoal()
         recorder.clear()
         cameraStartedAt = platform.elapsedRealtimeMs()
@@ -138,6 +149,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     fun closeSession() {
         if (_state.value.phase != Phase.READY) return
         tracker.reset()
+        trackingWatch.reset()
         resetGoal()
         _state.update { it.copy(phase = Phase.HOME, cameraOn = false, pose = null) }
     }
@@ -170,7 +182,8 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             var prev = fromElapsed
             while (isActive) {
                 delay(TICK_MS)
-                val elapsed = platform.elapsedRealtimeMs() - startedRealtime
+                // lapses (the form lost, then back) don't count: the clock holds through one
+                val elapsed = maxOf(prev, tracker.countedMs(platform.elapsedRealtimeMs(), startedRealtime))
                 for (cue in timeline.cuesBetween(prev, elapsed)) when (cue) {
                     Cue.LOUD_CLUCK -> sounds.loudCluck()
                     Cue.SQUAWK -> {
@@ -199,7 +212,8 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         val now = platform.elapsedRealtimeMs()
         // Stopped (or left the app) while paused: the plank ended when the form was lost, so the pause can't complete it.
         val endAt = endedAtRealtime ?: if (tracker.isPaused) now - tracker.lapseMs(now) else now
-        val elapsed = (endAt - startedRealtime).coerceIn(0, now - startedRealtime)
+        // less the lapses it came back from, which don't count (PlankTracker.uncountedMs)
+        val elapsed = (endAt - startedRealtime - tracker.uncountedMs).coerceIn(0, now - startedRealtime)
         val completed = timeline.isComplete(elapsed)
         store.append(SessionRecord("plank", startedAt, elapsed, completed))
         poseLog.addEvent(cameraMs(), "PLANK_END completed=$completed elapsedMs=$elapsed")
@@ -214,6 +228,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         } else null
         if (recording != null) runCatching { plankStore.save(recording) } // a failed save must not lose the session
         tracker.reset()
+        trackingWatch.reset()
         resetGoal()
         _state.update {
             it.copy(
@@ -266,8 +281,13 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             // An unfinished plank pauses instead of ending when the form is lost for the grace (a cat in front of the
             // camera looks like getting up), and carries on if the form comes back; see PlankTracker.
             val holdOpen = before.phase == Phase.PLANKING &&
-                !timeline.isComplete((now - tracker.lapseMs(now) - startedRealtime).coerceAtLeast(0))
-            val event = tracker.update(now, grade.reading, holdOpen)
+                !timeline.isComplete(tracker.countedMs(now, startedRealtime))
+            // tracked well enough to draw? (no body, no torso, or the detector glitching: TrackingWatch). While lost, the plank pauses
+            // as when the form is lost, and the session fades back to the camera's picture until the player is found again
+            val wasLost = before.trackingLost
+            val lost = trackingWatch.update(now, landmarks, aspect)
+            if (lost != wasLost) poseLog.addEvent(cameraMs(), if (lost) "TRACKING_LOST" else "TRACKING_FOUND")
+            val event = tracker.update(now, if (lost && before.phase == Phase.PLANKING) PoseReading.NO_BODY else grade.reading, holdOpen)
             val auraNow = aura.update(now, grade == PlankGrade.PERFECT)
 
             // The green goal zone follows you while you settle into position, then freezes once the timer runs.
@@ -283,7 +303,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             poseLog.addFrame(cameraMs(), before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset)
             lastAspect = aspect
             val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipAngleDeg?.toFloat()
-            recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }) // no body: whatever the model guessed is noise
+            recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise
             when (event) {
                 PlankTracker.Event.STARTED -> {
                     poseLog.addEvent(cameraMs(), "TRACKER_STARTED")
@@ -337,6 +357,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
                             headOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && headOutOfFrame(landmarks),
                             feetOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && plankMetrics(landmarks, aspect)?.lower.let { it != null && it != 'A' },
                         ),
+                        trackingLost = lost,
                     )
                 }
             }
