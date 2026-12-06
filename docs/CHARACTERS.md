@@ -13,7 +13,8 @@ aura-farm-assets/
   skeleton-legion/stylized-skeleton/   the free Stylized Skeleton (Hotstrike Studio): the default player
   skeleton-legion/...                  the Stylized Skeleton Legion pack, to come
   gamerz-pack/...                      the character pack, to come
-  built/stylized-skeleton/             make_character.py's output for it: what the app build bundles
+  quaternius/farm-buildings, ultimate-nature/   Quaternius's farm and nature packs (CC0): the world behind the player
+  built/stylized-skeleton/             make_character.py's output for it, with the world added: what the app build bundles
 ```
 
 Each asset has a `SOURCE.md` with its source, licence and credit. **Nothing from that repository is ever committed here**, posted in
@@ -33,6 +34,12 @@ The default character is free, so anyone can get it from its author instead of f
    `venv/bin/python tools/make_character.py -- --asset "../Stylized Skeleton" --out build/characters/stylized-skeleton`
 4. Build the app with that output: `gradle :app:assembleDebug -PauraFarm.characterDir=$PWD/build/characters/stylized-skeleton`
    (or put `auraFarm.characterDir=<that absolute path>` in `~/.gradle/gradle.properties` once).
+5. Optional, the farm behind the player (without it the app draws the 2D field instead of a 3D ground): download Quaternius's
+   **Low Poly Farm Buildings** (https://quaternius.itch.io/lowpoly-farm-buildings) and **Ultimate Nature Pack**
+   (https://quaternius.com/packs/ultimatenature.html), both CC0 and free. Unzip each outside this repository; each holds an `FBX/`
+   folder. Then lay out the farm and add it, with the ground, to the converted character before building:
+   `venv/bin/python tools/make_world.py -- --pack "<Farm Buildings folder>" --nature "<Ultimate Nature folder>" --out build/world`
+   and `python3 tools/character/add_world.py build/characters/stylized-skeleton/character.glb --props build/world/farm_props.glb`.
 
 By downloading it you accept its licence (see the asset page): use in finished projects, free or paid, is fine; redistributing the
 files is not. So don't commit it, attach it to issues or pull requests, or share the converted `.glb` either. `build/` is git-ignored
@@ -50,8 +57,8 @@ venv/bin/python tools/make_character.py -- --asset ../aura-farm-assets/skeleton-
 It opens the `.blend` (with its embedded scripts disabled), keeps the armature and the skinned mesh, builds a clean PBR material
 (base colour, OpenGL normal map, roughness and metallic, emission) and exports:
 
-- `character.glb`: glTF 2.0 binary, the skinned mesh and the rig, skin A baked in. For the Stylized Skeleton: 3.2 MB, 89 joints,
-  9,402 triangles.
+- `character.glb`: glTF 2.0 binary, the skinned mesh and the rig, skin A baked in, and its shadow (`add_shadow.py`). For the Stylized
+  Skeleton: 3.2 MB, 89 joints, 9,402 triangles; about 10 MB once the world (ground and farm, below) is added.
 - `skins/A.png`...`D.png`: the base colours, swapped at run time (the first cosmetics).
 - `rig.txt`: the rest pose for the retargeting, read back from the `.glb` by `tools/character/gltf_rig.py` (standard library), in
   glTF's space: every node from the scene root through the skin with its rest rotation, translation and scale, and the canonical
