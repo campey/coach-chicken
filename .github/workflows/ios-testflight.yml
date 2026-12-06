@@ -8,9 +8,8 @@ name: iOS TestFlight
 # APP_STORE_CONNECT_API_KEY (the .p8, base64), the bundle ID ws.labs.aurafarm registered, and the app record in App Store Connect.
 on:
   push:
-    # TEMPORARY: a trial upload from the branch; remove both additions once it has worked
-    branches: [main, testflight-unsigned-archive]
-    paths: ["RELEASE", ".github/workflows/ios-testflight.yml"]
+    branches: [main]
+    paths: ["RELEASE"]
   workflow_dispatch:
 
 concurrency:
