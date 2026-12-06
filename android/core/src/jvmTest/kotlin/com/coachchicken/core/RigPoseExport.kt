@@ -112,6 +112,8 @@ class RigPoseExport {
         val view = System.getenv("VIEW")?.split(',')?.map { it.toDouble() } // the overlay's edges in picture units, as the app passes them
         val f = pose.frameFor(lms, aspect, up?.let { cameraUpInModel(it, front) })!!.let { if (view != null) it.over(aspect, view[0], view[1], view[2], view[3]) else it }
             .let { if (System.getenv("ORTHO") == "1") it else it.withPerspective(pictureVerticalFov(aspect), floorUnder(pose.joints, rig.floorHeight), pose.joints[HumanJoint.HIPS]) }
+            .let { f0 -> System.getenv("ORBIT")?.split(',')?.map { it.toDouble() * kotlin.math.PI / 180 }?.let { (y, p) -> f0.orbited(f0.eye + f0.forward * f0.focus, y, p) } ?: f0 } // the drift
+            .let { if (System.getenv("PULL") == "1") it.framing(rig.drawnJoints(pose).values).let { (b, sh) -> it.dollied(b, sh) } else it } // pulled back to the whole player
         val low = pose.joints.values.minOf { it.y }
         val drawn = rig.nodeOrigins(pose)
         println("drawn vs joints: " + listOf("CC_Base_L_ToeBase" to HumanJoint.L_TOE, "CC_Base_R_ToeBase" to HumanJoint.R_TOE, "CC_Base_L_Forearm" to HumanJoint.L_ELBOW,

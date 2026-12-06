@@ -26,6 +26,7 @@ import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
 import com.coachchicken.core.SteadyCamera
 import com.coachchicken.core.GroundAnchor
+import com.coachchicken.core.FramingPull
 import com.coachchicken.core.CHARACTER_MATERIAL
 import com.coachchicken.core.CAMERA_FAR
 import com.coachchicken.core.CAMERA_NEAR
@@ -113,6 +114,8 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     var mirror = false
     private val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
     private val ground = GroundAnchor() // the world's floor, held still under a plank
+    private val pull = FramingPull() // the camera backed off to show the whole player once they're in the field
+    private var floorY: Double? = null
     private var orbitStartNanos = 0L
     private var tinted: Color? = null
 
@@ -211,17 +214,22 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
             val posed = poseSource()
             val t = frameTimeNanos / 1e9
             if (posed != null) {
-                apply(posed.first, ground.update(posed.first.joints, rig.floorHeight, t))
+                val g = ground.update(posed.first.joints, rig.floorHeight, t)
+                floorY = g?.y
+                apply(posed.first, g)
                 drawn = rig.drawnJoints(posed.first)
                 posed.second?.let { fit -> held = steady.update(fit, t) } // otherwise the last fit stands
             }
             held?.let { f ->
                 val amount = orbitSource()
-                val view = if (amount > 0.01f) {
+                val orbited = if (amount > 0.01f) {
                     if (orbitStartNanos == 0L) orbitStartNanos = frameTimeNanos
                     val (yaw, pitch) = orbitAngles((frameTimeNanos - orbitStartNanos) / 1e9)
                     f.orbited(f.eye + f.forward * f.focus, yaw * amount, pitch * amount) // about the steadied body's middle
                 } else { orbitStartNanos = 0L; f }
+                // then pulled back to the whole player as the field comes in and the drift starts (after the drift, which swung the
+                // feet out of view)
+                val view = pull.update(orbited, drawn.values, amount.toDouble(), t, floorY)
                 val p = panSource() // the phone's turn, in the camera (sliding the view showed its edge)
                 val camera = view.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), mirror)
                 frameCamera(camera); framed = true

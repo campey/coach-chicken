@@ -74,7 +74,8 @@ class OverlayReplay {
                 nextPrint = t + 500
                 fun fmt(e: List<Pair<Double, Double>>) = parts.indices.joinToString(" ") { "${parts[it].first} ${"%+4.0f".format(e[it].first * 100)},${"%+4.0f".format(e[it].second * 100)}" }
                 val fl = floorUnder(pose.joints, rig.floorHeight) ?: 0.0
-                println("t=${"%6d".format(t)} hipH ${"%.2f".format(pose.joints.getValue(HumanJoint.HIPS).y - fl)} chestH ${"%.2f".format(pose.joints.getValue(HumanJoint.CHEST).y - fl)} picHipY ${"%.2f".format((lms[PoseIdx.L_HIP].y + lms[PoseIdx.R_HIP].y) / 2)} ${row[2].padEnd(9)} steady: ${fmt(es)} | raw: ${fmt(er)}")
+                val (bk, sh) = f.framing(rig.drawnJoints(pose).values)
+                println("t=${"%6d".format(t)} back ${"%.2f".format(bk)} m (eye ${"%.2f".format((pose.joints.getValue(HumanJoint.HIPS) - f.eye).length)} m off) shift ${"%.2f".format(sh.length)} hipH ${"%.2f".format(pose.joints.getValue(HumanJoint.HIPS).y - fl)} chestH ${"%.2f".format(pose.joints.getValue(HumanJoint.CHEST).y - fl)} picHipY ${"%.2f".format((lms[PoseIdx.L_HIP].y + lms[PoseIdx.R_HIP].y) / 2)} ${row[2].padEnd(9)} steady: ${fmt(es)} | raw: ${fmt(er)}")
             }
         }
         println("pinned dots off their joints ${"%.1f".format(pinErr / n * 100)}%; hip moves ${"%.2f".format(jit / n * 100)}% a frame; by joint " + perJ.joinToString { "%.1f".format(it / n * 100) })

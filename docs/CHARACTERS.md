@@ -240,6 +240,16 @@ camera alone the dots sat 7 to 10% of the picture's height off the joints all pl
 cameras and the drawn joints every frame (`onCamera`). Over the camera's picture (finding the player, or after losing them) the
 3D view is hidden, as its ground would cover the viewfinder, and the 2D skeleton, dots and zone are drawn as before.
 
+**Pulling back to the whole player.** Framed like the phone's camera, a plank filmed from close by the head showed a giant skull
+and no feet (6 Dec, 3d.12: the ankles were past the picture's edge all plank long). So as the field comes in and the camera starts
+to drift, the camera drawn with backs off along its aim, and slides, until the whole skeleton as drawn is in view with 15% of the
+view clear all round and its middle in the view's middle (`CharacterFrame.framing`, `dollied`; `FramingPull` smooths it over
+0.8 s and keeps the lens above the floor). It keeps the phone's field of view, so the ground still recedes as it did; it never
+moves in, and backs off at most 2.5 m (a frame getting up never fitted at all). It is worked out after the drift, which had swung
+the feet out of view. The fitted camera, which the zone and dots are carried through, doesn't move; they follow the skeleton
+through the camera drawn with. On the 6 Dec log (the phone 0.9 m from the hips) a whole plank needed 0.5 to 0.8 m in the picture's
+own frame. `RigPoseExport` takes `PULL=1` and `ORBIT=<yaw>,<pitch>` (degrees) to render it.
+
 **Debug screenshots.** A debug build saves a screenshot of the whole screen, 3D view included (PixelCopy), at 1, 10, 30 and 60 s into
 each plank (`DEBUG_SHOT_SECONDS`), into Pictures/Aura Farm debug: taking one by hand meant reaching over the phone, which the
 detector saw. Not on iOS yet.

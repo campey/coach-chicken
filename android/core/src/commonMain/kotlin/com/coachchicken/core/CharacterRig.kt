@@ -530,6 +530,37 @@ data class CharacterFrame(
         return copy(forward = f2.normalized(), up = roll.rotate(u2).normalized(), right = roll.rotate(r1).normalized())
     }
 
+    /**
+     * This perspective camera backed off along its aim by [back] (metres) and slid by [shift], seeing as wide as before: the view's
+     * edges are measured on the plane it looked at, which is now further off. An orthographic camera only slides.
+     */
+    fun dollied(back: Double, shift: Vec3): CharacterFrame {
+        if (!perspective) return copy(eye = eye + shift)
+        val k = (focus + back) / focus
+        return copy(eye = eye + shift - forward * back, focus = focus + back, left = left * k, rightEdge = rightEdge * k, bottom = bottom * k, top = top * k)
+    }
+
+    /**
+     * How far to back this camera off, and slide it, for all of [points] (the skeleton as drawn) to be in view with [margin] (a
+     * fraction of the view) to spare all round, their middle in the view's middle: the back-off and the slide for [dollied]. Never
+     * moves in (0 when they already fit once centred).
+     */
+    fun framing(points: Collection<Vec3>, margin: Double = FRAMING_MARGIN): Pair<Double, Vec3> {
+        if (points.isEmpty()) return 0.0 to Vec3(0.0, 0.0, 0.0)
+        val seen = points.mapNotNull { p -> project(p)?.let { it to ((p - eye) dot forward) } }
+        if (seen.isEmpty()) return 0.0 to Vec3(0.0, 0.0, 0.0)
+        val mx = (seen.minOf { it.first[0] } + seen.maxOf { it.first[0] }) / 2; val my = (seen.minOf { it.first[1] } + seen.maxOf { it.first[1] }) / 2
+        val depth = seen.sumOf { it.second } / seen.size
+        val k = if (perspective) depth / focus else 1.0
+        val shift = right * ((mx - 0.5) * (rightEdge - left) * k) - up * ((my - 0.5) * (top - bottom) * k)
+        fun fits(back: Double) = dollied(back, shift).let { c -> points.all { p -> c.project(p)?.let { it[0] in margin..1 - margin && it[1] in margin..1 - margin } ?: false } }
+        if (!perspective || fits(0.0)) return 0.0 to shift
+        if (!fits(FRAMING_MAX_BACK)) return FRAMING_MAX_BACK to shift // getting up, a garbled pose: no further than this
+        var lo = 0.0; var hi = FRAMING_MAX_BACK
+        repeat(24) { val mid = (lo + hi) / 2; if (fits(mid)) hi = mid else lo = mid }
+        return hi to shift
+    }
+
     fun orbited(centre: Vec3, yaw: Double, pitch: Double): CharacterFrame {
         val q = Quat.axisAngle(Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw).rotate(right), pitch) * Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw)
         return copy(eye = centre + q.rotate(eye - centre), forward = q.rotate(forward).normalized(), up = q.rotate(up).normalized(), right = q.rotate(right).normalized())
@@ -709,6 +740,44 @@ class SteadyCamera(private val tauSec: Double = STEADY_TAU_SEC, private val rese
         )
         last = next
         return next
+    }
+}
+
+/** How much of the view to leave clear round the whole skeleton once the camera has pulled back ([CharacterFrame.framing]). */
+const val FRAMING_MARGIN = 0.15
+
+/**
+ * The furthest the camera backs off, metres. On the 6 Dec log (the phone 0.9 m from the hips) a whole plank took 0.5 to 0.8 m; getting
+ * up, a frame never fitted at all.
+ */
+const val FRAMING_MAX_BACK = 2.5
+
+/**
+ * The 3D camera pulled back to show the whole player once they are in the field ([update] once a frame, [amount] 0..1 as the field
+ * comes in and the camera starts to drift): framed like the phone's camera, a plank filmed by the head showed a giant skull and
+ * no feet (6 Dec, 3d.12: the ankles past the picture's edge all plank long). The back-off and slide are smoothed over [tauSec],
+ * so the framing doesn't breathe with every frame's pose, and never move the camera below [CAMERA_MIN_HEIGHT] over [floorY].
+ * Only the camera drawn with moves: the overlay is still carried onto the body through the fitted one.
+ */
+class FramingPull(private val tauSec: Double = 0.8, private val resetSec: Double = 1.0) {
+    private var back = 0.0
+    private var shift = Vec3(0.0, 0.0, 0.0)
+    private var lastT: Double? = null
+
+    fun update(fit: CharacterFrame, points: Collection<Vec3>, amount: Double, tSec: Double, floorY: Double? = null): CharacterFrame {
+        val (b, s) = fit.framing(points)
+        val tb = b * amount.coerceIn(0.0, 1.0); val ts = s * amount.coerceIn(0.0, 1.0)
+        val prev = lastT
+        lastT = tSec
+        val dt = if (prev == null) Double.MAX_VALUE else tSec - prev
+        if (dt > resetSec || dt < 0) { back = tb; shift = ts }
+        else {
+            val a = 1 - kotlin.math.exp(-dt / tauSec)
+            back += (tb - back) * a; shift += (ts - shift) * a
+        }
+        val out = fit.dollied(back, shift)
+        val low = floorY?.let { it + CAMERA_MIN_HEIGHT } ?: return out
+        return if (out.eye.y >= low) out else out.copy(eye = Vec3(out.eye.x, low, out.eye.z))
     }
 }
 

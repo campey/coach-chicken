@@ -21,6 +21,7 @@ import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
 import com.coachchicken.core.SteadyCamera
 import com.coachchicken.core.GroundAnchor
+import com.coachchicken.core.FramingPull
 import com.coachchicken.core.CharacterFrame
 import com.coachchicken.core.CAMERA_NEAR
 import com.coachchicken.core.pictureVerticalFov
@@ -97,6 +98,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
         var orbitStart = 0L
         val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
         val ground = GroundAnchor() // the world's floor, held still under a plank
+        val pull = FramingPull() // the camera backed off to show the whole player once they're in the field
         var held: CharacterFrame? = null
         val matrices = FloatArray(rig.nodeNames.size * 16)
         while (true) {
@@ -106,7 +108,8 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front, plankNow) else null
             if (pose == null) { view.hidden = true; continue }
             val t = now / 1e9
-            val byName = rig.matrices(pose, ground.update(pose.joints, rig.floorHeight, t))
+            val g = ground.update(pose.joints, rig.floorHeight, t)
+            val byName = rig.matrices(pose, g)
             rig.nodeNames.forEachIndexed { i, n -> byName[n]?.copyInto(matrices, 16 * i) }
             renderer.pose(view, matrices)
             val drawn = rig.drawnJoints(pose)
@@ -118,11 +121,14 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             }
             held?.let { sf ->
                 val amount = orbitNow()
-                val orbited = if (amount > 0.01f) {
+                val drifted = if (amount > 0.01f) {
                     if (orbitStart == 0L) orbitStart = now
                     val (yaw, pitch) = orbitAngles((now - orbitStart) / 1e9)
                     sf.orbited(sf.eye + sf.forward * sf.focus, yaw * amount, pitch * amount) // about the steadied body's middle
                 } else { orbitStart = 0L; sf }
+                // then pulled back to the whole player as the field comes in and the drift starts (after the drift, which swung the
+                // feet out of view)
+                val orbited = pull.update(drifted, drawn.values, amount.toDouble(), t, g?.y)
                 val p = panNow() // the phone's turn, in the camera (sliding the view showed its edge)
                 val f = orbited.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), front)
                 onCameraNow(sf, f, drawn)
