@@ -2,7 +2,7 @@
 
 The automated tests cannot see the camera, the sensors, screen rotation, sounds or notifications. Run through this on a real phone
 before a release (and after any change to the session, the scene or the reminders). It takes about fifteen minutes. Keep a copy of the
-pose log (**Copy log**) from the plank in step 3: it is the evidence if something looks off.
+pose log (**Share log**, attached as a file) from the plank in step 3: it is the evidence if something looks off.
 
 Record what you tested on at the bottom.
 
@@ -72,7 +72,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] **A reminder that is still showing** (use the test button, or wait for a slot, and don't open it) **disappears when a plank reaches 60 s.**
 - [ ] **Back up data**, then on a fresh install (or after clearing storage) **Restore data**: the planks come back. Restoring the same file twice adds nothing.
 - [ ] Restoring a file that is not a backup says so.
-- [ ] **Copy pose log** contains the new `knee_deg` column and the `VIEW` lines.
+- [ ] **Share pose log** opens the share sheet with a `.txt` file named with the version and time, which contains the new `knee_deg` column and the `VIEW` lines.
 
 ## 8. Lifecycle
 

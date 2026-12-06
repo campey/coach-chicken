@@ -138,7 +138,7 @@ fun SessionScreen(
         val extras = buildList {
             if (state.phase == Phase.READY) add("Close" to onClose)
             if (onCam) add((if (state.frontCamera) "Rear cam" else "Front cam") to onFlip)
-            if (onCam && onCopyLog != null && !planking) add("Copy log" to onCopyLog)
+            if (onCam && onCopyLog != null && !planking) add("Share log" to onCopyLog)
         }
         val extraButtons: @Composable RowScope.() -> Unit = {
             extras.forEach { (label, click) -> HudButton(label, click, Modifier.weight(1f)) }

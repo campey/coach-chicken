@@ -66,6 +66,29 @@ private suspend fun shareCard(context: Context, bitmap: Bitmap, text: String) {
 }
 
 @Composable
+actual fun rememberTextFileSharer(): suspend (String, String) -> Unit {
+    val context = LocalContext.current
+    return remember(context) { { name, text -> shareTextFile(context, name, text) } }
+}
+
+/** Writes [text] to the cache as [name] and opens the share sheet with it, as [shareCard] does with the card. */
+private suspend fun shareTextFile(context: Context, name: String, text: String) {
+    val file = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "share").apply { mkdirs() }
+        dir.listFiles { f -> f.name.endsWith(".txt") }?.forEach { it.delete() } // only the latest log is kept
+        File(dir, name).also { it.writeText(text) }
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, name)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+@Composable
 actual fun rememberDebugScreenshot(): (label: String) -> Unit {
     val context = LocalContext.current
     val activity = context.findActivity()

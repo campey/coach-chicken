@@ -14,6 +14,7 @@ The app stores two things in its private storage (`filesDir`):
 | `planks/<start time in epoch ms>.txt` | The replay of one plank (see below). Written when a plank ends. |
 
 The pose log (below) is **not** stored: it lives in memory, is cleared when a camera session opens, and is gone if the app dies.
+Sharing it writes one copy to the app's cache (`share/aura-farm-pose-log-<version>-<time>.txt`, replaced by the next share).
 
 ## Session history: `sessions.csv`
 
@@ -80,7 +81,9 @@ for compression: ordinary deflated entries that any zip tool opens. It reads eve
 
 ## The pose log
 
-The **Copy log** button puts this on the clipboard. It is how the form checks are tuned from real planks, and how most bugs on
+The **Share log** button (**Share pose log** in the home menu) saves this as a text file and opens the share sheet with it, and
+puts it on the clipboard too (on iPhone it shares the text). Attach the file rather than pasting the text: it is a few hundred
+kilobytes, and a file can be searched in part. It is how the form checks are tuned from real planks, and how most bugs on
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```

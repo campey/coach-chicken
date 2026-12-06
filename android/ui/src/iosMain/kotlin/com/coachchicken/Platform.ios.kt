@@ -88,6 +88,19 @@ actual fun KeepScreenOn(on: Boolean) {
 @Composable
 actual fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit = remember { { picture, text -> share(picture, text) } }
 
+/** iOS shares the log's text itself (the sheet offers Save to Files); a named file is Android's for now. */
+@Composable
+actual fun rememberTextFileSharer(): suspend (String, String) -> Unit = remember {
+    { _, text ->
+        val root = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.keyWindow?.rootViewController
+        if (root != null) {
+            val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
+            sheet.popoverPresentationController?.sourceView = root.view
+            root.presentViewController(sheet, animated = true, completion = null)
+        }
+    }
+}
+
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun share(picture: ImageBitmap, text: String) {
     val png = Image.makeFromBitmap(picture.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes ?: return

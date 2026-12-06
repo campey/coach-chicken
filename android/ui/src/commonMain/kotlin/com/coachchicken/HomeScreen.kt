@@ -113,7 +113,7 @@ fun HomeScreen(
                         fun go(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
                         HudMenuPanel(
                             listOf(
-                                MenuEntry(MenuIcon.LOG, "Copy pose log", onCopyLog != null, go { onCopyLog?.invoke() }),
+                                MenuEntry(MenuIcon.LOG, "Share pose log", onCopyLog != null, go { onCopyLog?.invoke() }),
                                 MenuEntry(MenuIcon.BELL, "Daily reminder", onClick = go(onReminders)),
                                 MenuEntry(MenuIcon.BACKUP, "Back up data", onClick = go(onBackup)),
                                 MenuEntry(MenuIcon.RESTORE, "Restore data", onClick = go(onRestore)),

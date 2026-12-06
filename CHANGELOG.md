@@ -17,6 +17,10 @@ What changed in each release, newest first. The full text of each release, as it
   The win beat and the card still use the 2D bones for now.
 
 ### Changed
+- **The pose log is shared as a file** (**Share log**, **Share pose log**): a `.txt` named with the version and time, to attach
+  instead of pasting. It still goes on the clipboard too.
+- The field follows the phone's turns from the gyroscope alone (the game rotation vector): the compass-corrected reading jumped
+  32° just after a plank started with the phone lying still, and the view swung the player off the side of the screen.
 - **The 3D character** (issue #14, still on its branch): it lays a soft shadow on the floor under itself, instead of the flat
   band that made it look as if it floated; plank fists rest on their little-finger side; both feet go down when one is barely
   seen. Planks now keep the detector's 3D points, and their cards replay with the 3D character; older planks replay in 2D.

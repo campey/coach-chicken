@@ -158,7 +158,7 @@ fun CloseIcon(modifier: Modifier = Modifier) {
     }
 }
 
-/** A small round "LOG" button: copies the pose log (a development aid). */
+/** A small round "LOG" button: shares the pose log as a file (a development aid). */
 @Composable
 fun LogButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     CameraRoundButton(onClick, modifier, size = 44.dp) { Text("LOG", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }

@@ -52,7 +52,12 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
     DisposableEffect(enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        // the game rotation vector: no compass, so the heading drifts slowly instead of jumping. The compass-corrected one jumped
+        // 32 degrees in the first second with the phone lying still (3d.15 pose log, VIEW yaw 0 -> -27 -> -32 while the user
+        // planked), and the view panned to follow it and put the player off the side of the screen. Only turns matter here.
+        val game = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        val sensor = game ?: sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        SessionDebug.sink?.invoke("VIEW_SENSOR ${if (game != null) "game_rotation_vector" else "rotation_vector"}")
         var heading0: Float? = null
         var pitch0: Float? = null
         var smooth = WorldView()
