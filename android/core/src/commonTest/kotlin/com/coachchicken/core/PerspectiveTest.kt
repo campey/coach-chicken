@@ -83,4 +83,18 @@ class PerspectiveTest {
     }
 
     private fun assertNotNullFrame(f: CharacterFrame?): CharacterFrame = kotlin.test.assertNotNull(f)
+
+    @Test fun picturePointsCarryIntoTheSceneAndBack() {
+        val view = doubleArrayOf(-0.4, 1.7, 0.0, 1.0) // the overlay, wider than the picture
+        val persp = ortho.withPerspective(54 * PI / 180)
+        for ((u, v) in listOf(0.2 to 0.3, 1.1 to 0.8, -0.3 to 0.05)) {
+            val p = persp.project(persp.pictureToWorld(u, v, view))!!
+            assertEquals((u - view[0]) / (view[1] - view[0]), p[0], 1e-9)
+            assertEquals((v - view[2]) / (view[3] - view[2]), p[1], 1e-9)
+        }
+        // through a drifted camera the same point moves, and a point behind it has no place
+        val moved = persp.orbited(persp.eye + persp.forward * persp.focus, 0.1, 0.0)
+        assertTrue(kotlin.math.abs(moved.project(persp.pictureToWorld(0.2, 0.3, view))!![0] - (0.2 + 0.4) / 2.1) > 0.005)
+        kotlin.test.assertNull(persp.project(persp.eye - persp.forward))
+    }
 }

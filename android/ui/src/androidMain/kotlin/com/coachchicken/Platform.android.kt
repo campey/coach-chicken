@@ -64,3 +64,36 @@ private suspend fun shareCard(context: Context, bitmap: Bitmap, text: String) {
     }
     context.startActivity(Intent.createChooser(send, null))
 }
+
+@Composable
+actual fun rememberDebugScreenshot(): (label: String) -> Unit {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    return remember(activity) {
+        { label: String ->
+            val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            val window = activity?.window
+            val decor = window?.decorView
+            if (debuggable && window != null && decor != null && decor.width > 0 && decor.height > 0 && android.os.Build.VERSION.SDK_INT >= 29) {
+                // PixelCopy reads what the screen shows, the 3D TextureView included (drawing the view tree wouldn't)
+                val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+                android.view.PixelCopy.request(window, bitmap, { result ->
+                    if (result == android.view.PixelCopy.SUCCESS) Thread { saveDebugShot(context, bitmap, label) }.start()
+                }, android.os.Handler(android.os.Looper.getMainLooper()))
+            }
+        }
+    }
+}
+
+/** Into Pictures/Aura Farm debug, through MediaStore (no permission needed from Android 10), so it shows in the gallery. */
+private fun saveDebugShot(context: Context, bitmap: Bitmap, label: String) {
+    runCatching {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "aura-farm-$label-${System.currentTimeMillis()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aura Farm debug")
+        }
+        val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }.onFailure { android.util.Log.w("AuraFarm", "debug screenshot not saved", it) }
+}

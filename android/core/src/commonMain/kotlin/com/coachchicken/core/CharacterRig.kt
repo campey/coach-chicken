@@ -468,6 +468,28 @@ data class CharacterFrame(
         return p.copy(eye = centre + q.rotate(p.eye - centre), forward = q.rotate(p.forward).normalized(), up = q.rotate(p.up).normalized(), right = q.rotate(p.right).normalized())
     }
 
+    /** Where [p] lands in the view: across (0 left, 1 right) and down (0 top, 1 bottom); null behind a perspective camera. */
+    fun project(p: Vec3): DoubleArray? {
+        val d = p - eye
+        val depth = d dot forward
+        if (perspective && depth <= 1e-6) return null
+        val k = if (perspective) focus / depth else 1.0
+        val x = (d dot right) * k; val y = (d dot up) * k
+        return doubleArrayOf((x - left) / (rightEdge - left), (top - y) / (top - bottom))
+    }
+
+    /**
+     * The point on the body's plane (where the view is measured) that a picture point ([u] across in picture heights, [v] down) lies
+     * on, for this view laid over the picture region [view] (its left, right, top and bottom edges in picture units, as [over] took
+     * them): so what is drawn in picture coordinates (the goal zone, the form dots) can be carried into the 3D scene and seen through
+     * another camera (the drifting, turning one) where the body is.
+     */
+    fun pictureToWorld(u: Double, v: Double, view: DoubleArray): Vec3 {
+        val x = left + (u - view[0]) / (view[1] - view[0]) * (rightEdge - left)
+        val y = top - (v - view[2]) / (view[3] - view[2]) * (top - bottom)
+        return eye + forward * focus + right * x + up * y
+    }
+
     /** The view's edges on a plane [near] in front of the eye (left, right, bottom, top): a perspective camera's frustum. */
     fun frustum(near: Double): DoubleArray {
         val k = if (perspective) near / focus else 1.0

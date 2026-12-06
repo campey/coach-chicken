@@ -21,6 +21,13 @@ expect fun PlatformBackHandler(onBack: () -> Unit)
 @Composable
 expect fun KeepScreenOn(on: Boolean)
 
+/**
+ * In a debug build, saves a screenshot of the whole screen (3D view included) to the phone's pictures, named with [label]; does
+ * nothing in a release build or where it isn't built yet (iOS). For the plank's debug shots (core's DEBUG_SHOT_SECONDS).
+ */
+@Composable
+expect fun rememberDebugScreenshot(): (label: String) -> Unit
+
 /** A function that opens the share sheet with a picture of the card and a line of text. */
 @Composable
 expect fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit

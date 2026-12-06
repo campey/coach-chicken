@@ -43,6 +43,14 @@ Principles, as they have shown up in decisions so far:
    (visibility 0.83-0.90, higher than during the good plank), and the 3 s grace ended the plank 50 ms before good frames came back
    (`core/src/commonTest/resources/cat_run.csv`). The model's confidence scores do not tell the two apart, so the app forgives instead of guessing.
    A plank past 60 s still ends after 3 s, so the win is not delayed.
+
+   **Losing track.** When the player isn't tracked well enough to draw (`TrackingWatch`: no body; no shoulder and hip seen well
+   inside the picture; or the detector glitching, the hips jumping more than 1.5 picture heights a second or the torso changing
+   length by more than 35%), for **0.4 s**, the session fades back to the camera's picture (the viewfinder, with the 2D skeleton,
+   dots and zone) and the plank is treated as lost (the grace and the resume window above apply). Found again for **0.8 s**, the
+   field and the 3D player come back. Why: the phone's owner reaching over it to take a screenshot (6 Dec) was drawn as a giant
+   through the 3D camera; a plank barely moves, so a jump like that is the detector, not the player. On the logs (4 and 6 Dec, the
+   cat run) it never fires during a clean plank, only where no body was seen.
 5. **The win.** A golden egg pops in the field and a banner slides in. Then the screen turns portrait and the plank card is shown, with Share
    and Done.
 

@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.coachchicken.core.CharacterFrame
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PlankTolerances
@@ -197,10 +198,14 @@ fun PoseOverlay(
     exercise: Exercise = Exercises.PLANK, templateAlpha: Float = 0f,
 ) {
     val sparkling = (pose?.aura ?: 0f) > 0.12f
+    val in3d = drawsCharacter && avatar > 0.01f // the 3D world is up: the zone and dots are drawn over it, through its camera
     var clockMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(sparkling) {
-        while (sparkling) withFrameNanos { clockMs = it / 1_000_000 } // only animates while there is something to animate
+    LaunchedEffect(sparkling, in3d) {
+        // only animates while there is something to animate (or a 3D camera to follow)
+        while (sparkling || in3d) withFrameNanos { clockMs = it / 1_000_000 }
     }
+    // the 3D camera of the last frame drawn (fitted, and as drawn): the zone and dots go over the 3D view through it
+    val cameras = remember { arrayOfNulls<CharacterFrame>(2) }
     // which way the player faces, as it appears on screen: the ghost turns to match once a body has been seen
     val facingRight = remember { booleanArrayOf(false) }
     BoxWithConstraints(modifier) {
@@ -236,7 +241,9 @@ fun PoseOverlay(
             }
         }) {
             if (avatar > 0f && !drawsCharacter) drawGroundShadow(pose, avatar, ::at) // the 3D character lays its own on the floor
-            drawPoseScene(pose, clockMs, heightPx = h, bones = !drawsCharacter) { x, y -> at(x, y) }
+            // over the camera's picture: the 2D skeleton, dots and zone, as ever (the 3D view is hidden there); in the 3D world they
+            // are drawn over it instead (below)
+            if (!in3d) drawPoseScene(pose, clockMs, heightPx = h, bones = true) { x, y -> at(x, y) }
         }
     }
     if (drawsCharacter) {
@@ -266,10 +273,32 @@ fun PoseOverlay(
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    alpha = if (seen) 1f else 0f
+                    // only in the field: over the camera's picture (finding you, or found again after losing you) its ground would
+                    // cover the viewfinder
+                    alpha = if (seen) (avatar / 0.3f).coerceIn(0f, 1f) else 0f
                     if (mirror) scaleX = -1f // the preview is mirrored for the front camera; the detector's picture isn't
                 },
+            onCamera = { fit, camera -> cameras[0] = fit; cameras[1] = camera },
         )
+        // the goal zone and form dots over the 3D view: each picture point carried onto the body's plane through the fitted camera,
+        // then seen through the drifting, turning one, so they stay on the player
+        Canvas(Modifier.matchParentSize().graphicsLayer { alpha = if (seen) (avatar / 0.3f).coerceIn(0f, 1f) else 0f }) {
+            clockMs.let { } // redrawn every frame the camera moves
+            val fit = cameras[0]; val camera = cameras[1]
+            if (!in3d || pose == null || fit == null || camera == null || pose.grade == PlankGrade.NO_BODY) return@Canvas
+            val wPx = size.width; val hPx = size.height
+            val wide = wPx / hPx > aspect
+            val fh = if (wide) hPx else wPx / aspect; val fw = fh * aspect
+            val oxv = (wPx - fw) / 2 * avatar.coerceIn(0f, 1f)
+            val left = if (mirror) wPx - oxv - fw else oxv
+            val pv = doubleArrayOf((-left / fh).toDouble(), ((wPx - left) / fh).toDouble(), 0.0, (hPx / fh).toDouble())
+            fun through(x: Float, y: Float): Offset {
+                val p = camera.project(fit.pictureToWorld(x.toDouble() * aspect, y.toDouble(), pv)) ?: return Offset(-1e4f, -1e4f)
+                val sx = (p[0] * wPx).toFloat()
+                return Offset(if (mirror) wPx - sx else sx, (p[1] * hPx).toFloat())
+            }
+            drawPoseScene(pose, clockMs, heightPx = fh, bones = false) { x, y -> through(x, y) }
+        }
     }
     }
 }

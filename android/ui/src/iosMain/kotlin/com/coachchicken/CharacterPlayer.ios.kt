@@ -71,7 +71,7 @@ actual val drawsCharacter: Boolean get() = characterRig != null
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame) -> Unit) {
     val renderer = iosCharacters ?: return
     val rig = characterRig ?: return
     val host = LocalUIViewController.current.view
@@ -92,6 +92,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     LaunchedEffect(view, tint) { renderer.tint(view, tint.red, tint.green, tint.blue) }
     val orbitNow by rememberUpdatedState(orbit)
     val panNow by rememberUpdatedState(pan)
+    val onCameraNow by rememberUpdatedState(onCamera)
     LaunchedEffect(view, front) {
         var orbitStart = 0L
         val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
@@ -123,6 +124,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
                 } else { orbitStart = 0L; sf }
                 val p = panNow() // the phone's turn, in the camera (sliding the view showed its edge)
                 val f = orbited.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), front)
+                onCameraNow(sf, f)
                 renderer.camera(
                     view,
                     doubleArrayOf(f.eye.x, f.eye.y, f.eye.z, f.forward.x, f.forward.y, f.forward.z, f.up.x, f.up.y, f.up.z),

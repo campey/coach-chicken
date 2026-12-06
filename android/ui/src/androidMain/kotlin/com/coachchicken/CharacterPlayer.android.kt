@@ -59,7 +59,7 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame) -> Unit) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
@@ -69,6 +69,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     stage.tint = tint
     stage.orbitSource = orbit
     stage.panSource = pan
+    stage.onCamera = onCamera
     stage.mirror = front
     DisposableEffect(stage) {
         stage.poseSource = {
@@ -107,6 +108,7 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     var tint: Color = Color.White
     var orbitSource: () -> Float = { 0f }
     var panSource: () -> FloatArray = { floatArrayOf(0f, 0f, 0f) }
+    var onCamera: (CharacterFrame, CharacterFrame) -> Unit = { _, _ -> }
     var mirror = false
     private val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
     private val ground = GroundAnchor() // the world's floor, held still under a plank
@@ -219,7 +221,9 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
                     f.orbited(f.eye + f.forward * f.focus, yaw * amount, pitch * amount) // about the steadied body's middle
                 } else { orbitStartNanos = 0L; f }
                 val p = panSource() // the phone's turn, in the camera (sliding the view showed its edge)
-                frameCamera(view.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), mirror)); framed = true
+                val camera = view.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), mirror)
+                frameCamera(camera); framed = true
+                onCamera(f, camera)
             }
             if (tint != tinted) {
                 tinted = tint

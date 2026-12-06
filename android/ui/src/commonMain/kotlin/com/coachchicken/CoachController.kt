@@ -11,6 +11,7 @@ import com.coachchicken.core.PlankRecorder
 import com.coachchicken.core.PlankRecording
 import com.coachchicken.core.jointsOf
 import com.coachchicken.core.worldOf
+import com.coachchicken.core.TrackingWatch
 import com.coachchicken.core.PlankTarget
 import com.coachchicken.core.PlankTimeline
 import com.coachchicken.core.PlankTracker
@@ -80,6 +81,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     private var lastAspect = 1f
     private val sounds = platform.sounds
     private val tracker = PlankTracker()
+    private val trackingWatch = TrackingWatch()
     private val poseLog = PoseLog()
     private val aura = AuraMeter()
     private var target: PlankTarget? = null
@@ -122,6 +124,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     fun openSession(camera: Boolean) {
         if (_state.value.phase != Phase.HOME) return
         tracker.reset()
+        trackingWatch.reset()
         resetGoal()
         recorder.clear()
         cameraStartedAt = platform.elapsedRealtimeMs()
@@ -139,6 +142,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     fun closeSession() {
         if (_state.value.phase != Phase.READY) return
         tracker.reset()
+        trackingWatch.reset()
         resetGoal()
         _state.update { it.copy(phase = Phase.HOME, cameraOn = false, pose = null) }
     }
@@ -215,6 +219,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         } else null
         if (recording != null) runCatching { plankStore.save(recording) } // a failed save must not lose the session
         tracker.reset()
+        trackingWatch.reset()
         resetGoal()
         _state.update {
             it.copy(
@@ -268,7 +273,12 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             // camera looks like getting up), and carries on if the form comes back; see PlankTracker.
             val holdOpen = before.phase == Phase.PLANKING &&
                 !timeline.isComplete((now - tracker.lapseMs(now) - startedRealtime).coerceAtLeast(0))
-            val event = tracker.update(now, grade.reading, holdOpen)
+            // tracked well enough to draw? (no body, no torso, or the detector glitching: TrackingWatch). While lost, the plank pauses
+            // as when the form is lost, and the session fades back to the camera's picture until the player is found again
+            val wasLost = before.trackingLost
+            val lost = trackingWatch.update(now, landmarks, aspect)
+            if (lost != wasLost) poseLog.addEvent(cameraMs(), if (lost) "TRACKING_LOST" else "TRACKING_FOUND")
+            val event = tracker.update(now, if (lost && before.phase == Phase.PLANKING) PoseReading.NO_BODY else grade.reading, holdOpen)
             val auraNow = aura.update(now, grade == PlankGrade.PERFECT)
 
             // The green goal zone follows you while you settle into position, then freezes once the timer runs.
@@ -338,6 +348,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
                             headOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && headOutOfFrame(landmarks),
                             feetOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && plankMetrics(landmarks, aspect)?.lower.let { it != null && it != 'A' },
                         ),
+                        trackingLost = lost,
                     )
                 }
             }

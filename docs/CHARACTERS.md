@@ -230,6 +230,16 @@ lowest joint, as for the shadow), centred under the hips. It holds:
   windmills from 16 to 60 m, a treeline 38 to 65 m back. "Behind" is away from the phone, so the farm always fills the view past
   the player. The pack's FBX materials import with zero opacity; `make_world.py` makes them opaque.
 
+**The zone and dots over the 3D view.** The 3D view fills the screen, so the goal zone and form dots, drawn in the picture's
+coordinates, go on a layer above it: each picture point is carried onto the body's plane through the fitted camera
+(`CharacterFrame.pictureToWorld`) and seen through the drifting, turning one (`project`), so they stay on the player. The
+renderers report both cameras every frame (`onCamera`). Over the camera's picture (finding the player, or after losing them) the
+3D view is hidden, as its ground would cover the viewfinder, and the 2D skeleton, dots and zone are drawn as before.
+
+**Debug screenshots.** A debug build saves a screenshot of the whole screen, 3D view included (PixelCopy), at 1, 10, 30 and 60 s into
+each plank (`DEBUG_SHOT_SECONDS`), into Pictures/Aura Farm debug: taking one by hand meant reaching over the phone, which the
+detector saw. Not on iOS yet.
+
 **Holding it steady.** Refitted every frame on the detector's points, the perspective camera shook the whole world, and the world,
 anchored to the hips every frame, shook with them (it bounced on the phone, 6 Dec; the card, fed four poses a second and blended,
 looked calm). So the camera follows its fit through `SteadyCamera` (place, aim and view drift to each new fit with a 0.5 s time
