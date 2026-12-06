@@ -69,7 +69,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                 val text = coach.poseLogText()
                 clipboard.setText(AnnotatedString(text))
                 shareScope.launch {
-                    val at = saveText(coach.poseLogFolder(), coach.poseLogFileName(Clock.System.now().toString()), text)
+                    val at = saveText(coach.poseLogFileName(Clock.System.now().toString()), text)
                     host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log; it's on the clipboard")
                 }
             }) else null

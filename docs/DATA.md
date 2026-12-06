@@ -14,8 +14,7 @@ The app stores two things in its private storage (`filesDir`):
 | `planks/<start time in epoch ms>.txt` | The replay of one plank (see below). Written when a plank ends. |
 
 The pose log (below) is **not** stored: it lives in memory, is cleared when a camera session opens, and is gone if the app dies.
-Saving it writes `aura-farm-pose-log-<version>-<time>.txt` to the phone's **Downloads/Aura Farm/`<version>`** (iPhone: the app's
-Documents/`<version>`), a folder per app version.
+Saving it writes `aura-farm-pose-log-<version>-<time>.txt` to the phone's **Downloads/Aura Farm** (iPhone: the app's Documents).
 
 ## Session history: `sessions.csv`
 
@@ -82,7 +81,7 @@ for compression: ordinary deflated entries that any zip tool opens. It reads eve
 
 ## The pose log
 
-The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm/`<version>` and puts it on the
+The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm and puts it on the
 clipboard too. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
 searched in part. (It was a share sheet first, but that only reaches the Claude app's chat, not Claude Code.) It is how the form checks are tuned from real planks, and how most bugs on
 the phone are diagnosed. It holds the last 1000 lines.
