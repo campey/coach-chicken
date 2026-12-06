@@ -6,6 +6,8 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
 ### Added
 - **An iPhone app** (issue #7), through TestFlight: the same app as on Android, from the same code. The screens, the session,
   the form rules, the card, the calendar, reminders, and backup and restore are shared Kotlin (Compose Multiplatform); the iPhone
@@ -24,7 +26,7 @@ What changed in each release, newest first. The full text of each release, as it
   and time, to attach instead of pasting. It still goes on the clipboard too.
 - The field follows the phone's turns from the gyroscope alone (the game rotation vector): the compass-corrected reading jumped
   32° just after a plank started with the phone lying still, and the view swung the player off the side of the screen.
-- **The 3D character** (issue #14, still on its branch): it lays a soft shadow on the floor under itself, instead of the flat
+- **The 3D character** (issue #14): it lays a soft shadow on the floor under itself, instead of the flat
   band that made it look as if it floated; plank fists rest on their little-finger side; both feet go down when one is barely
   seen. Planks now keep the detector's 3D points, and their cards replay with the 3D character; older planks replay in 2D.
 - **A 3D farm** (issue #14): the character lies on 3D grass seen through the phone's own lens, with a fence, barns, silos,
