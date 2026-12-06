@@ -22,6 +22,8 @@ What changed in each release, newest first. The full text of each release, as it
   seen. Planks now keep the detector's 3D points, and their cards replay with the 3D character; older planks replay in 2D.
 - **A 3D farm** (issue #14): the character lies on 3D grass seen through the phone's own lens, with a fence, barns, silos,
   windmills and a treeline behind (Quaternius's CC0 packs); the painted field is now only the sky behind it.
+- The 3D character no longer levitates in a plank: its drawn feet, elbows and fists are settled onto the ground (they were seated
+  on an approximation of the skeleton, and the drawn one floated: feet 4.5 cm up, the back elbow 8 cm).
 - **Streak milestones** (issue #20): day one starts your streak, and Fibonacci-ish days, every tenth day and days with number lore
   (un dos tres, sweet sixteen, the answer, Nelson...) get a big gold shout-out on the home screen. A 0 is now an egg: "Zero: l'œuf,
   the egg. Do a plank today to hatch a new streak!" instead of inviting you to extend a streak of 0 (issue #17).

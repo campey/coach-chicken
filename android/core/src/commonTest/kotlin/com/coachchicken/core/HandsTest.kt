@@ -104,7 +104,21 @@ class HandsTest {
 
     @Test fun aRaisedFootIsSwungDownToTheOther() {
         val posed = rig.poseFrom(forearmPlank(leftLegLift = -0.08), planking = true)
-        assertEquals(posed.joints.getValue(HumanJoint.R_TOE).y, posed.joints.getValue(HumanJoint.L_TOE).y, TOE_LEVEL_TOLERANCE + 1e-6)
+        assertEquals(posed.joints.getValue(HumanJoint.R_TOE).y, posed.joints.getValue(HumanJoint.L_TOE).y, CONTACT_TOLERANCE + 1e-6)
+    }
+
+    @Test fun aPlankSettlesTheDrawnSkeletonOntoItsContacts() {
+        // seated on the approximation the drawn skeleton's feet floated and its back elbow stood up (6 Dec log): the drawn one is
+        // what must touch. A badly seen left leg, raised, and the forearms on the floor
+        val pose = rig.poseFrom(forearmPlank(leftLegLift = -0.08), planking = true)
+        val j = pose.joints // the drawn skeleton's joints (each carried by its bone's drawn node)
+        val lt = j.getValue(HumanJoint.L_TOE); val rt = j.getValue(HumanJoint.R_TOE)
+        val le = j.getValue(HumanJoint.L_ELBOW); val re = j.getValue(HumanJoint.R_ELBOW)
+        assertEquals(lt.y, rt.y, CONTACT_TOLERANCE + 1e-6) // both feet down
+        assertEquals(le.y, re.y, CONTACT_TOLERANCE + 1e-6) // both elbows down
+        assertEquals(minOf(lt.y, rt.y) - rig.floorHeight, minOf(le.y, re.y) - PLANK_ELBOW_HEIGHT, CONTACT_TOLERANCE + 1e-6) // on one floor
+        // and they are the drawn ones: the elbow is the drawn forearm bone's start (where this rig's rest elbow is)
+        assertTrue((rig.nodeOrigins(pose).getValue("CC_Base_R_Forearm") - re).length < 1e-6)
     }
 
     @Test fun inAPlankTheToesBendFlatOntoTheFloorPointingTowardsTheHead() {

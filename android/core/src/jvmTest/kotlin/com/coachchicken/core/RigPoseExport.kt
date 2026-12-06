@@ -113,6 +113,10 @@ class RigPoseExport {
         val f = pose.frameFor(lms, aspect, up?.let { cameraUpInModel(it, front) })!!.let { if (view != null) it.over(aspect, view[0], view[1], view[2], view[3]) else it }
             .let { if (System.getenv("ORTHO") == "1") it else it.withPerspective(pictureVerticalFov(aspect), floorUnder(pose.joints, rig.floorHeight), pose.joints[HumanJoint.HIPS]) }
         val low = pose.joints.values.minOf { it.y }
+        val drawn = rig.nodeOrigins(pose)
+        println("drawn vs joints: " + listOf("CC_Base_L_ToeBase" to HumanJoint.L_TOE, "CC_Base_R_ToeBase" to HumanJoint.R_TOE, "CC_Base_L_Forearm" to HumanJoint.L_ELBOW,
+            "CC_Base_R_Forearm" to HumanJoint.R_ELBOW, "CC_Base_L_Hand" to HumanJoint.L_WRIST, "CC_Base_R_Hand" to HumanJoint.R_WRIST, "CC_Base_L_Foot" to HumanJoint.L_ANKLE).joinToString {
+            (n, j) -> "$j ${"%.3f".format(drawn.getValue(n).y - low)} vs ${"%.3f".format(pose.joints.getValue(j).y - low)}" })
         println("t=${row[0]} planking=$planking up=$up front=$front heights: " + pose.joints.entries.joinToString { (k, v) -> "$k ${"%.2f".format(v.y - low)}" })
         fun v(p: Vec3) = "${p.x} ${p.y} ${p.z}"
         out.writeText(buildString {

@@ -10,13 +10,13 @@ class ShadowTest {
         m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14],
     )
 
-    // a plank lying along a diagonal on the floor: forearms at one end, toes at the other, the ball of the foot 0.02 up
+    // a plank lying along a diagonal on the floor: forearms at one end (their contacts at their clearances), toes at the other, the ball of the foot 0.02 up
     private val dir = Vec3(0.8, 0.0, 0.6)
     private val side = Vec3(-0.6, 0.0, 0.8)
     private fun at(along: Double, up: Double, across: Double = 0.0) = dir * along + side * across + Vec3(0.0, up, 0.0) + Vec3(1.0, 0.0, 2.0)
     private val plank = mapOf(
-        HumanJoint.L_ELBOW to at(0.0, 0.04, 0.15), HumanJoint.R_ELBOW to at(0.0, 0.04, -0.15),
-        HumanJoint.L_WRIST to at(0.28, 0.04, 0.12), HumanJoint.R_WRIST to at(0.28, 0.04, -0.12),
+        HumanJoint.L_ELBOW to at(0.0, PLANK_ELBOW_HEIGHT, 0.15), HumanJoint.R_ELBOW to at(0.0, PLANK_ELBOW_HEIGHT, -0.15),
+        HumanJoint.L_WRIST to at(0.28, PLANK_WRIST_HEIGHT, 0.12), HumanJoint.R_WRIST to at(0.28, PLANK_WRIST_HEIGHT, -0.12),
         HumanJoint.CHEST to at(-0.05, 0.35), HumanJoint.HIPS to at(-0.6, 0.32), HumanJoint.HEAD to at(0.15, 0.38),
         HumanJoint.L_TOE to at(-1.5, 0.02, 0.1), HumanJoint.R_TOE to at(-1.5, 0.02, -0.1),
     )

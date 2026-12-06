@@ -152,15 +152,32 @@ showed two faults on the phone: no feet, and an elbow in the air. Both are in it
 While the pose is a plank (graded perfect or OK), `CharacterRig.measure` now finds the floor from the body (`groundPlank`): feet
 past the picture's edge (`unreliableJoints`: landmarks outside the picture or barely visible) are rebuilt along the legs (straight
 on from hip and knee, a shin's length scaled by the thigh; the ball of the foot an ankle's height below the ankle); the floor is the
-plane holding the shoulder line that touches both elbows (a forearm's thickness, 4 cm, below their centres) and the balls of both
-feet; the forearms lie flat (wrists down to their elbows' height); and the body turns so that floor is level. On the same frame:
+plane holding the shoulder line that touches both elbows (a forearm's thickness below their joints) and the balls of both
+feet; the forearms lie on it (wrists at their elbows' height, then propped by the fist); and the body turns so that floor is level. On the same frame:
 both elbows and both wrists at the same height, toes on the floor. Off the plank, gravity levelling stays.
 
 The floor is found on the person, but the character's limbs aren't theirs (its own proportions, the adult fit): posed with the
 person's angles, its toes sat lower and its forearms 3 cm in the air. So `seatPlank` then tips the pose about the shoulder line
 (a bisection, within 30 degrees) until the *character's* contacts meet the floor: its elbows' centres a forearm's thickness above
-it and the balls of its feet at their rest height above it, the forearms flat from wrist to elbow (a forearm plank's whole forearm
-is on the floor).
+it and the balls of its feet at their rest height above it, the forearms on the floor from wrist to elbow.
+
+**Settling the drawn skeleton.** `seatPlank` seats an approximation of the skeleton (`posedJoints`); the one actually drawn (the
+node matrices the renderers set) came out with its feet 4.5 cm up and the back elbow 8 cm up on the 6 Dec log, so the 3D ground
+showed it levitating. Nobody planks levitating, so `CharacterRig.poseFrom` settles the drawn one onto its contacts:
+
+- The pose reports the drawn skeleton's joints (`drawnJoints`: each joint carried by its bone's drawn node, from its rest offset),
+  so the shadow, the world's floor and the camera all use what is drawn. (An older rig.txt without rest translations has no
+  drawn skeleton to read and keeps the approximation.)
+- In turn, twice: it **tips** the body about the shoulder line until the drawn elbows and balls of the feet meet one floor, and
+  **rolls** it about its length (elbows to feet) until both drawn elbows are down (the back elbow's upper arm was already near
+  straight down, so no swing of the arm could lower it). Secants on the drawn gaps, a few poses a frame.
+- Then a foot or elbow still higher than its pair swings down about its hip or shoulder, and each wrist is set over its drawn
+  elbow.
+- The contacts' clearances were measured on the character's mesh (6 Dec log, 35 s): the elbow's joint 2 cm over the floor
+  (`PLANK_ELBOW_HEIGHT`, the forearm under it), the wrist's 6 cm (`PLANK_WRIST_HEIGHT`, propped by the fist on its little-finger
+  side), the ball of the foot its rest height. The floor under a body is under its lowest contact by its clearance (`floorUnder`).
+
+On that log at 15, 35 and 60 s the toes' mesh ends within 1.7 cm of the ground, the forearms within 1.4 cm, the fists within 2 cm.
 
 ### Fitting the limbs
 

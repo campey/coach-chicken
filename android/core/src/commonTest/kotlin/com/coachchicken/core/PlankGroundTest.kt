@@ -86,7 +86,7 @@ class PlankGroundTest {
         val (seated, tip) = seatPlank(rest, g, stretch)
         assertTrue(abs(gap(seated)) < 0.005, "seated: ${gap(seated)}")
         for ((e, w) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST))
-            assertTrue(abs(seated.getValue(e).y - seated.getValue(w).y) < 1e-9, "the forearm lies flat, wrist to elbow")
+            assertTrue(abs(seated.getValue(w).y - seated.getValue(e).y - (PLANK_WRIST_HEIGHT - PLANK_ELBOW_HEIGHT)) < 1e-9, "the forearm on the floor, the wrist propped by the fist")
         assertTrue(tip.angleTo(Quat.IDENTITY) < 30 * PI / 180, "a small tip, not a somersault")
         // nothing to fix: no turn
         val (same, none) = seatPlank(rest, g.mapValues { it.value }, emptyMap())
