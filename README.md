@@ -2,14 +2,16 @@
 
 <img src="docs/images/icon.png" alt="The Aura Farm icon: a white AF over a barn silhouette, with a gold glow and sparkles" width="320" align="right">
 
-An Android app that makes a daily plank fun. Prop your phone side-on, get into a plank, and it watches you: it
-draws you as a gold skeleton on a farm, gives you a golden aura for good form, and a rubber chicken, your coach,
-clucks at you while you hold. A 60 second plank earns the day a golden egg on your streak calendar.
+An Android and iPhone app that makes a daily plank fun. Prop your phone side-on, get into a plank, and it watches you: it
+draws you as a 3D skeleton on a farm that moves as you move, turns it gold and gives you a golden aura for good form, and a
+rubber chicken, your coach, clucks at you while you hold. A 60 second plank earns the day a golden egg on your streak calendar.
 
 Everything runs on the phone. Pose detection (MediaPipe Pose) is on-device, the camera picture is not stored or sent by the app's own code,
 and there are no accounts. (One honest caveat about the Internet permission is in [docs/DESIGN.md](docs/DESIGN.md#privacy).)
 
 *(Aura Farm was called Coach Chicken until v0.6.0. The chicken is still the coach, and the repository keeps its old name.)*
+
+<img src="docs/images/session-3d-plank.png" alt="Mid-plank: a gold 3D skeleton in a forearm plank on a low-poly farm, the timer at 0:50, the form zone and dots over its shoulder, hip and knee" width="720">
 
 | Home | Getting ready | The plank card |
 |---|---|---|
@@ -34,12 +36,17 @@ Connect; install the TestFlight app and accept the invitation. *(The iPhone app 
   Hold a plank for about a second and the timer starts by itself. Get up and it ends by itself.
 - **Form checks** judge the side the camera sees best: a straight line from shoulder through hip and knee to ankle, forearms
   propped under the shoulders. Hips sagging, piking, or being on all fours or with your knees on the floor do not count.
+- **You, as a 3D skeleton.** Once the plank starts, the camera picture fades into a farm and a rigged skeleton takes your
+  place, posed from the detector's 3D points every frame: on the floor, levelled by the phone's gravity, the camera slowly
+  drifting round it and pulled back to show all of you. The form zone and dots ride on its joints. (The win beat and the card
+  still draw the 2D bones.)
 - **Gold and aura.** Perfect form turns the skeleton gold and builds a glow and sparkles that grow the longer you hold it.
 - **The chicken coaches**: a quiet cluck throughout, a loud one every 10 s, a squawk at 60 s, and a building *bwaaak* if your
   form slips for more than a second (you get 3 s to recover; before the minute is up, the plank then waits another 5 s for you, in case a cat walks past the camera).
 - **A card for every plank**: a replay you can scrub, the form at each moment and a hip-angle graph, shown after the plank
   and from the calendar. You can share it as a picture.
-- **A streak and a calendar** of golden eggs, daily reminders (6:00, 13:00, and a 21:00 streak saver), and backup and restore
+- **A streak and a calendar** of golden eggs, with a word from the chicken on day one, at milestones, and to start again
+  after a missed day, daily reminders (6:00, 13:00, and a 21:00 streak saver), and backup and restore
   of all of it.
 
 More in [docs/DESIGN.md](docs/DESIGN.md).
@@ -63,12 +70,17 @@ More in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Building it
 
+**The 3D character's files are not in this repository** (their licences don't allow redistributing them). Building the app
+needs them: download the free skeleton (and, optionally, the farm packs) and convert them as
+[docs/CHARACTERS.md](docs/CHARACTERS.md) describes; the build stops with a pointer there if they're missing. The unit and
+screenshot tests don't need them.
+
 You need JDK 17 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `android/local.properties`). There is no Gradle wrapper
 in the repository: use Gradle 8.14.3 (that is what CI uses).
 
 ```
 cd android
-gradle :core:test :app:assembleDebug     # unit tests, then app/build/outputs/apk/debug/app-debug.apk
+gradle :core:test :app:assembleDebug -PauraFarm.characterDir=<converted skeleton>   # tests, then the debug APK
 ```
 
 The app is arm64 only (MediaPipe's native libraries are large), so it will not run on an x86 emulator. See
@@ -93,3 +105,7 @@ adding one is on the [roadmap](docs/ROADMAP.md).
 The rubber chicken is inspired by the one with a pulley in the middle from *The Secret of Monkey Island*. The sounds are
 synthesised placeholders (`tools/generate_sounds.py`). Pose detection is Google's
 [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (the lite model is bundled in the app).
+The player is the [Free Stylized Dark Fantasy Skeleton](https://hotstrikestudio.itch.io/free-stylized-skeleton/) by Hotstrike
+Studio, and the farm is built from Quaternius's [Low Poly Farm Buildings](https://quaternius.itch.io/lowpoly-farm-buildings) and
+[Ultimate Nature Pack](https://quaternius.com/packs/ultimatenature.html) (CC0), drawn with Google's
+[Filament](https://github.com/google/filament).
