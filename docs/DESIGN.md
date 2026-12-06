@@ -96,6 +96,12 @@ The streak counts consecutive days with a completed plank and survives until the
 (1 to 5), Sunday first, with a golden egg ring on each day with a completed plank, and a clock mark for the time of day.
 Tapping a day opens that day's cards.
 
+The home card's line (`core/StreakMessages.kt`, issue #20): a 0 is an egg 🥚 ("Zero: l'œuf, the egg. Do a plank today to hatch a new
+streak!"), a streak still to keep up today asks for today's plank, and once today's plank is in an ordinary day says "Streak extended!".
+**Milestone days** get a bigger, gold shout-out: day one hatches the streak 🐣, then 2, 3, 5, 8 and 13 (Fibonacci-ish), every tenth day,
+and the days with number lore of their own (3 un dos tres, 8, 13, 16, 21, 22, 33, 42, 67, 69, 100 century, 111 Nelson). Each lore day holds
+a list of lines; only the first is used so far.
+
 ## Reminders
 
 Three a day: **6:00**, **13:00** and a **21:00 streak saver**. None is sent once today's plank is done (and any still showing is cleared the moment a plank counts); the streak saver is only
