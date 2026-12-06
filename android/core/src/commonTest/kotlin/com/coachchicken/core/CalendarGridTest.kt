@@ -61,4 +61,10 @@ class CalendarGridTest {
         assertFalse(clockMark(LocalTime(12, 0)).isAm)
         assertFalse(clockMark(LocalTime(23, 59)).isAm)
     }
+
+    @Test fun theHomePromptStartsANewStreakWhenThereIsNone() {
+        assertEquals("Do a plank today to start a new streak!", streakPrompt(Streak(0, false))) // lost (or never begun): nothing to extend
+        assertEquals("Do a plank today to extend your streak!", streakPrompt(Streak(12, false)))
+        assertEquals("Today's plank is done. Streak extended!", streakPrompt(Streak(13, true)))
+    }
 }
