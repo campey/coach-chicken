@@ -3,6 +3,11 @@ package com.coachchicken
 import com.coachchicken.core.Exercise
 import com.coachchicken.core.Exercises
 import com.coachchicken.core.PoseIdx
+import com.coachchicken.core.HumanJoint
+import com.coachchicken.core.Vec3
+import com.coachchicken.core.overlayPin
+import com.coachchicken.core.OVERLAY_PINS
+import com.coachchicken.core.OVERLAY_SNAP_EXTRA
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.runtime.mutableFloatStateOf
@@ -206,6 +211,7 @@ fun PoseOverlay(
     }
     // the 3D camera of the last frame drawn (fitted, and as drawn): the zone and dots go over the 3D view through it
     val cameras = remember { arrayOfNulls<CharacterFrame>(2) }
+    val drawnJoints = remember { arrayOf<Map<HumanJoint, Vec3>>(emptyMap()) }
     // which way the player faces, as it appears on screen: the ghost turns to match once a body has been seen
     val facingRight = remember { booleanArrayOf(false) }
     BoxWithConstraints(modifier) {
@@ -278,10 +284,11 @@ fun PoseOverlay(
                     alpha = if (seen) (avatar / 0.3f).coerceIn(0f, 1f) else 0f
                     if (mirror) scaleX = -1f // the preview is mirrored for the front camera; the detector's picture isn't
                 },
-            onCamera = { fit, camera -> cameras[0] = fit; cameras[1] = camera },
+            onCamera = { fit, camera, drawn -> cameras[0] = fit; cameras[1] = camera; drawnJoints[0] = drawn },
         )
         // the goal zone and form dots over the 3D view: each picture point carried onto the body's plane through the fitted camera,
-        // then seen through the drifting, turning one, so they stay on the player
+        // then seen through the drifting, turning one, then pinned to the skeleton as drawn (overlayPin): the dots on its joints, the
+        // zone turned, scaled and shifted with them
         Canvas(Modifier.matchParentSize().graphicsLayer { alpha = if (seen) (avatar / 0.3f).coerceIn(0f, 1f) else 0f }) {
             clockMs.let { } // redrawn every frame the camera moves
             val fit = cameras[0]; val camera = cameras[1]
@@ -297,7 +304,18 @@ fun PoseOverlay(
                 val sx = (p[0] * wPx).toFloat()
                 return Offset(if (mirror) wPx - sx else sx, (p[1] * hPx).toFloat())
             }
-            drawPoseScene(pose, clockMs, heightPx = fh, bones = false) { x, y -> through(x, y) }
+            fun drawnAt(j: HumanJoint): Offset? = drawnJoints[0][j]?.let { camera.project(it) }?.let {
+                val sx = (it[0] * wPx).toFloat()
+                Offset(if (mirror) wPx - sx else sx, (it[1] * hPx).toFloat())
+            }
+            val lms = pose.landmarks
+            val pin = overlayPin(lms, { x, y -> through(x, y).let { doubleArrayOf(it.x.toDouble(), it.y.toDouble()) } },
+                { j -> drawnAt(j)?.let { doubleArrayOf(it.x.toDouble(), it.y.toDouble()) } })
+            val snapped = (OVERLAY_PINS + OVERLAY_SNAP_EXTRA).mapNotNull { (i, j) -> lms.getOrNull(i)?.let { l -> drawnAt(j)?.let { Triple(l.x, l.y, it) } } }
+            drawPoseScene(pose, clockMs, heightPx = fh, bones = false) { x, y ->
+                snapped.firstOrNull { it.first == x && it.second == y }?.third // a joint's dot on the joint as drawn
+                    ?: through(x, y).let { o -> pin?.apply(o.x.toDouble(), o.y.toDouble())?.let { Offset(it[0].toFloat(), it[1].toFloat()) } ?: o }
+            }
         }
     }
     }

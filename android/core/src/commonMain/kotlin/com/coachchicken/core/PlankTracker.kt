@@ -20,6 +20,8 @@ import kotlin.math.exp
  *    the pose for longer than the grace while the person is still planking, and the pose model cannot tell: a real
  *    0.6.3 run (cat_run.csv) had a cat in shot for ~3.6 s with confident but wrong joints (visibility 0.83-0.90), and
  *    the 3 s grace ended the plank 50 ms before good frames came back.
+ *  - Counting: the time of a lapse the plank came back from is not plank time ([uncountedMs], [countedMs]): dropping to the floor
+ *    for under the grace and getting back up must not count (6 Dec, 3d.12: two drops of 1.4 s and 2 s counted towards the 60 s).
  */
 class PlankTracker(
     private val startHoldMs: Long = 1_000,
@@ -53,6 +55,10 @@ class PlankTracker(
     private var awaitingFirstPlank = false
     private var pausedSince: Long? = null
 
+    /** The lapses since the plank started that it came back from (from the last plank frame to recovering), which don't count. */
+    var uncountedMs = 0L
+        private set
+
     /** [holdOpen]: if the grace runs out, pause and wait for a comeback instead of ending (see the class comment). */
     fun update(nowMs: Long, reading: PoseReading, holdOpen: Boolean = false): Event? {
         val inPlank = reading == PoseReading.PLANK
@@ -74,6 +80,7 @@ class PlankTracker(
                 armedSince = null
                 lostSince = null
                 warned = false
+                uncountedMs = 0
                 return Event.STARTED
             }
             return null
@@ -98,6 +105,7 @@ class PlankTracker(
         if (paused != null) {
             if (smoothed >= recoverAbove) {
                 pausedSince = null
+                lostSince?.let { uncountedMs += nowMs - it }
                 lostSince = null
                 warned = false
                 return Event.RESUMED
@@ -119,6 +127,7 @@ class PlankTracker(
                 warned = false
             }
         } else if (smoothed >= recoverAbove) {
+            uncountedMs += nowMs - lostSince!!
             lostSince = null
             val wasWarned = warned
             warned = false
@@ -168,6 +177,9 @@ class PlankTracker(
     /** How long the current lapse has lasted (0 when the plank is fine). */
     fun lapseMs(nowMs: Long): Long = lostSince?.let { nowMs - it } ?: 0L
 
+    /** The plank time at [nowMs] of a plank started at [startedMs]: all of it but the lapses, the current one included. */
+    fun countedMs(nowMs: Long, startedMs: Long): Long = (nowMs - startedMs - uncountedMs - lapseMs(nowMs)).coerceAtLeast(0)
+
     /** 0..1: how far we are towards starting (1 once a plank has started). */
     fun holdProgress(nowMs: Long): Float = when {
         active -> 1f
@@ -185,5 +197,6 @@ class PlankTracker(
         warned = false
         awaitingFirstPlank = false
         pausedSince = null
+        uncountedMs = 0
     }
 }

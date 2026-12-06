@@ -305,7 +305,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
      * [pose]'s joints where the drawn skeleton has them: each driven bone's node (its start joint), the hands' and toes' nodes for the
      * wrists and the balls of the feet; the head's end, which no node starts at, as [pose] has it.
      */
-    private fun drawnJoints(pose: CharacterPose): Map<HumanJoint, Vec3> {
+    fun drawnJoints(pose: CharacterPose): Map<HumanJoint, Vec3> {
         if (!hasRestTranslations) return pose.joints // an older rig.txt, without them: there is no drawn skeleton to read
         val world = nodeWorlds(pose)
         val out = LinkedHashMap(pose.joints)
@@ -403,7 +403,7 @@ data class CharacterPose(
      */
     fun frameFor(landmarks: List<Landmark>, aspect: Double, gravityUp: Vec3? = null): CharacterFrame? {
         val seen = jointsFromLandmarks { i ->
-            landmarks.getOrNull(i)?.takeIf { it.visibility >= 0.5f }?.let { Vec3(it.x * aspect, it.y.toDouble(), 0.0) }
+            landmarks.getOrNull(i)?.takeIf { it.visibility >= 0.5f && inPicture(it.x.toDouble(), it.y.toDouble()) }?.let { Vec3(it.x * aspect, it.y.toDouble(), 0.0) }
         }
         var right = cameraTurn.rotate(Vec3(1.0, 0.0, 0.0))
         var up = cameraTurn.rotate(Vec3(0.0, 1.0, 0.0))
@@ -681,7 +681,13 @@ fun floorUnder(joints: Map<HumanJoint, Vec3>, floorHeight: Double): Double? =
  * perspective camera shook the whole 3D world (it bounced on the phone, 6 Dec); the card, fed four poses a second and blended
  * between them, already looked calm. After a gap of over [resetSec] (no body seen) it starts again from the next fit.
  */
-class SteadyCamera(private val tauSec: Double = 0.5, private val resetSec: Double = 1.0) {
+/**
+ * The 3D camera's steadying time constant, seconds. 0.5 at first: calm, but a drop to the floor took most of a second to show
+ * (6 Dec, 3d.12). See OverlayReplay for the trade with the shake.
+ */
+const val STEADY_TAU_SEC = 0.25
+
+class SteadyCamera(private val tauSec: Double = STEADY_TAU_SEC, private val resetSec: Double = 1.0) {
     private var last: CharacterFrame? = null
     private var lastT = 0.0
 

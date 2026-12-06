@@ -175,7 +175,8 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             var prev = fromElapsed
             while (isActive) {
                 delay(TICK_MS)
-                val elapsed = platform.elapsedRealtimeMs() - startedRealtime
+                // lapses (the form lost, then back) don't count: the clock holds through one
+                val elapsed = maxOf(prev, tracker.countedMs(platform.elapsedRealtimeMs(), startedRealtime))
                 for (cue in timeline.cuesBetween(prev, elapsed)) when (cue) {
                     Cue.LOUD_CLUCK -> sounds.loudCluck()
                     Cue.SQUAWK -> {
@@ -204,7 +205,8 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         val now = platform.elapsedRealtimeMs()
         // Stopped (or left the app) while paused: the plank ended when the form was lost, so the pause can't complete it.
         val endAt = endedAtRealtime ?: if (tracker.isPaused) now - tracker.lapseMs(now) else now
-        val elapsed = (endAt - startedRealtime).coerceIn(0, now - startedRealtime)
+        // less the lapses it came back from, which don't count (PlankTracker.uncountedMs)
+        val elapsed = (endAt - startedRealtime - tracker.uncountedMs).coerceIn(0, now - startedRealtime)
         val completed = timeline.isComplete(elapsed)
         store.append(SessionRecord("plank", startedAt, elapsed, completed))
         poseLog.addEvent(cameraMs(), "PLANK_END completed=$completed elapsedMs=$elapsed")
@@ -272,7 +274,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             // An unfinished plank pauses instead of ending when the form is lost for the grace (a cat in front of the
             // camera looks like getting up), and carries on if the form comes back; see PlankTracker.
             val holdOpen = before.phase == Phase.PLANKING &&
-                !timeline.isComplete((now - tracker.lapseMs(now) - startedRealtime).coerceAtLeast(0))
+                !timeline.isComplete(tracker.countedMs(now, startedRealtime))
             // tracked well enough to draw? (no body, no torso, or the detector glitching: TrackingWatch). While lost, the plank pauses
             // as when the form is lost, and the session fades back to the camera's picture until the player is found again
             val wasLost = before.trackingLost

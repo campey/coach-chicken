@@ -22,6 +22,8 @@ What changed in each release, newest first. The full text of each release, as it
   seen. Planks now keep the detector's 3D points, and their cards replay with the 3D character; older planks replay in 2D.
 - **A 3D farm** (issue #14): the character lies on 3D grass seen through the phone's own lens, with a fence, barns, silos,
   windmills and a treeline behind (Quaternius's CC0 packs); the painted field is now only the sky behind it.
+- The plank clock holds while the form is lost, and time away from a plank you come back from no longer counts towards the 60 s.
+- In the 3D view the form dots sit on the skeleton's joints and the goal zone moves with it; the 3D camera follows twice as fast.
 - Losing track of the player (out of view, or the detector glitching) fades back to the camera's picture and pauses the plank as
   when the form is lost, until they are found again. The goal zone and form dots show over the 3D view again.
 - Debug builds save screenshots at 1, 10, 30 and 60 s into a plank (Pictures/Aura Farm debug).

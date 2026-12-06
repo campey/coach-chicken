@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.coachchicken.core.CharacterFrame
+import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.Vec3
 
@@ -33,6 +34,9 @@ expect fun CharacterPlayer(
     /** The phone's turn (yaw right, pitch up, roll clockwise, degrees, read every frame): the 3D camera turns with it. */
     pan: () -> FloatArray,
     modifier: Modifier,
-    /** Each frame drawn: the fitted camera (steadied, before the drift and the phone's turn) and the one drawn with, to lay 2D over it. */
-    onCamera: (fit: CharacterFrame, camera: CharacterFrame) -> Unit = { _, _ -> },
+    /**
+     * Each frame drawn: the fitted camera (steadied, before the drift and the phone's turn), the one drawn with, and where the skeleton's
+     * joints are drawn (the scene's space), to lay 2D over it.
+     */
+    onCamera: (fit: CharacterFrame, camera: CharacterFrame, drawn: Map<HumanJoint, Vec3>) -> Unit = { _, _, _ -> },
 )

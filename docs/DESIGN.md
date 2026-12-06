@@ -35,9 +35,14 @@ Principles, as they have shown up in decisions so far:
    grace runs out, the plank ends back-dated to when you left it. 60 s or more counts and earns the egg; ending earlier is logged as incomplete and
    you stay in the session to try again.
 
+   **Lapses don't count.** The clock holds through a lapse (from the last frame that was a plank) and the time of a lapse the plank
+   comes back from is left out of the plank's time (`PlankTracker.countedMs`), so it never comes back as a jump. Why: two drops to the
+   floor near the end of a plank (6 Dec, 1.4 s and 2 s, each under the grace) counted towards the 60 s. The elbow alone can't catch
+   the drop sooner: the down frames read 0.11-0.17 torso lengths of elbow drop, and a loose sleeve on a steady plank reads 0.13.
+
    **The resume window.** A plank that has not reached 60 s does not end when the grace runs out: it **pauses** for **5 s**. The clock
    stops, the quiet cluck loop stops, and the hint says "Paused. Get back into plank to carry on" with a countdown. Get back into position
-   and the plank carries on as if it had never been lost (the clock still counts from the original start, so the time away counts). Stay
+   and the plank carries on where the clock stopped (the time away doesn't count). Stay
    away and it ends, back-dated as above. Why: something in front of the camera garbles the pose in a way that looks just like getting up.
    A real run had a cat walk through for about 3.6 s while the plank was held; MediaPipe fitted a confident kneeling body through the cat
    (visibility 0.83-0.90, higher than during the good plank), and the 3 s grace ended the plank 50 ms before good frames came back

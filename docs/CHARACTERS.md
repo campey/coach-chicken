@@ -232,8 +232,12 @@ lowest joint, as for the shadow), centred under the hips. It holds:
 
 **The zone and dots over the 3D view.** The 3D view fills the screen, so the goal zone and form dots, drawn in the picture's
 coordinates, go on a layer above it: each picture point is carried onto the body's plane through the fitted camera
-(`CharacterFrame.pictureToWorld`) and seen through the drifting, turning one (`project`), so they stay on the player. The
-renderers report both cameras every frame (`onCamera`). Over the camera's picture (finding the player, or after losing them) the
+(`CharacterFrame.pictureToWorld`) and seen through the drifting, turning one (`project`), so they stay on the player. Then they
+are pinned to the skeleton as drawn (`overlayPin`): the shoulders', hips' and ankles' dots go on those joints, and everything else
+(the zone) is turned, scaled and shifted by the best fit of the shoulders, hips and knees onto theirs (`ScreenSimilarity`). Through the
+camera alone the dots sat 7 to 10% of the picture's height off the joints all plank long, and moved more than the skeleton did (the
+6 Dec 3d.12 log, replayed by `OverlayReplay`): the 3D body's proportions never quite match the picture's. The renderers report both
+cameras and the drawn joints every frame (`onCamera`). Over the camera's picture (finding the player, or after losing them) the
 3D view is hidden, as its ground would cover the viewfinder, and the 2D skeleton, dots and zone are drawn as before.
 
 **Debug screenshots.** A debug build saves a screenshot of the whole screen, 3D view included (PixelCopy), at 1, 10, 30 and 60 s into
@@ -242,8 +246,9 @@ detector saw. Not on iOS yet.
 
 **Holding it steady.** Refitted every frame on the detector's points, the perspective camera shook the whole world, and the world,
 anchored to the hips every frame, shook with them (it bounced on the phone, 6 Dec; the card, fed four poses a second and blended,
-looked calm). So the camera follows its fit through `SteadyCamera` (place, aim and view drift to each new fit with a 0.5 s time
-constant), and the world's floor is held by `GroundAnchor`: still while the hips stay within 60 cm, gliding after them when they go
+looked calm). So the camera follows its fit through `SteadyCamera` (place, aim and view drift to each new fit with a 0.25 s time
+constant, `STEADY_TAU_SEC`: 0.5 s took most of a second to show a drop to the floor; the replay shows the body moving as much a
+frame at either), and the world's floor is held by `GroundAnchor`: still while the hips stay within 60 cm, gliding after them when they go
 further, its height the contacts' floor smoothed over 0.4 s; the shadow lies on that same held floor. The camera drifts (the orbit)
 about the steadied body's middle. The phone's turn (the 2D field's yaw, pitch and roll) turns the 3D camera at its eye
 (`CharacterFrame.panned`) rather than sliding the 3D view: it fills the screen now, and slid it showed its edge (a panel down the

@@ -59,7 +59,7 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame) -> Unit) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
@@ -108,7 +108,8 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     var tint: Color = Color.White
     var orbitSource: () -> Float = { 0f }
     var panSource: () -> FloatArray = { floatArrayOf(0f, 0f, 0f) }
-    var onCamera: (CharacterFrame, CharacterFrame) -> Unit = { _, _ -> }
+    var onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit = { _, _, _ -> }
+    private var drawn: Map<HumanJoint, Vec3> = emptyMap()
     var mirror = false
     private val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
     private val ground = GroundAnchor() // the world's floor, held still under a plank
@@ -211,6 +212,7 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
             val t = frameTimeNanos / 1e9
             if (posed != null) {
                 apply(posed.first, ground.update(posed.first.joints, rig.floorHeight, t))
+                drawn = rig.drawnJoints(posed.first)
                 posed.second?.let { fit -> held = steady.update(fit, t) } // otherwise the last fit stands
             }
             held?.let { f ->
@@ -223,7 +225,7 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
                 val p = panSource() // the phone's turn, in the camera (sliding the view showed its edge)
                 val camera = view.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), mirror)
                 frameCamera(camera); framed = true
-                onCamera(f, camera)
+                onCamera(f, camera, drawn)
             }
             if (tint != tinted) {
                 tinted = tint
