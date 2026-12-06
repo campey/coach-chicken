@@ -107,7 +107,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
             }
             val day = state.day
             if (lore) {
-                LoreScreen { lore = false }
+                LoreScreen(coach.appVersion) { lore = false }
             } else if (day != null) {
                 DayScreen(day, coach::closeDay)
             } else when (state.phase) {

@@ -34,7 +34,7 @@ private const val MONKEY_ISLAND_URL = "https://monkeyisland.fandom.com/wiki/Rubb
 
 /** Why a chicken: the lore. */
 @Composable
-fun LoreScreen(onClose: () -> Unit) {
+fun LoreScreen(version: String = "", onClose: () -> Unit) {
     PlatformBackHandler(onClose)
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -68,6 +68,11 @@ fun LoreScreen(onClose: () -> Unit) {
             LoreText(
                 "So that is the job. A quiet cluck while you hold the plank, a louder one every ten seconds, a squawk when you reach " +
                     "the minute, and a long, building bwaaak if your form slips. This chicken is not useless either. It is helping you train!",
+            )
+            // which build this is (for bug reports and pose logs)
+            if (version.isNotEmpty()) Text(
+                "Aura Farm $version", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
             )
         }
     }

@@ -115,6 +115,9 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     /** Everything the camera saw in the latest session, ready to paste. */
     fun poseLogText(): String = poseLog.render()
 
+    /** The app's version, as the "A chicken?" page shows it. */
+    val appVersion: String get() = platform.appVersion
+
     /** The pose log's file name: the app version and [stamp] (an ISO time), with only letters, digits, dots and dashes. */
     fun poseLogFileName(stamp: String): String =
         "aura-farm-pose-log-${platform.appVersion}-${stamp.take(19)}.txt".replace(Regex("[^A-Za-z0-9.-]"), "-")

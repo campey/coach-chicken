@@ -150,6 +150,7 @@ Monkey Island*, which Guybrush Threepwood was sure would be completely useless u
 one is a squeaky rubber chicken with a pivoting neck, bought in Malaysia, that served as an exercise squeaker through covid. The
 job: a quiet cluck while you hold, a louder one every ten seconds, a squawk at the minute, and a long building bwaaak if form slips.
 *This chicken is not useless either: it is helping you train.* Keep to these facts; an earlier line that was invented was removed.
+Under the story, in small print, the page shows the app's version ("Aura Farm 0.7.0").
 
 The sounds are synthesised placeholders (`tools/generate_sounds.py`) and are meant to be replaced by recordings.
 

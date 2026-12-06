@@ -82,7 +82,7 @@ class ScreenshotTest {
     }
 
     @Test fun lore() {
-        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { LoreScreen {} } } }
+        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { LoreScreen("0.7.0") {} } } }
     }
 
     private fun card(): CardData {
