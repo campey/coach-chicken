@@ -743,14 +743,17 @@ class SteadyCamera(private val tauSec: Double = STEADY_TAU_SEC, private val rese
     }
 }
 
-/** How much of the view to leave clear round the whole skeleton once the camera has pulled back ([CharacterFrame.framing]). */
-const val FRAMING_MARGIN = 0.15
+/**
+ * How much of the view to leave clear round the whole skeleton once the camera has pulled back ([CharacterFrame.framing]). 0.1, then
+ * 0.15, looked cramped on the phone ("pull back further", 6 Dec); 0.3 left a small figure on the horizon.
+ */
+const val FRAMING_MARGIN = 0.22
 
 /**
  * The furthest the camera backs off, metres. On the 6 Dec log (the phone 0.9 m from the hips) a whole plank took 0.5 to 0.8 m; getting
  * up, a frame never fitted at all.
  */
-const val FRAMING_MAX_BACK = 2.5
+const val FRAMING_MAX_BACK = 4.0
 
 /**
  * The 3D camera pulled back to show the whole player once they are in the field ([update] once a frame, [amount] 0..1 as the field
