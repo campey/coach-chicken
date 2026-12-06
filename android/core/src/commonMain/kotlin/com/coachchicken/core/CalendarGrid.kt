@@ -54,6 +54,16 @@ fun buildCalendar(
 data class Streak(val days: Int, val doneToday: Boolean)
 
 /**
+ * The home screen's call to action for [streak]: done today, a streak to keep going, or none (never started, or lost, issue #17:
+ * after a missed day "extend your streak" next to a 0 made no sense).
+ */
+fun streakPrompt(streak: Streak): String = when {
+    streak.doneToday -> "Today's plank is done. Streak extended!"
+    streak.days > 0 -> "Do a plank today to extend your streak!"
+    else -> "Do a plank today to start a new streak!"
+}
+
+/**
  * The current streak: consecutive trained days ending today, or ending yesterday while today is still to do
  * (so the number stays put, but [Streak.doneToday] is false until today's plank is in).
  */

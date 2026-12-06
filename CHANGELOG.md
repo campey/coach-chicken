@@ -13,6 +13,8 @@ What changed in each release, newest first. The full text of each release, as it
 - Backups are read and written by the app's own small zip code on both phones. Every backup Android ever wrote still restores.
 
 ### Changed
+- When the streak is lost, the home screen now says "Do a plank today to start a new streak!" instead of inviting you to
+  extend a streak of 0 (issue #17).
 - Under the hood: `core` is Kotlin Multiplatform, and the screens moved to a shared `ui` module. Android looks and behaves the same
   (the screenshot tests are pixel-identical).
 

@@ -37,6 +37,17 @@ class ScreenshotTest {
         }
     }
 
+    /** A lost streak (issue #17): 0 days, nothing today, a plank most other days; the card invites a new streak. */
+    @Test fun homeLostStreak() {
+        val today = LocalDate(2026, 12, 6)
+        val cal = buildCalendar(today, (2..20).associate { today.minus(it, DateTimeUnit.DAY) to listOf(LocalTime(8, 30)) })
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { HomeScreen(UiState(calendar = cal, streak = Streak(0, false)), {}, null) {} }
+            }
+        }
+    }
+
     /** The home menu panel (the popup around it cannot be rendered headless): every row with its icon, and the pose-log row disabled. */
     @Test fun homeMenu() {
         paparazzi.snapshot {

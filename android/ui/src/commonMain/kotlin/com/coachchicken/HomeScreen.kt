@@ -1,5 +1,7 @@
 package com.coachchicken
 
+import com.coachchicken.core.streakPrompt
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -155,7 +157,7 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(if (done) "✅" else "⏱️", fontSize = 34.sp) // a check when it's done, a stopwatch when a plank is due
                         Text(
-                            if (done) "Today's plank is done. Streak extended!" else "Do a plank today to extend your streak!",
+                            streakPrompt(state.streak),
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = Color.White,
                         )
                     }
