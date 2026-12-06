@@ -109,13 +109,16 @@ class RigPoseExport {
         }
         val aspect = d("aspect") ?: (4.0 / 3)
         val pose = CharacterDriver(rig).pose(lms, up, front, planking)!!
-        val f = pose.frameFor(lms, aspect)!!
+        val view = System.getenv("VIEW")?.split(',')?.map { it.toDouble() } // the overlay's edges in picture units, as the app passes them
+        val f = pose.frameFor(lms, aspect, up?.let { cameraUpInModel(it, front) })!!.let { if (view != null) it.over(aspect, view[0], view[1], view[2], view[3]) else it }
+            .let { if (System.getenv("ORTHO") == "1") it else it.withPerspective(pictureVerticalFov(aspect), floorUnder(pose.joints, rig.floorHeight), pose.joints[HumanJoint.HIPS]) }
         val low = pose.joints.values.minOf { it.y }
         println("t=${row[0]} planking=$planking up=$up front=$front heights: " + pose.joints.entries.joinToString { (k, v) -> "$k ${"%.2f".format(v.y - low)}" })
         fun v(p: Vec3) = "${p.x} ${p.y} ${p.z}"
         out.writeText(buildString {
             appendLine("offset ${v(pose.offset)}"); appendLine("aspect $aspect")
-            appendLine("frame ${v(f.eye)} ${v(f.forward)} ${v(f.up)} ${v(f.right)} ${f.left} ${f.rightEdge} ${f.bottom} ${f.top}")
+            appendLine("frame ${v(f.eye)} ${v(f.forward)} ${v(f.up)} ${v(f.right)} ${f.left} ${f.rightEdge} ${f.bottom} ${f.top} ${f.focus} ${if (f.perspective) 1 else 0}")
+            if (view != null) appendLine("aspect ${(view[1] - view[0]) / (view[3] - view[2])}") // the overlay's shape, not the picture's
             lms.forEachIndexed { i, l -> if (l.visibility >= 0.5f && names.containsKey(i)) appendLine("lm $i ${l.x} ${l.y}") }
             rig.matrices(pose).forEach { (n, m) -> appendLine("matrix $n ${m.joinToString(" ")}") }
         })

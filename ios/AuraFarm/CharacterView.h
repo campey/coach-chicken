@@ -13,7 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// limb stretch, grounding).
 - (void)setMatrices:(const float *)matrices;
 
-/// An orthographic camera (CharacterPose.frameFor): eye, forward and up (3 doubles each), then left, right, bottom, top.
+/// A perspective camera (CharacterFrame.withPerspective): eye, forward and up (3 doubles each), then the frustum's left, right,
+/// bottom, top at the near plane (CharacterFrame.frustum(CAMERA_NEAR)).
 - (void)setCamera:(const double *)eyeForwardUp bounds:(const double *)leftRightBottomTop;
 
 /// Multiplies the character's colour (sRGB, 0..1): the grade's.

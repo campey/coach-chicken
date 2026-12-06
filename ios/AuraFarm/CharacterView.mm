@@ -155,7 +155,8 @@ using utils::EntityManager;
 }
 
 - (void)setCamera:(const double *)c bounds:(const double *)b {
-    _camera->setProjection(Camera::Projection::ORTHO, b[0], b[1], b[2], b[3], 0.1, 30.0);
+    // a perspective frustum, its edges at the near plane (core's CharacterFrame.frustum, CAMERA_NEAR and CAMERA_FAR)
+    _camera->setProjection(Camera::Projection::PERSPECTIVE, b[0], b[1], b[2], b[3], 0.05, 600.0);
     double3 eye = {c[0], c[1], c[2]};
     double3 forward = {c[3], c[4], c[5]};
     _camera->lookAt(eye, eye + forward, double3{c[6], c[7], c[8]});
@@ -168,7 +169,7 @@ using utils::EntityManager;
     MaterialInstance *const *materials = instance->getMaterialInstances();
     for (size_t i = 0; i < instance->getMaterialInstanceCount(); i++) {
         const char *name = materials[i]->getName();
-        if (name && strcmp(name, "CharacterShadow") == 0) continue; // the shadow stays black (core's SHADOW_NODE; add_shadow.py)
+        if (!name || strcmp(name, "Character") != 0) continue; // only the character takes the grade's colour (core's CHARACTER_MATERIAL), not the shadow, ground or props
         materials[i]->setParameter("baseColorFactor", RgbaType::sRGB, float4{red, green, blue, 1.0f});
     }
 }

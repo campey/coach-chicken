@@ -423,7 +423,7 @@ private fun FormCanvas(track: CardTrack, pos: Double, gs: Double, aura: Double, 
         val (s, ox, oy) = place(w, h)
         // the scene where the plank happened: the field, level, behind the skeleton
         val corner = 10.dp.toPx()
-        clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(corner))) }) { drawScene(rec.scene, WorldView(), 0f) }
+        clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(corner))) }) { drawScene(rec.scene, WorldView(), 0f, skyOnly = in3d && active) }
         val i = track.indexAt(pos)
         val a = track.joints.getOrNull(i) ?: (0 until i).reversed().firstNotNullOfOrNull { track.joints[it] } ?: return@Canvas
         val b = track.joints.getOrNull(min(i + 1, track.n - 1)) ?: a

@@ -24,7 +24,12 @@ import com.coachchicken.core.Vec3
 import com.coachchicken.core.CharacterDriver
 import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
-import com.coachchicken.core.SHADOW_NODE
+import com.coachchicken.core.CHARACTER_MATERIAL
+import com.coachchicken.core.CAMERA_FAR
+import com.coachchicken.core.CAMERA_NEAR
+import com.coachchicken.core.pictureVerticalFov
+import com.coachchicken.core.cameraUpInModel
+import com.coachchicken.core.floorUnder
 import com.google.android.filament.Camera
 import com.google.android.filament.Colors
 import com.google.android.filament.Engine
@@ -66,7 +71,8 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val input = latest
             driver.pose(input.landmarks, input.screenUp(), input.front, input.planking)?.let { p ->
                 val v = input.pictureView()
-                p to p.frameFor(input.landmarks, input.aspect.toDouble())?.over(input.aspect.toDouble(), v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), v[3].toDouble())
+                p to p.frameFor(input.landmarks, input.aspect.toDouble(), input.screenUp()?.let { cameraUpInModel(it, input.front) })?.over(input.aspect.toDouble(), v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), v[3].toDouble())
+                    ?.withPerspective(pictureVerticalFov(input.aspect.toDouble()), floorUnder(p.joints, rig.floorHeight), p.joints[HumanJoint.HIPS]) // the phone's lens, so the ground recedes as it did; never under the floor
             }
         }
         onDispose { stage.destroy() }
@@ -180,7 +186,8 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     }
 
     private fun frameCamera(f: CharacterFrame) {
-        camera.setProjection(Camera.Projection.ORTHO, f.left, f.rightEdge, f.bottom, f.top, 0.1, 30.0)
+        val b = f.frustum(CAMERA_NEAR)
+        camera.setProjection(if (f.perspective) Camera.Projection.PERSPECTIVE else Camera.Projection.ORTHO, b[0], b[1], b[2], b[3], CAMERA_NEAR, CAMERA_FAR)
         val at = f.eye + f.forward
         camera.lookAt(f.eye.x, f.eye.y, f.eye.z, at.x, at.y, at.z, f.up.x, f.up.y, f.up.z)
     }
@@ -205,7 +212,7 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
             }
             if (tint != tinted) {
                 tinted = tint
-                for (m in asset.instance.materialInstances) if (m.name != SHADOW_NODE) m.setParameter("baseColorFactor", Colors.RgbaType.SRGB, tint.red, tint.green, tint.blue, 1f)
+                for (m in asset.instance.materialInstances) if (m.name == CHARACTER_MATERIAL) m.setParameter("baseColorFactor", Colors.RgbaType.SRGB, tint.red, tint.green, tint.blue, 1f)
             }
             val chain = swapChain ?: return
             if (!framed) return // nothing fitted yet: nowhere sensible to look

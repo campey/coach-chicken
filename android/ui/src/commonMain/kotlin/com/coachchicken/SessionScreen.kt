@@ -189,6 +189,7 @@ private fun CameraLayer(
     val findingAlpha by androidx.compose.animation.core.animateFloatAsState(if (bodyFound) 0f else 1f, tween(350), label = "finding")
     StartSequenceLayers(
         progress, view, nowSec, Modifier.fillMaxSize(), positionAlpha = findingAlpha,
+        skyOnly = { drawsCharacter && bodyFound && progress >= 1f }, // the 3D world is up: it shows only with the player
         camera = { m -> camera(state.frontCamera, m) { lm, aspect -> latestOnPose.value(lm, aspect) } },
         pose = { avatar -> PoseOverlay(state.pose, mirror = state.frontCamera, modifier = Modifier.fillMaxSize(), avatar = avatar, view = view, templateAlpha = ghost) },
     )

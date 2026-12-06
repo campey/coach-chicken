@@ -19,6 +19,10 @@ import com.coachchicken.core.BoneMap
 import com.coachchicken.core.CharacterDriver
 import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
+import com.coachchicken.core.CAMERA_NEAR
+import com.coachchicken.core.pictureVerticalFov
+import com.coachchicken.core.cameraUpInModel
+import com.coachchicken.core.floorUnder
 import com.coachchicken.core.CharacterRig
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.Vec3
@@ -96,9 +100,10 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val byName = rig.matrices(pose)
             rig.nodeNames.forEachIndexed { i, n -> byName[n]?.copyInto(matrices, 16 * i) }
             renderer.pose(view, matrices)
-            pose.frameFor(lms, a.toDouble())?.let { picture ->
+            pose.frameFor(lms, a.toDouble(), up()?.let { cameraUpInModel(it, front) })?.let { picture ->
                 val pv = viewNow()
                 val fit = picture.over(a.toDouble(), pv[0].toDouble(), pv[1].toDouble(), pv[2].toDouble(), pv[3].toDouble())
+                    .withPerspective(pictureVerticalFov(a.toDouble()), floorUnder(pose.joints, rig.floorHeight), pose.joints[HumanJoint.HIPS]) // the phone's lens; never under the floor
                 val amount = orbitNow()
                 val hips = pose.joints[HumanJoint.HIPS]
                 val f = if (amount > 0.01f && hips != null) {
@@ -109,7 +114,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
                 renderer.camera(
                     view,
                     doubleArrayOf(f.eye.x, f.eye.y, f.eye.z, f.forward.x, f.forward.y, f.forward.z, f.up.x, f.up.y, f.up.z),
-                    doubleArrayOf(f.left, f.rightEdge, f.bottom, f.top),
+                    f.frustum(CAMERA_NEAR), // at the near plane: CharacterView.mm sets a perspective frustum from CAMERA_NEAR to CAMERA_FAR
                 )
             }
             // place the view over the box as it is drawn: its corners on screen (in points) give the affine transform

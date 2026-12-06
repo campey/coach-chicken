@@ -24,7 +24,7 @@ class ShadowTest {
     @Test fun theShadowLiesOnTheFloorUnderAPlankFromForearmsToToes() {
         val m = shadowMatrix(plank, floorHeight = 0.02)
         val centre = apply(m, Vec3.ZERO)
-        assertEquals(0.002, centre.y, 1e-9) // on the floor (the ball of the foot is 0.02 above it), just over it
+        assertEquals(0.005, centre.y, 1e-9) // on the floor (the ball of the foot is 0.02 above it), just over it
         // the square's long ends land past the fists and past the toes, along the body
         val ends = listOf(apply(m, Vec3(0.5, 0.0, 0.0)), apply(m, Vec3(-0.5, 0.0, 0.0)))
         val alongEnds = ends.map { (it - Vec3(1.0, 0.0, 2.0)) dot dir }.sorted()
@@ -39,13 +39,13 @@ class ShadowTest {
     @Test fun standingItIsASmallPoolAtTheFeet() {
         val stand = mapOf(HumanJoint.HIPS to Vec3(0.0, 0.9, 0.0), HumanJoint.HEAD to Vec3(0.0, 1.6, 0.0), HumanJoint.L_TOE to Vec3(0.1, 0.02, 0.1), HumanJoint.R_TOE to Vec3(-0.1, 0.02, 0.1))
         val m = shadowMatrix(stand, floorHeight = 0.02)
-        assertEquals(0.002, apply(m, Vec3.ZERO).y, 1e-9)
+        assertEquals(0.005, apply(m, Vec3.ZERO).y, 1e-9)
         assertTrue((apply(m, Vec3(0.5, 0.0, 0.0)) - apply(m, Vec3(-0.5, 0.0, 0.0))).length < 0.2 + 2 * SHADOW_MARGIN + 1e-6)
     }
 
     @Test fun theRigSetsTheShadowWithItsBones() {
         val rig = CharacterRig(listOf(RigBone("Root", null, Quat.IDENTITY)), HumanJoint.entries.associateWith { Vec3(0.0, if (it == HumanJoint.L_TOE) 0.02 else 1.0, 0.0) }, BoneMap(emptyMap()))
-        assertEquals(listOf("Root", SHADOW_NODE), rig.nodeNames)
+        assertEquals(listOf("Root", SHADOW_NODE, WORLD_NODE), rig.nodeNames)
         assertEquals(0.02, rig.floorHeight, 1e-12)
         assertTrue(SHADOW_NODE in rig.matrices(CharacterPose(Vec3.ZERO, emptyMap(), plank)))
     }

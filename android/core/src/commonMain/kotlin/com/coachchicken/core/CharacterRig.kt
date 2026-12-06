@@ -222,10 +222,11 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
 
     /** Every node's local matrix for [pose] (see [nodeMatrices]), and the shadow's ([shadowMatrix]): what the renderers set. */
     fun matrices(pose: CharacterPose): Map<String, FloatArray> =
-        nodeMatrices(bones, pose.locals, pose.stretch, pose.offset) + (SHADOW_NODE to shadowMatrix(pose.joints, floorHeight))
+        nodeMatrices(bones, pose.locals, pose.stretch, pose.offset) + (SHADOW_NODE to shadowMatrix(pose.joints, floorHeight)) +
+            (WORLD_NODE to worldMatrix(pose.joints, floorHeight))
 
     /** The nodes the renderers set, in a fixed order: the rig's bones, then the shadow (a .glb without one just lacks that node). */
-    val nodeNames: List<String> get() = bones.map { it.name } + SHADOW_NODE
+    val nodeNames: List<String> get() = bones.map { it.name } + SHADOW_NODE + WORLD_NODE
 
     /** How far the lowest joint (the ball of the foot) stands above the floor at rest: the floor is that far under it when posed. */
     val floorHeight: Double by lazy { rest.values.minOf { it.y } }
@@ -283,13 +284,24 @@ data class CharacterPose(
      * picture coordinates (the zone, the form dots, the shadow) lines up. Fitted by least squares (a scale and a shift) on the
      * joints seen well; null if fewer than three are.
      */
-    fun frameFor(landmarks: List<Landmark>, aspect: Double): CharacterFrame? {
+    fun frameFor(landmarks: List<Landmark>, aspect: Double, gravityUp: Vec3? = null): CharacterFrame? {
         val seen = jointsFromLandmarks { i ->
             landmarks.getOrNull(i)?.takeIf { it.visibility >= 0.5f }?.let { Vec3(it.x * aspect, it.y.toDouble(), 0.0) }
         }
-        val right = cameraTurn.rotate(Vec3(1.0, 0.0, 0.0))
-        val up = cameraTurn.rotate(Vec3(0.0, 1.0, 0.0))
-        val forward = cameraTurn.rotate(Vec3(0.0, 0.0, -1.0))
+        var right = cameraTurn.rotate(Vec3(1.0, 0.0, 0.0))
+        var up = cameraTurn.rotate(Vec3(0.0, 1.0, 0.0))
+        var forward = cameraTurn.rotate(Vec3(0.0, 0.0, -1.0))
+        // the phone's own tilt, from gravity ([gravityUp]: the true up in the camera's axes, cameraUpInModel), rather than the
+        // body's: the detector's 3D points come tipped (20 degrees on the 6 Dec log), which an orthographic camera hid but which
+        // puts a perspective one under the floor. Looking where the levelled camera looks, around, at the phone's elevation.
+        gravityUp?.takeIf { it.length > 1e-9 }?.let { g ->
+            val worldUp = Vec3(0.0, 1.0, 0.0)
+            val sinE = (Vec3(0.0, 0.0, -1.0) dot g.normalized()).coerceIn(-0.99, 0.99)
+            val h = forward.perpendicularTo(worldUp).takeIf { it.length > 1e-6 }?.normalized() ?: return@let
+            forward = (h * kotlin.math.sqrt(1 - sinE * sinE) + worldUp * sinE).normalized()
+            right = (forward cross worldUp).normalized()
+            up = (right cross forward).normalized()
+        }
         val centre = joints[HumanJoint.HIPS] ?: return null
         val eye = centre - forward * 10.0
         // picture point (u right, v down) against the joint in the camera's plane (q right, w up): u = s q + tu, v = tv - s w
@@ -306,7 +318,7 @@ data class CharacterPose(
         if (den < 1e-12 || num <= 0) return null
         val s = num / den
         val tu = mu - s * mq; val tv = mv + s * mw
-        return CharacterFrame(eye, forward, up, right, left = -tu / s, rightEdge = (aspect - tu) / s, bottom = (tv - 1) / s, top = tv / s)
+        return CharacterFrame(eye, forward, up, right, left = -tu / s, rightEdge = (aspect - tu) / s, bottom = (tv - 1) / s, top = tv / s, pictureHeight = 1 / s)
     }
 }
 
@@ -314,7 +326,37 @@ data class CharacterPose(
 data class CharacterFrame(
     val eye: Vec3, val forward: Vec3, val up: Vec3, val right: Vec3,
     val left: Double, val rightEdge: Double, val bottom: Double, val top: Double,
+    /** The camera picture's height in the camera's units at the body (where [left]..[top] are measured): its scale. */
+    val pictureHeight: Double = top - bottom,
+    /** How far in front of [eye] the body's plane is, where [left]..[top] are measured (the orthographic camera stands well back). */
+    val focus: Double = 10.0,
+    /** A perspective camera ([withPerspective]) rather than an orthographic one. */
+    val perspective: Boolean = false,
 ) {
+    /**
+     * The same view through a perspective camera with the phone camera's vertical field of view [vfov] (radians, for the picture's
+     * height): moved in to where a lens that wide sees the picture at the body's size, so the body stays exactly where it was on
+     * screen while the floor and whatever stands on it recede as they did in the picture.
+     */
+    fun withPerspective(vfov: Double, floor: Double? = null, centre: Vec3? = null): CharacterFrame {
+        val d = pictureHeight / (2 * kotlin.math.tan(vfov / 2))
+        val p = copy(eye = eye + forward * (focus - d), focus = d, perspective = true)
+        if (floor == null || centre == null || p.eye.y >= floor + CAMERA_MIN_HEIGHT) return p
+        // never under the floor: tip the view about the body's middle until the lens is just above it (it keeps the body in place)
+        val dist = (centre - p.eye).length
+        val sinE = ((centre.y - floor - CAMERA_MIN_HEIGHT) / dist).coerceIn(-0.99, 0.99)
+        val worldUp = Vec3(0.0, 1.0, 0.0)
+        val h = p.forward.perpendicularTo(worldUp).takeIf { it.length > 1e-6 }?.normalized() ?: return p
+        val q = Quat.fromTo(p.forward, (h * kotlin.math.sqrt(1 - sinE * sinE) + worldUp * sinE).normalized())
+        return p.copy(eye = centre + q.rotate(p.eye - centre), forward = q.rotate(p.forward).normalized(), up = q.rotate(p.up).normalized(), right = q.rotate(p.right).normalized())
+    }
+
+    /** The view's edges on a plane [near] in front of the eye (left, right, bottom, top): a perspective camera's frustum. */
+    fun frustum(near: Double): DoubleArray {
+        val k = if (perspective) near / focus else 1.0
+        return doubleArrayOf(left * k, rightEdge * k, bottom * k, top * k)
+    }
+
     /**
      * This camera flown around [centre] (the player's middle): turned [yaw] about the vertical through it, then [pitch] about its
      * own right axis. The centre stays where it was on screen, at the same distance, with the same framing; only the view of the
@@ -435,7 +477,39 @@ fun shadowMatrix(joints: Map<HumanJoint, Vec3>, floorHeight: Double): FloatArray
     val ax = kotlin.math.cos(theta); val az = kotlin.math.sin(theta)
     val along = pts.map { (it.x - mx) * ax + (it.z - mz) * az }; val across = pts.map { -(it.x - mx) * az + (it.z - mz) * ax }
     val (a0, a1) = along.min() to along.max(); val (c0, c1) = across.min() to across.max()
-    val centre = Vec3(mx + ax * (a0 + a1) / 2 - az * (c0 + c1) / 2, floor + 0.002, mz + az * (a0 + a1) / 2 + ax * (c0 + c1) / 2) // 2 mm up: drawn over the floor line
+    val centre = Vec3(mx + ax * (a0 + a1) / 2 - az * (c0 + c1) / 2, floor + 0.005, mz + az * (a0 + a1) / 2 + ax * (c0 + c1) / 2) // 5 mm up: drawn over the ground
     val turn = Quat.axisAngle(Vec3(0.0, 1.0, 0.0), -theta) // the square's x onto the long axis (a turn about y by -theta takes x to (cos, 0, sin))
     return trsColumnMajor(centre, turn, Vec3(a1 - a0 + 2 * SHADOW_MARGIN, 1.0, c1 - c0 + 2 * SHADOW_MARGIN))
 }
+
+/**
+ * The phone camera's vertical field of view for a picture [aspect] wide (radians): the short side's in landscape, the long side's in
+ * portrait. From the camera the pose logs report (CAMERA_FOV h=68.3 v=54.0 on the 4 and 6 Dec logs, a 4:3 picture); a phone that
+ * says otherwise is a few degrees off, which moves the floor's slant, not the body.
+ */
+fun pictureVerticalFov(aspect: Double): Double = (if (aspect >= 1) PHONE_FOV_SHORT_DEG else PHONE_FOV_LONG_DEG) * kotlin.math.PI / 180
+const val PHONE_FOV_SHORT_DEG = 54.0
+const val PHONE_FOV_LONG_DEG = 68.3
+/** The perspective camera's depth range, metres: near enough for a phone on the floor by the head, far enough for the horizon. */
+const val CAMERA_NEAR = 0.05
+/** The lowest the perspective camera goes, metres above the floor ([CharacterFrame.withPerspective]). */
+const val CAMERA_MIN_HEIGHT = 0.05
+const val CAMERA_FAR = 600.0
+
+/** The world's node in the character's .glb (tools/character/add_world.py): the ground and whatever stands on it, its floor at y = 0. */
+const val WORLD_NODE = "World"
+/** The character's own material (make_character.py): the only one the grade's colour tints, not the shadow, ground or props. */
+const val CHARACTER_MATERIAL = "Character"
+
+/**
+ * The world's matrix for a posed body ([joints], glTF space): its floor brought to the body's ([floorHeight] under the lowest joint),
+ * centred under the hips, unturned (the scene is levelled, so the world's up is up).
+ */
+fun worldMatrix(joints: Map<HumanJoint, Vec3>, floorHeight: Double): FloatArray {
+    val hips = joints[HumanJoint.HIPS] ?: return trsColumnMajor(Vec3.ZERO, Quat.IDENTITY, Vec3(1.0, 1.0, 1.0))
+    val floor = joints.values.minOf { it.y } - floorHeight
+    return trsColumnMajor(Vec3(hips.x, floor, hips.z), Quat.IDENTITY, Vec3(1.0, 1.0, 1.0))
+}
+
+/** The floor under a posed body: [floorHeight] below its lowest joint (as the shadow and the world have it). */
+fun floorUnder(joints: Map<HumanJoint, Vec3>, floorHeight: Double): Double? = joints.values.minOfOrNull { it.y }?.minus(floorHeight)

@@ -86,8 +86,13 @@ bundling or installing the app without them fails with a pointer to this page; t
 5. `CharacterRig` (`core/CharacterRig.kt`) puts it together for one character: `parse` reads its `rig.txt`; `pose(landmarks,
    screenUp, front)` gives every node's local rotation, the shift that grounds it (`groundOffset`) and where its joints ended up;
    `CharacterPose.frameFor` fits an orthographic camera that looks the way the phone did and lays the character over the player
-   as the detector saw them in the picture (least squares, a scale and a shift), so the zone, form dots and shadow, drawn in
-   picture coordinates, line up. Without 3D landmarks there is no pose (nothing is drawn).
+   as the detector saw them in the picture (least squares, a scale and a shift), so the zone and form dots, drawn in picture
+   coordinates, line up. `withPerspective` then turns it into the phone's own lens (54 degrees across a landscape picture's
+   height, 68 in portrait: `pictureVerticalFov`, from the cameras the logs report), moved in so the body's plane keeps exactly its
+   place and size, so the ground and the farm recede as they did through the phone. Its tilt comes from gravity (the phone's), not
+   from the detector's 3D points, which come tipped (20 degrees on the 6 Dec log: harmless to an orthographic camera, but it put a
+   perspective one under the floor); and it never goes below 5 cm over the floor (`CAMERA_MIN_HEIGHT`). Without 3D landmarks there
+   is no pose (nothing is drawn).
 
 ### Cleaning up the points
 
@@ -194,6 +199,27 @@ to the right (`mirror_missing_toe_weights`) and adds the missing bones from the 
 Both feet go down: when one posed toe stands more than 1 cm (`TOE_LEVEL_TOLERANCE`) above the other, which happens when one
 foot is barely seen (6 cm on the 6 Dec log), that leg swings about its hip until its toe is as low, and the character is posed
 again.
+
+### The ground
+
+The character stands in a 3D world, drawn by the same renderer in the same light: `World`, a root node of the `.glb` whose floor
+is y = 0. Every frame core's `worldMatrix` puts that floor under the posed body (the rest pose's ball-of-foot height under its
+lowest joint, as for the shadow), centred under the hips. It holds:
+
+- **The ground**: a grass field 600 m across with a tiled texture (a metre a tile, mipmapped), so distance shows through the
+  perspective camera. Made by `tools/character/add_world.py` (standard library).
+- **The farm**: Quaternius's Farm Buildings and Ultimate Nature packs (CC0; in the private repository's `quaternius/`), laid out by
+  `tools/make_world.py` (Blender) behind the player: a fence line 11 m back with bushes along it, barns, silos, a water tower and
+  windmills from 16 to 60 m, a treeline 38 to 65 m back. "Behind" is away from the phone, so the farm always fills the view past
+  the player. The pack's FBX materials import with zero opacity; `make_world.py` makes them opaque.
+
+The world is anchored to the hips, so it follows the player rather than staying put; for a plank that's nearly still. While it
+shows, the 2D field draws only its sky (`skyOnly`), its haze carried below its horizon so a disagreement between the two horizons
+shows sky. Only the character's material (`Character`) takes the grade's colour.
+
+To rebuild: `venv/bin/python tools/make_world.py -- --pack <assets>/quaternius/farm-buildings --nature
+<assets>/quaternius/ultimate-nature --out build/world`, then `python3 tools/character/add_world.py <character.glb> --props
+build/world/farm_props.glb` (after `make_character.py`, which adds the shadow).
 
 ### The shadow
 

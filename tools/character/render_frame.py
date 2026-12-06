@@ -20,12 +20,14 @@ for line in open(pose_file):
 g2b = lambda x, y, z: Vector((x, -z, y))  # glTF (Y up) to Blender (Z up), as Blender's glTF importer does
 eye, fwd, up, right = (g2b(*frame[i:i + 3]) for i in (0, 3, 6, 9))
 left, right_edge, bottom, top = frame[12:16]
+# optional: the distance to the body's plane and 1 for a perspective camera (CharacterFrame.focus, .perspective)
+focus, persp = (frame[16], frame[17] > 0.5) if len(frame) >= 18 else (10.0, False)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=glb)  # rest from the skin's bind matrices, pose from the nodes: as Filament draws it
 sc = bpy.context.scene
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
-cam.data.type = "ORTHO"
+cam.data.type = "PERSP" if persp else "ORTHO"
 cam.matrix_world = Matrix((
     (right.x, up.x, -fwd.x, eye.x), (right.y, up.y, -fwd.y, eye.y), (right.z, up.z, -fwd.z, eye.z), (0, 0, 0, 1)))
 wide, high = right_edge - left, top - bottom
@@ -33,10 +35,14 @@ cam.data.ortho_scale = max(wide, high)
 cam.data.shift_x = (left + right_edge) / 2 / cam.data.ortho_scale
 cam.data.shift_y = (bottom + top) / 2 / cam.data.ortho_scale
 cam.data.clip_start, cam.data.clip_end = 0.1, 30
+if persp:  # the window left..top lies on the body's plane, focus in front: a lens whose larger side spans it there
+    cam.data.sensor_fit = "AUTO"; cam.data.sensor_width = 36
+    cam.data.lens = 36 * focus / max(wide, high)
+    cam.data.clip_start, cam.data.clip_end = 0.05, 600
 if tint:  # multiply every material's base colour, like Filament's baseColorFactor
     lin = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in tint)
     for m in bpy.data.materials:
-        if not m.use_nodes: continue
+        if not m.use_nodes or m.name != "Character": continue  # only the character takes the grade's colour
         bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
         if not bsdf or not bsdf.inputs["Base Color"].links: continue
         src = bsdf.inputs["Base Color"].links[0].from_socket
