@@ -104,7 +104,8 @@ class RigPoseExport {
             val n = names[i] ?: return@List Landmark(0f, 0f, 0f)
             val x = d("${n}_x") ?: return@List Landmark(0f, 0f, 0f); val y = d("${n}_y") ?: return@List Landmark(0f, 0f, 0f)
             val w = d("${n}_wx")?.let { wx -> Vec3(wx, d("${n}_wy")!!, d("${n}_wz")!!) }
-            Landmark(x.toFloat(), y.toFloat(), 1f, world = w)
+            val vis = if (System.getenv("USE_VIS") == "1") d("${n}_v") ?: 1.0 else 1.0 // the log's visibility, as the app sees it
+            Landmark(x.toFloat(), y.toFloat(), vis.toFloat(), world = w)
         }
         val aspect = d("aspect") ?: (4.0 / 3)
         val pose = CharacterDriver(rig).pose(lms, up, front, planking)!!
