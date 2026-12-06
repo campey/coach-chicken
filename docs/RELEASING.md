@@ -54,7 +54,8 @@ Before:
 
 - [ ] `gradle :core:test` passes (CI will run it too, but find out first).
 - [ ] The [device checklist](DEVICE-CHECKLIST.md) has been done on a phone, on a build as close to the release as possible.
-- [ ] [CHANGELOG.md](../CHANGELOG.md) has an entry for this version, and `docs/release-notes/vX.Y.Z.md` has the full notes.
+- [ ] [CHANGELOG.md](../CHANGELOG.md) has an entry for this version, and `docs/release-notes/vX.Y.Z.md` has the full notes (the
+      workflow publishes them as the release text, so they must be in the commit that changes `RELEASE`).
 - [ ] If a data format changed, the compatibility tests are green and the release notes say what to do about old data.
 - [ ] The README and the docs describe the app as it now is.
 
@@ -64,14 +65,16 @@ After the workflow finishes:
 - [ ] Download it and check: `aapt dump badging` shows the right package, version name and version code (code = formula above), and
       `apksigner verify --print-certs` shows the release certificate (`e99254b4…`).
 - [ ] Installs over the previous release on a phone, and the planks are still there.
-- [ ] Replace the workflow's generic release text with the real notes (copy `docs/release-notes/vX.Y.Z.md` into the release).
+- [ ] The release page shows the notes from `docs/release-notes/vX.Y.Z.md` (not the generic text, which means the file was missing).
 
 ## Release notes
 
 Two places, for two readers: [CHANGELOG.md](../CHANGELOG.md) is a short list of what changed, release by release; `docs/release-notes/`
 holds the full text for each release as it should appear on the GitHub release page (what's new, how to install or upgrade, known
-issues). The workflow currently writes a generic body (install steps and a note about on-device processing); paste the real notes
-over it after publishing. Making the workflow use the notes file automatically is on the [roadmap](ROADMAP.md).
+issues). The Release workflow publishes `docs/release-notes/<tag>.md` as the release's text: without its title line (the release has
+its own title), with links to other notes files made absolute (`v0.6.0.md` becomes a link into the repository at that tag). With no
+notes file it writes a short generic text instead (install steps and a note about on-device processing). The notes can still be
+edited on the release page afterwards (v0.8.0's were pasted by hand, before this).
 
 ## The package name change
 
