@@ -24,6 +24,8 @@ import com.coachchicken.core.Vec3
 import com.coachchicken.core.CharacterDriver
 import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
+import com.coachchicken.core.SteadyCamera
+import com.coachchicken.core.GroundAnchor
 import com.coachchicken.core.CHARACTER_MATERIAL
 import com.coachchicken.core.CAMERA_FAR
 import com.coachchicken.core.CAMERA_NEAR
@@ -57,7 +59,7 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
@@ -66,6 +68,8 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front, planking, pictureView))
     stage.tint = tint
     stage.orbitSource = orbit
+    stage.panSource = pan
+    stage.mirror = front
     DisposableEffect(stage) {
         stage.poseSource = {
             val input = latest
@@ -102,6 +106,10 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     var poseSource: () -> Pair<CharacterPose, CharacterFrame?>? = { null }
     var tint: Color = Color.White
     var orbitSource: () -> Float = { 0f }
+    var panSource: () -> FloatArray = { floatArrayOf(0f, 0f, 0f) }
+    var mirror = false
+    private val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
+    private val ground = GroundAnchor() // the world's floor, held still under a plank
     private var orbitStartNanos = 0L
     private var tinted: Color? = null
 
@@ -121,6 +129,7 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
     private var swapChain: SwapChain? = null
     private var running = false
     private var framed = false
+    private var held: CharacterFrame? = null
 
     /** Each rig bone's node in the .glb (its transform instance); core computes the matrices (CharacterRig.matrices). */
     private val nodes: Map<String, Int>
@@ -197,18 +206,20 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
             if (!running) return
             Choreographer.getInstance().postFrameCallback(this)
             val posed = poseSource()
+            val t = frameTimeNanos / 1e9
             if (posed != null) {
-                apply(posed.first)
-                posed.second?.let { f -> // otherwise the last fit stands
-                    val amount = orbitSource()
-                    val hips = posed.first.joints[HumanJoint.HIPS]
-                    val view = if (amount > 0.01f && hips != null) {
-                        if (orbitStartNanos == 0L) orbitStartNanos = frameTimeNanos
-                        val (yaw, pitch) = orbitAngles((frameTimeNanos - orbitStartNanos) / 1e9)
-                        f.orbited(hips, yaw * amount, pitch * amount)
-                    } else { orbitStartNanos = 0L; f }
-                    frameCamera(view); framed = true
-                }
+                apply(posed.first, ground.update(posed.first.joints, rig.floorHeight, t))
+                posed.second?.let { fit -> held = steady.update(fit, t) } // otherwise the last fit stands
+            }
+            held?.let { f ->
+                val amount = orbitSource()
+                val view = if (amount > 0.01f) {
+                    if (orbitStartNanos == 0L) orbitStartNanos = frameTimeNanos
+                    val (yaw, pitch) = orbitAngles((frameTimeNanos - orbitStartNanos) / 1e9)
+                    f.orbited(f.eye + f.forward * f.focus, yaw * amount, pitch * amount) // about the steadied body's middle
+                } else { orbitStartNanos = 0L; f }
+                val p = panSource() // the phone's turn, in the camera (sliding the view showed its edge)
+                frameCamera(view.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), mirror)); framed = true
             }
             if (tint != tinted) {
                 tinted = tint
@@ -223,10 +234,10 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
         }
     }
 
-    private fun apply(pose: CharacterPose) {
+    private fun apply(pose: CharacterPose, ground: Vec3?) {
         val tm = engine.transformManager
         tm.openLocalTransformTransaction()
-        for ((name, m) in rig.matrices(pose)) tm.setTransform(nodes[name] ?: continue, m) // rotation, stretch, grounding: all core's
+        for ((name, m) in rig.matrices(pose, ground)) tm.setTransform(nodes[name] ?: continue, m) // rotation, stretch, grounding: all core's
         tm.commitLocalTransformTransaction()
         asset.instance.animator.updateBoneMatrices() // the skin follows the nodes
     }

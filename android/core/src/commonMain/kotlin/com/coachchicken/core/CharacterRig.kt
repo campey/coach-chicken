@@ -297,9 +297,9 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
     }
 
     /** Every node's local matrix for [pose] (see [nodeMatrices]), and the shadow's ([shadowMatrix]): what the renderers set. */
-    fun matrices(pose: CharacterPose): Map<String, FloatArray> =
-        nodeMatrices(bones, pose.locals, pose.stretch, pose.offset) + (SHADOW_NODE to shadowMatrix(pose.joints, floorHeight)) +
-            (WORLD_NODE to worldMatrix(pose.joints, floorHeight))
+    fun matrices(pose: CharacterPose, ground: Vec3? = null): Map<String, FloatArray> =
+        nodeMatrices(bones, pose.locals, pose.stretch, pose.offset) + (SHADOW_NODE to shadowMatrix(pose.joints, floorHeight, ground?.y)) +
+            (WORLD_NODE to (ground?.let { trsColumnMajor(it, Quat.IDENTITY, Vec3(1.0, 1.0, 1.0)) } ?: worldMatrix(pose.joints, floorHeight)))
 
     /**
      * [pose]'s joints where the drawn skeleton has them: each driven bone's node (its start joint), the hands' and toes' nodes for the
@@ -490,6 +490,24 @@ data class CharacterFrame(
         return copy(left = (uLeft - tu) / s, rightEdge = (uRight - tu) / s, top = (tv - vTop) / s, bottom = (tv - vBottom) / s)
     }
 
+    /**
+     * The camera turned at its eye as the phone turns ([yawDeg] right, [pitchDeg] up, [rollDeg] clockwise on screen, degrees), so the
+     * world moves on screen as the 2D field does, without sliding the 3D view (which, filling the screen, showed its edge). The front
+     * camera's view is drawn mirrored, so its turns go the other way across.
+     */
+    fun panned(yawDeg: Double, pitchDeg: Double, rollDeg: Double, mirror: Boolean): CharacterFrame {
+        if (yawDeg == 0.0 && pitchDeg == 0.0 && rollDeg == 0.0) return this
+        val k = kotlin.math.PI / 180
+        val s = if (mirror) -1.0 else 1.0
+        val worldUp = Vec3(0.0, 1.0, 0.0)
+        val yaw = Quat.axisAngle(worldUp, -s * yawDeg * k)
+        val r1 = yaw.rotate(right); val f1 = yaw.rotate(forward); val u1 = yaw.rotate(up)
+        val pitch = Quat.axisAngle(r1, pitchDeg * k)
+        val f2 = pitch.rotate(f1); val u2 = pitch.rotate(u1)
+        val roll = Quat.axisAngle(f2, -s * rollDeg * k)
+        return copy(forward = f2.normalized(), up = roll.rotate(u2).normalized(), right = roll.rotate(r1).normalized())
+    }
+
     fun orbited(centre: Vec3, yaw: Double, pitch: Double): CharacterFrame {
         val q = Quat.axisAngle(Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw).rotate(right), pitch) * Quat.axisAngle(Vec3(0.0, 1.0, 0.0), yaw)
         return copy(eye = centre + q.rotate(eye - centre), forward = q.rotate(forward).normalized(), up = q.rotate(up).normalized(), right = q.rotate(right).normalized())
@@ -583,10 +601,10 @@ const val CONTACT_TOLERANCE = 0.01
  * joint, stretched over the body's outline on the floor (its long axis along the body's, from the spread of the joints) with
  * [SHADOW_MARGIN] round it. So in a plank it runs from the forearms to the toes, and standing it is a round pool at the feet.
  */
-fun shadowMatrix(joints: Map<HumanJoint, Vec3>, floorHeight: Double): FloatArray {
+fun shadowMatrix(joints: Map<HumanJoint, Vec3>, floorHeight: Double, floorY: Double? = null): FloatArray {
     if (joints.isEmpty()) return trsColumnMajor(Vec3.ZERO, Quat.IDENTITY, Vec3(0.0, 1.0, 0.0)) // nothing posed: no shadow
     val pts = joints.values
-    val floor = floorUnder(joints, floorHeight)!!
+    val floor = floorY ?: floorUnder(joints, floorHeight)!! // on the held ground ([GroundAnchor]) when there is one
     val mx = pts.sumOf { it.x } / pts.size; val mz = pts.sumOf { it.z } / pts.size
     var sxx = 0.0; var sxz = 0.0; var szz = 0.0
     for (p in pts) { val dx = p.x - mx; val dz = p.z - mz; sxx += dx * dx; sxz += dx * dz; szz += dz * dz }
@@ -634,3 +652,60 @@ fun worldMatrix(joints: Map<HumanJoint, Vec3>, floorHeight: Double): FloatArray 
  */
 fun floorUnder(joints: Map<HumanJoint, Vec3>, floorHeight: Double): Double? =
     joints.entries.minOfOrNull { (j, v) -> v.y - contactClearance(j, floorHeight) }
+
+/**
+ * A camera that follows the fitted one smoothly ([update] once a frame): its place, its aim and its view drift towards each new fit
+ * with a time constant of [tauSec] instead of jumping with every frame's noise. Refitted every frame on the detector's points, the
+ * perspective camera shook the whole 3D world (it bounced on the phone, 6 Dec); the card, fed four poses a second and blended
+ * between them, already looked calm. After a gap of over [resetSec] (no body seen) it starts again from the next fit.
+ */
+class SteadyCamera(private val tauSec: Double = 0.5, private val resetSec: Double = 1.0) {
+    private var last: CharacterFrame? = null
+    private var lastT = 0.0
+
+    fun update(fit: CharacterFrame, tSec: Double): CharacterFrame {
+        val prev = last
+        val dt = tSec - lastT
+        lastT = tSec
+        if (prev == null || dt > resetSec || dt < 0 || prev.perspective != fit.perspective) { last = fit; return fit }
+        val a = 1 - kotlin.math.exp(-dt / tauSec)
+        fun mix(p: Vec3, q: Vec3) = p + (q - p) * a
+        fun mix(p: Double, q: Double) = p + (q - p) * a
+        val forward = mix(prev.forward, fit.forward).normalized()
+        val right = (forward cross mix(prev.up, fit.up)).normalized()
+        val up = (right cross forward).normalized()
+        val next = fit.copy(
+            eye = mix(prev.eye, fit.eye), forward = forward, up = up, right = right,
+            left = mix(prev.left, fit.left), rightEdge = mix(prev.rightEdge, fit.rightEdge), bottom = mix(prev.bottom, fit.bottom), top = mix(prev.top, fit.top),
+            pictureHeight = mix(prev.pictureHeight, fit.pictureHeight), focus = mix(prev.focus, fit.focus),
+        )
+        last = next
+        return next
+    }
+}
+
+/**
+ * Where the world's floor is held ([update] once a frame): under the body at first, then kept still while the hips stay within
+ * [holdRadius] metres of it (a plank barely moves; anchored to the hips every frame, the farm shook with them), gliding after them
+ * ([glideTauSec]) when they go further. Its height follows the floor under the body's contacts, smoothed ([floorTauSec]), as the
+ * contacts' few millimetres of noise would lift and drop the ground. After a gap of over [resetSec] it starts again.
+ */
+class GroundAnchor(
+    private val holdRadius: Double = 0.6, private val glideTauSec: Double = 1.0, private val floorTauSec: Double = 0.4, private val resetSec: Double = 1.0,
+) {
+    private var at: Vec3? = null
+    private var lastT = 0.0
+
+    fun update(joints: Map<HumanJoint, Vec3>, floorHeight: Double, tSec: Double): Vec3? {
+        val hips = joints[HumanJoint.HIPS] ?: return at
+        val floor = floorUnder(joints, floorHeight) ?: return at
+        val prev = at
+        val dt = tSec - lastT
+        lastT = tSec
+        if (prev == null || dt > resetSec || dt < 0) return Vec3(hips.x, floor, hips.z).also { at = it }
+        val away = Vec3(hips.x - prev.x, 0.0, hips.z - prev.z)
+        val glide = if (away.length > holdRadius) (1 - kotlin.math.exp(-dt / glideTauSec)) else 0.0
+        val a = 1 - kotlin.math.exp(-dt / floorTauSec)
+        return Vec3(prev.x + away.x * glide, prev.y + (floor - prev.y) * a, prev.z + away.z * glide).also { at = it }
+    }
+}

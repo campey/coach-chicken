@@ -230,7 +230,14 @@ lowest joint, as for the shadow), centred under the hips. It holds:
   windmills from 16 to 60 m, a treeline 38 to 65 m back. "Behind" is away from the phone, so the farm always fills the view past
   the player. The pack's FBX materials import with zero opacity; `make_world.py` makes them opaque.
 
-The world is anchored to the hips, so it follows the player rather than staying put; for a plank that's nearly still. While it
+**Holding it steady.** Refitted every frame on the detector's points, the perspective camera shook the whole world, and the world,
+anchored to the hips every frame, shook with them (it bounced on the phone, 6 Dec; the card, fed four poses a second and blended,
+looked calm). So the camera follows its fit through `SteadyCamera` (place, aim and view drift to each new fit with a 0.5 s time
+constant), and the world's floor is held by `GroundAnchor`: still while the hips stay within 60 cm, gliding after them when they go
+further, its height the contacts' floor smoothed over 0.4 s; the shadow lies on that same held floor. The camera drifts (the orbit)
+about the steadied body's middle. The phone's turn (the 2D field's yaw, pitch and roll) turns the 3D camera at its eye
+(`CharacterFrame.panned`) rather than sliding the 3D view: it fills the screen now, and slid it showed its edge (a panel down the
+left, 6 Dec). While it
 shows, the 2D field draws only its sky (`skyOnly`), its haze carried below its horizon so a disagreement between the two horizons
 shows sky. Only the character's material (`Character`) takes the grade's colour.
 

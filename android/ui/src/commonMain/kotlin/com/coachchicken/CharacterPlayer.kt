@@ -26,4 +26,10 @@ expect val drawsCharacter: Boolean
  * and screenshot tests (no GPU there).
  */
 @Composable
-expect fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, modifier: Modifier)
+expect fun CharacterPlayer(
+    landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean,
+    pictureView: () -> FloatArray,
+    /** The phone's turn (yaw right, pitch up, roll clockwise, degrees, read every frame): the 3D camera turns with it. */
+    pan: () -> FloatArray,
+    modifier: Modifier,
+)

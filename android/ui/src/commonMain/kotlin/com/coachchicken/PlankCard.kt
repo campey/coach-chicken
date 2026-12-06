@@ -455,6 +455,7 @@ private fun FormCanvas(track: CardTrack, pos: Double, gs: Double, aura: Double, 
             lms, rec.aspect, { null }, front = rec.mirror,
             tint = when { gs > 0.75 -> Gold; gs > 0.3 -> Yellow; else -> Grey },
             orbit = { 0f }, // the card holds still: the replay is the thing to watch
+            pan = { floatArrayOf(0f, 0f, 0f) },
             planking = grade >= 2,
             pictureView = {
                 // the box's edges in picture units; mirrored pictures are drawn flipped (below), so the unmirrored picture's place

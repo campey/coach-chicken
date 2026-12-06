@@ -260,19 +260,14 @@ fun PoseOverlay(
                 val left = if (mirror) wPx - ox - fw else ox
                 floatArrayOf(-left / fh, (wPx - left) / fh, 0f, hPx / fh)
             },
+            // the phone's turn moves the 3D world through its camera, not by sliding the view: it fills the screen, and slid it showed
+            // its edge (a panel down the left, 6 Dec)
+            pan = { val v = view(); val k = avatar.coerceIn(0f, 1f); floatArrayOf(v.yaw * k, v.pitch * k, v.roll * k) },
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
                     alpha = if (seen) 1f else 0f
                     if (mirror) scaleX = -1f // the preview is mirrored for the front camera; the detector's picture isn't
-                    if (avatar > 0f) {
-                        val v = view()
-                        val pxDegX = size.width / (if (size.width > size.height) 80f else 55f)
-                        val pxDegY = size.height / (if (size.width > size.height) 38f else 70f)
-                        rotationZ = v.roll * avatar
-                        translationX = -v.yaw * pxDegX * avatar
-                        translationY = v.pitch * pxDegY * avatar
-                    }
                 },
         )
     }

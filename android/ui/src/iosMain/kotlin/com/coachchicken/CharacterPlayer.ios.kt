@@ -19,6 +19,9 @@ import com.coachchicken.core.BoneMap
 import com.coachchicken.core.CharacterDriver
 import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
+import com.coachchicken.core.SteadyCamera
+import com.coachchicken.core.GroundAnchor
+import com.coachchicken.core.CharacterFrame
 import com.coachchicken.core.CAMERA_NEAR
 import com.coachchicken.core.pictureVerticalFov
 import com.coachchicken.core.cameraUpInModel
@@ -68,7 +71,7 @@ actual val drawsCharacter: Boolean get() = characterRig != null
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, modifier: Modifier) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier) {
     val renderer = iosCharacters ?: return
     val rig = characterRig ?: return
     val host = LocalUIViewController.current.view
@@ -88,8 +91,12 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     }
     LaunchedEffect(view, tint) { renderer.tint(view, tint.red, tint.green, tint.blue) }
     val orbitNow by rememberUpdatedState(orbit)
+    val panNow by rememberUpdatedState(pan)
     LaunchedEffect(view, front) {
         var orbitStart = 0L
+        val steady = SteadyCamera() // the fitted camera, steadied: refitted raw every frame it shook the whole world
+        val ground = GroundAnchor() // the world's floor, held still under a plank
+        var held: CharacterFrame? = null
         val matrices = FloatArray(rig.nodeNames.size * 16)
         while (true) {
             val now = withFrameNanos { it }
@@ -97,20 +104,25 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val coords = box[0]
             val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front, plankNow) else null
             if (pose == null) { view.hidden = true; continue }
-            val byName = rig.matrices(pose)
+            val t = now / 1e9
+            val byName = rig.matrices(pose, ground.update(pose.joints, rig.floorHeight, t))
             rig.nodeNames.forEachIndexed { i, n -> byName[n]?.copyInto(matrices, 16 * i) }
             renderer.pose(view, matrices)
             pose.frameFor(lms, a.toDouble(), up()?.let { cameraUpInModel(it, front) })?.let { picture ->
                 val pv = viewNow()
                 val fit = picture.over(a.toDouble(), pv[0].toDouble(), pv[1].toDouble(), pv[2].toDouble(), pv[3].toDouble())
                     .withPerspective(pictureVerticalFov(a.toDouble()), floorUnder(pose.joints, rig.floorHeight), pose.joints[HumanJoint.HIPS]) // the phone's lens; never under the floor
+                held = steady.update(fit, t)
+            }
+            held?.let { sf ->
                 val amount = orbitNow()
-                val hips = pose.joints[HumanJoint.HIPS]
-                val f = if (amount > 0.01f && hips != null) {
+                val orbited = if (amount > 0.01f) {
                     if (orbitStart == 0L) orbitStart = now
                     val (yaw, pitch) = orbitAngles((now - orbitStart) / 1e9)
-                    fit.orbited(hips, yaw * amount, pitch * amount)
-                } else { orbitStart = 0L; fit }
+                    sf.orbited(sf.eye + sf.forward * sf.focus, yaw * amount, pitch * amount) // about the steadied body's middle
+                } else { orbitStart = 0L; sf }
+                val p = panNow() // the phone's turn, in the camera (sliding the view showed its edge)
+                val f = orbited.panned(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), front)
                 renderer.camera(
                     view,
                     doubleArrayOf(f.eye.x, f.eye.y, f.eye.z, f.forward.x, f.forward.y, f.forward.z, f.up.x, f.up.y, f.up.z),
