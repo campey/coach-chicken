@@ -387,6 +387,9 @@ The workflows that build an app (`ci.yml`'s *iOS app*, `ios-testflight.yml`, `re
 `-PauraFarm.characterDir`). Setting it up, once:
 
 1. Make a key pair with no passphrase: `ssh-keygen -t ed25519 -N "" -C aura-farm-ci -f aura-farm-ci`.
+   Without `ssh-keygen` (a phone, a bare container), Python's `cryptography` package makes the same pair:
+   `Ed25519PrivateKey.generate()`, the private key as `private_bytes(PEM, OpenSSH, NoEncryption())` and the public one as
+   `public_bytes(OpenSSH, OpenSSH)` plus ` aura-farm-ci`. Both settings pages below work in a phone's browser in desktop mode.
 2. In `campey/aura-farm-assets` → Settings → Deploy keys → Add deploy key: paste `aura-farm-ci.pub`, **leave "Allow write access"
    off**.
 3. In `campey/coach-chicken` → Settings → Secrets and variables → Actions → New repository secret: `AURA_FARM_ASSETS_KEY`, the whole
