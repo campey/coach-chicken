@@ -92,12 +92,13 @@ actual fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit = remembe
 /** Into the app's Documents folder, the way IosPlatform writes its files. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 @Composable
-actual fun rememberTextFileSaver(): suspend (String, String) -> String? = remember {
-    { name, text ->
-        val docs = platform.Foundation.NSSearchPathForDirectoriesInDomains(platform.Foundation.NSDocumentDirectory, platform.Foundation.NSUserDomainMask, true).firstOrNull() as? String
+actual fun rememberTextFileSaver(): suspend (String, String, String) -> String? = remember {
+    { folder, name, text ->
+        val docs = (platform.Foundation.NSSearchPathForDirectoriesInDomains(platform.Foundation.NSDocumentDirectory, platform.Foundation.NSUserDomainMask, true).firstOrNull() as? String)?.let { "$it/$folder" }
+        if (docs != null) platform.Foundation.NSFileManager.defaultManager.createDirectoryAtPath(docs, withIntermediateDirectories = true, attributes = null, error = null)
         val ok = docs != null && platform.Foundation.NSString.create(string = text)
             .writeToFile("$docs/$name", atomically = true, encoding = platform.Foundation.NSUTF8StringEncoding, error = null)
-        if (ok) "the app's Documents/$name" else null
+        if (ok) "the app's Documents/$folder/$name" else null
     }
 }
 

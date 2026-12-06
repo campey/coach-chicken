@@ -116,6 +116,9 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     fun poseLogText(): String = poseLog.render()
 
     /** The pose log's file name: the app version and [stamp] (an ISO time), with only letters, digits, dots and dashes. */
+    /** The folder the pose logs of this version go in: the app version, with only letters, digits, dots and dashes. */
+    fun poseLogFolder(): String = platform.appVersion.replace(Regex("[^A-Za-z0-9.-]"), "-")
+
     fun poseLogFileName(stamp: String): String =
         "aura-farm-pose-log-${platform.appVersion}-${stamp.take(19)}.txt".replace(Regex("[^A-Za-z0-9.-]"), "-")
 

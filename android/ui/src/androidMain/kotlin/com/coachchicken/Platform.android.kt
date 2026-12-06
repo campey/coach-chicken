@@ -66,25 +66,25 @@ private suspend fun shareCard(context: Context, bitmap: Bitmap, text: String) {
 }
 
 @Composable
-actual fun rememberTextFileSaver(): suspend (String, String) -> String? {
+actual fun rememberTextFileSaver(): suspend (String, String, String) -> String? {
     val context = LocalContext.current
-    return remember(context) { { name, text -> saveTextFile(context, name, text) } }
+    return remember(context) { { folder, name, text -> saveTextFile(context, folder, name, text) } }
 }
 
-/** Into Downloads/Aura Farm through MediaStore (no permission needed from Android 10); before that, the app's own folder. */
-private suspend fun saveTextFile(context: Context, name: String, text: String): String? = withContext(Dispatchers.IO) {
+/** Into Downloads/Aura Farm/[folder] through MediaStore (no permission needed from Android 10); before that, the app's own folder. */
+private suspend fun saveTextFile(context: Context, folder: String, name: String, text: String): String? = withContext(Dispatchers.IO) {
     runCatching {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
                 put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
-                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Aura Farm")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Aura Farm/$folder")
             }
             val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
             context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: return@runCatching null
-            "Downloads/Aura Farm/$name"
+            "Downloads/Aura Farm/$folder/$name"
         } else {
-            val dir = context.getExternalFilesDir(null) ?: return@runCatching null
+            val dir = context.getExternalFilesDir(null)?.let { File(it, folder).apply { mkdirs() } } ?: return@runCatching null
             File(dir, name).writeText(text)
             File(dir, name).path
         }
