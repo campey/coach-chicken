@@ -24,7 +24,7 @@ These change what gets built, and only the maintainer can make them:
 |---|---|
 | Walk the [device checklist](DEVICE-CHECKLIST.md) and confirm the open item: **which way the scene pans** when the phone turns (never confirmed on a device). Fix the yaw sign if it is backwards. | S |
 | Collect pose logs from a few people and body types, and check the **150° thigh-line limit** holds on a good plank (it is tuned on three runs of one person). | S, ongoing |
-| Remove or hide the `y p r` readout (decision 5). Keep the `VIEW` lines in the pose log. | S |
+| Remove or hide the `y p r` readout and the 3D view's camera corners (decision 5). Keep the `VIEW` lines in the pose log. | S |
 | **CI on every pull request**: run `:core:test` and the screenshot tests. Today tests run only when a release is built, so a broken change is found late. | S |
 | Make the release workflow use `docs/release-notes/vX.Y.Z.md` as the release body, so notes live in the repository and not in a hand-edit of the release page. | S |
 | Update the published **v0.6.0 release page** with the real notes: it still has the generic text and no upgrade steps, and the package change needs them. The text is drafted in [release-notes/v0.6.0.md](release-notes/v0.6.0.md). | S |

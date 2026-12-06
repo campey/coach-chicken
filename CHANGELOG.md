@@ -17,6 +17,8 @@ What changed in each release, newest first. The full text of each release, as it
   The win beat and the card still use the 2D bones for now.
 
 ### Changed
+- The 3D view marks the phone camera's frame with pale corners on a plane through the player, to see what the camera sees
+  once the view has drifted and pulled back (a development aid).
 - **The pose log is shared as a file** (**Share log**, **Share pose log**): a `.txt` named with the version and time, to attach
   instead of pasting. It still goes on the clipboard too.
 - The field follows the phone's turns from the gyroscope alone (the game rotation vector): the compass-corrected reading jumped

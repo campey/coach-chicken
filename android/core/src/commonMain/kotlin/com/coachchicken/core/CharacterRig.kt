@@ -490,6 +490,19 @@ data class CharacterFrame(
         return eye + forward * focus + right * x + up * y
     }
 
+    /**
+     * The phone camera's picture corners (top left, top right, bottom right, bottom left; the picture [aspect] wide and 1 high) on the
+     * plane through [centre] (the player's middle) that faces this camera, for this view laid over the overlay region [view] as in
+     * [pictureToWorld]. Seen through another camera (the drifting, pulled-back one) they mark what the phone's camera sees.
+     */
+    fun pictureCorners(aspect: Double, view: DoubleArray, centre: Vec3): List<Vec3> =
+        listOf(0.0 to 0.0, aspect to 0.0, aspect to 1.0, 0.0 to 1.0).map { (u, v) ->
+            val onFocus = pictureToWorld(u, v, view)
+            val toPlane = (centre - onFocus) dot forward // how far past the focus plane the centre's plane lies
+            if (!perspective) onFocus + forward * toPlane
+            else (onFocus - eye).let { ray -> eye + ray * (((centre - eye) dot forward) / (ray dot forward)) }
+        }
+
     /** The view's edges on a plane [near] in front of the eye (left, right, bottom, top): a perspective camera's frustum. */
     fun frustum(near: Double): DoubleArray {
         val k = if (perspective) near / focus else 1.0

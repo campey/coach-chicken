@@ -129,6 +129,20 @@ class ScreenshotTest {
     }
 
     /** The win beat's banner once it has slid in, over the field. */
+    // the phone camera's frame through the 3D camera: drifted (a skewed frame), one corner behind the camera, and none (no body)
+    @Test fun cameraCorners() {
+        val o = androidx.compose.ui.geometry.Offset(0f, 0f)
+        listOf(
+            "drifted" to listOf(o.copy(300f, 120f), o.copy(1500f, 200f), o.copy(1400f, 780f), o.copy(380f, 900f)),
+            "behind" to listOf(o.copy(300f, 120f), null, o.copy(1400f, 780f), o.copy(380f, 900f)),
+            "none" to emptyList(),
+        ).forEach { (name, corners) ->
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4E8A3A))) { drawCameraCorners(corners) }
+            }
+        }
+    }
+
     @Test fun winBanner() {
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

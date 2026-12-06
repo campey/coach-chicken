@@ -257,6 +257,11 @@ the feet out of view. The fitted camera, which the zone and dots are carried thr
 through the camera drawn with. On the 6 Dec log (the phone 0.9 m from the hips) a whole plank needed 0.5 to 0.8 m in the picture's
 own frame. `RigPoseExport` takes `PULL=1` and `ORBIT=<yaw>,<pitch>` (degrees) to render it.
 
+**What the phone's camera sees.** Pale L-shaped corners in the 3D view mark the phone camera's picture: its four corners carried
+onto the plane through the skeleton's hips that faces the fitted camera (`CharacterFrame.pictureCorners`), then seen through the
+camera drawn with (`drawCameraCorners`). Before the drift and pull-back they sit on the green viewfinder corners; after, they show
+how far the view has moved from the phone's. A development aid, like the `y p r` readout (ROADMAP decision 5).
+
 **Debug screenshots.** A debug build saves a screenshot of the whole screen, 3D view included (PixelCopy), at 1, 10, 30 and 60 s into
 each plank (`DEBUG_SHOT_SECONDS`), into Pictures/Aura Farm debug: taking one by hand meant reaching over the phone, which the
 detector saw. Not on iOS yet.

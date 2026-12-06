@@ -316,8 +316,34 @@ fun PoseOverlay(
                 snapped.firstOrNull { it.first == x && it.second == y }?.third // a joint's dot on the joint as drawn
                     ?: through(x, y).let { o -> pin?.apply(o.x.toDouble(), o.y.toDouble())?.let { Offset(it[0].toFloat(), it[1].toFloat()) } ?: o }
             }
+            // what the phone's camera sees: its picture's corners on the plane through the player's middle, through the 3D camera
+            val middle = drawnJoints[0][HumanJoint.HIPS]
+            if (middle != null) drawCameraCorners(fit.pictureCorners(aspect.toDouble(), pv, middle).map { c ->
+                camera.project(c)?.let { val sx = (it[0] * wPx).toFloat(); Offset(if (mirror) wPx - sx else sx, (it[1] * hPx).toFloat()) }
+            })
         }
     }
+    }
+}
+
+/**
+ * The phone camera's frame as the 3D camera sees it (a development aid, with the y p r readout): an L at each of [corners] (top
+ * left, top right, bottom right, bottom left, on screen; null where one is behind the camera) along the edges to its neighbours,
+ * and a faint line between them. When the 3D camera hasn't drifted or pulled back, they sit on the green viewfinder corners.
+ */
+fun DrawScope.drawCameraCorners(corners: List<Offset?>) {
+    if (corners.size != 4) return
+    val ink = Color(0xFFE0F7FA)
+    val arm = 40.dp.toPx()
+    for (i in 0 until 4) {
+        val c = corners[i] ?: continue
+        for (n in listOf(corners[(i + 1) % 4], corners[(i + 3) % 4])) {
+            n ?: continue
+            val d = n - c
+            val len = d.getDistance().takeIf { it > 1f } ?: continue
+            drawLine(ink.copy(alpha = 0.35f), c, n, 1.dp.toPx())
+            drawLine(ink, c, c + d * (minOf(arm, len * 0.2f) / len), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
 }
 
