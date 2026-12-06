@@ -48,6 +48,21 @@ class ScreenshotTest {
         }
     }
 
+    /** Streak days today (issue #20): day one starts the streak, day 42 is a lore milestone (the longest line), day 4 an ordinary day. */
+    @Test fun homeStreakDayOne() = homeOnStreakDay(1)
+    @Test fun homeStreakMilestone() = homeOnStreakDay(42)
+    @Test fun homeStreakOrdinaryDay() = homeOnStreakDay(4)
+
+    private fun homeOnStreakDay(days: Int) {
+        val today = LocalDate(2026, 12, 6)
+        val cal = buildCalendar(today, (0 until days).associate { today.minus(it, DateTimeUnit.DAY) to listOf(LocalTime(8, 30)) })
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { HomeScreen(UiState(calendar = cal, streak = Streak(days, true)), {}, null) {} }
+            }
+        }
+    }
+
     /** The home menu panel (the popup around it cannot be rendered headless): every row with its icon, and the pose-log row disabled. */
     @Test fun homeMenu() {
         paparazzi.snapshot {

@@ -17,8 +17,9 @@ What changed in each release, newest first. The full text of each release, as it
   The win beat and the card still use the 2D bones for now.
 
 ### Changed
-- When the streak is lost, the home screen now says "Do a plank today to start a new streak!" instead of inviting you to
-  extend a streak of 0 (issue #17).
+- **Streak milestones** (issue #20): day one starts your streak, and Fibonacci-ish days, every tenth day and days with number lore
+  (un dos tres, sweet sixteen, the answer, Nelson...) get a big gold shout-out on the home screen. A 0 is now an egg: "Zero: l'œuf,
+  the egg. Do a plank today to hatch a new streak!" instead of inviting you to extend a streak of 0 (issue #17).
 - Under the hood: `core` is Kotlin Multiplatform, and the screens moved to a shared `ui` module. Android looks and behaves the same
   (the screenshot tests are pixel-identical).
 - The pose log's `VIEW` lines always use decimal points (they followed the phone's language) and include how far the phone leans

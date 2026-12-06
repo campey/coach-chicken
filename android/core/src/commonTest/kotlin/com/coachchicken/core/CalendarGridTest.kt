@@ -63,8 +63,8 @@ class CalendarGridTest {
     }
 
     @Test fun theHomePromptStartsANewStreakWhenThereIsNone() {
-        assertEquals("Do a plank today to start a new streak!", streakPrompt(Streak(0, false))) // lost (or never begun): nothing to extend
-        assertEquals("Do a plank today to extend your streak!", streakPrompt(Streak(12, false)))
-        assertEquals("Today's plank is done. Streak extended!", streakPrompt(Streak(13, true)))
+        assertEquals("Zero: l'œuf, the egg. Do a plank today to hatch a new streak!", streakMessage(Streak(0, false)).text) // lost (or never begun): nothing to extend
+        assertEquals("Do a plank today to extend your streak!", streakMessage(Streak(12, false)).text)
+        assertEquals("Today's plank is done. Streak extended!", streakMessage(Streak(12, true)).text)
     }
 }
