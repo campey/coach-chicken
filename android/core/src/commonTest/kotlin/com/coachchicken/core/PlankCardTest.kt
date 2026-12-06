@@ -28,6 +28,32 @@ class PlankCardTest {
         assertEquals(0.2f, back.frames[1].joints!![6], 0.001f)
     }
 
+    @Test fun the3dPointsRoundTripAndReplayAsLandmarks() {
+        // a detector pose with world positions, as the session sees it
+        val lms = List(PoseIdx.COUNT) { i -> Landmark(0.1f + i / 100f, 0.5f, if (i == PoseIdx.L_ANKLE) 0.4f else 0.9f, world = Vec3(i / 10.0, -0.2, 0.05 * i)) }
+        val r = rec(listOf(RecFrame(0, 3, 0.5f, 175f, jointsOf(lms), worldOf(lms)), frame(250, 3, 175f, jointsOf(lms))))
+        val back = assertNotNull(PlankRecordingCodec.decode(PlankRecordingCodec.encode(r)))
+        val l = assertNotNull(back.frames[0].landmarks())
+        assertEquals(PoseIdx.COUNT, l.size)
+        for (i in PlankRecordingCodec.WORLD_JOINTS) {
+            assertEquals(lms[i].x, l[i].x, 0.001f); assertEquals(lms[i].y, l[i].y, 0.001f)
+            assertEquals(lms[i].world!!.z, l[i].world!!.z, 0.001)
+            assertEquals(lms[i].visibility, l[i].visibility, 0.01f) // kept: the 3D character mistrusts joints under 0.5
+        }
+        assertNull(back.frames[1].world) // a frame without the block replays in 2D
+        assertNull(back.frames[1].landmarks())
+        assertNull(worldOf(lms.map { it.copy(world = null) })) // no world positions: nothing to keep
+    }
+
+    @Test fun replayedPosesMoveSmoothlyBetweenFrames() {
+        val a = listOf(Landmark(0.2f, 0.4f, 0.9f, world = Vec3(0.0, 0.0, 0.0)), Landmark(0.5f, 0.5f, 0.9f, world = Vec3(1.0, 1.0, 1.0)))
+        val b = listOf(Landmark(0.4f, 0.6f, 0.6f, world = Vec3(1.0, 2.0, 3.0)), Landmark(0f, 0f, 0f))
+        val m = lerpLandmarks(a, b, 0.25)
+        assertEquals(0.25f, m[0].x, 1e-6f); assertEquals(0.45f, m[0].y, 1e-6f); assertEquals(0.6f, m[0].visibility)
+        assertEquals(0.5, m[0].world!!.y, 1e-9)
+        assertEquals(a[1], m[1]) // not seen in the next frame: stays put
+    }
+
     @Test fun oldRecordingsWithoutTheHeadPointsStillLoad() {
         val old = "#plank v1 startedAt=2026-11-04T05:19:13Z aspect=1.3333 mirror=true goalMs=60000 durationMs=5000 completed=true\n" +
             "0,3,0.50,172.0," + (0 until 26).joinToString(",") { "0.5" } + "\n"

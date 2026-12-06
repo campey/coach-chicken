@@ -26,6 +26,7 @@ import bpy
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "character"))
 import gltf_rig  # noqa: E402  (stdlib only; reads the rig back from the exported .glb)
+import add_shadow  # noqa: E402  (stdlib only; the soft shadow the app lays on the floor under the body)
 
 
 def arg(name, default=None):
@@ -180,6 +181,9 @@ def main():
         export_skins=True, export_animations=False, export_morph=False,
         export_yup=True, export_apply=False, export_image_format="AUTO",
     )
+    gltf, binary = add_shadow.read_glb(glb)  # the shadow: a scene root beside the skin, placed by the app every frame
+    add_shadow.add_shadow(gltf, binary)
+    add_shadow.write_glb(glb, gltf, binary)
 
     for name, path in skins.items():  # the skins, for swapping the base colour at run time (already PNGs: copied as they are)
         shutil.copyfile(path, os.path.join(out, "skins", f"{name}.png"))

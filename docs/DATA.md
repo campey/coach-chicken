@@ -59,6 +59,12 @@ Row columns:
 
 Frames with no body store no joints (whatever the model guessed was noise).
 
+Since 0.7.0-3d.8 a row may carry **88 more values**: the 3D points, so the card can replay the plank with the 3D character. First
+x, y for the left and right foot (in the picture, as above), then for each of the 19 joints and the two feet (21) the detector's
+world x, y, z (metres, hips at the origin, y down, as MediaPipe gives them) and the joint's visibility (0..1; the 3D character
+mistrusts joints under 0.5). Optional: rows without them (every recording before 3d.8, and frames with no body) replay in 2D,
+and readers take a row with 42, 4 + 38 or 4 + 38 + 88 cells.
+
 ## Backup: `aura-farm-backup-<date>.zip`
 
 A plain zip made through the system file picker: `sessions.csv`, `planks/<ms>.txt` (one per replay), and `about.txt` (a short note

@@ -10,6 +10,7 @@ import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PlankRecorder
 import com.coachchicken.core.PlankRecording
 import com.coachchicken.core.jointsOf
+import com.coachchicken.core.worldOf
 import com.coachchicken.core.PlankTarget
 import com.coachchicken.core.PlankTimeline
 import com.coachchicken.core.PlankTracker
@@ -283,7 +284,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             poseLog.addFrame(cameraMs(), before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset)
             lastAspect = aspect
             val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipAngleDeg?.toFloat()
-            recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }) // no body: whatever the model guessed is noise
+            recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise
             when (event) {
                 PlankTracker.Event.STARTED -> {
                     poseLog.addEvent(cameraMs(), "TRACKER_STARTED")

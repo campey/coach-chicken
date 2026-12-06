@@ -1,4 +1,5 @@
 #import "CharacterView.h"
+#include <cstring>
 
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
@@ -166,6 +167,8 @@ using utils::EntityManager;
     FilamentInstance *instance = _asset->getInstance();
     MaterialInstance *const *materials = instance->getMaterialInstances();
     for (size_t i = 0; i < instance->getMaterialInstanceCount(); i++) {
+        const char *name = materials[i]->getName();
+        if (name && strcmp(name, "CharacterShadow") == 0) continue; // the shadow stays black (core's SHADOW_NODE; add_shadow.py)
         materials[i]->setParameter("baseColorFactor", RgbaType::sRGB, float4{red, green, blue, 1.0f});
     }
 }

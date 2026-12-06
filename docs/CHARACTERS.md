@@ -178,6 +178,9 @@ the palm side of the index finger's middle segment instead, by 40, 30 and 30, so
 Stylized Skeleton's fingers are long and claw-like, so they are drawn at 0.8 of their length (`FINGER_LENGTH`) with the same
 stretch as the limbs. Finger bones are found by their CC/AccuRig names (`_L_Index1` ... `_R_Thumb3`).
 
+In a plank the fists are turned about the hand's length until the palm faces the other hand (`plankFists`), so each rests on its
+little-finger side with the thumb up, as people hold them; palm down, the curled fingers sank into the floor (the 6 Dec log).
+
 ### Toes
 
 In a plank the ball of the foot carries the weight and the toes bend up so their pads lie flat. Grounding puts the ball (the lowest
@@ -187,6 +190,22 @@ tiptoe). The Stylized Skeleton as sold has no toe bones: its mesh weights the le
 right toes only to the foot, so on export the toes were welded to the feet. `make_character.py` mirrors the left toes' weights
 to the right (`mirror_missing_toe_weights`) and adds the missing bones from the ball of the foot along the weighted toes
 (`add_missing_toe_bones`).
+
+Both feet go down: when one posed toe stands more than 1 cm (`TOE_LEVEL_TOLERANCE`) above the other, which happens when one
+foot is barely seen (6 cm on the 6 Dec log), that leg swings about its hip until its toe is as low, and the character is posed
+again.
+
+### The shadow
+
+The character lays its own soft shadow on the floor (`CharacterShadow`): a unit square on the floor in the `.glb`, black and
+unlit, its opacity a blob from a small generated texture, added by `tools/character/add_shadow.py` (standard library;
+`make_character.py` runs it after exporting). It is a scene root beside the skin. Every frame core's `shadowMatrix` lays it under
+the posed body: on the floor (the rest pose's ball-of-foot height under the lowest joint), its long axis along the spread of the
+joints on the floor, stretched over them with 18 cm to spare (`SHADOW_MARGIN`); so in a plank it runs from the fists to the toes
+and turns with the drifting camera. The renderers set it with the bones (`CharacterRig.nodeNames`) and leave it out of the
+grade's tint. It replaced the 2D shadow, which was drawn from the flat points as one horizontal band at the elbows' height: with
+the phone low and to the side the floor rises towards the feet in the picture, so the band sat well under the hips and legs and
+the body looked as if it floated. A `.glb` without the shadow still loads; the renderers log that the node is missing.
 
 ### Checking the retargeting on the real rig
 
@@ -256,8 +275,10 @@ Filament on both Android and iOS (decided in #14): the same renderer, materials 
   character), so the character's view sits *above* the whole Compose view and is placed every frame from the player box's corners
   on screen (mirror, roll and pan included). It ignores touches; nothing in the session overlaps the player. A later Compose with
   overlay interop could put it back in the tree. Not yet on a phone: DEVICE-CHECKLIST §9.
-- Not yet 3D on either phone: the win beat, the card's replay and the share picture (still the 2D bones), and the grade's colour
-  (the skeleton is its own colour; gold for a perfect plank is to come, with the skins).
+- The card's replay is 3D for planks that kept the detector's 3D points (since 0.7.0-3d.8, docs/DATA.md); older planks replay
+  with the 2D bones. The card holds the camera still (no drift), and only the card on screen runs a renderer.
+- Not yet 3D on either phone: the win beat and the share picture. The share button copies the card from the screen, and the 3D
+  view isn't in that copy, so **a shared card of a 3D plank has no player on it** until Filament renders the still (below; #22).
 
 **The 3D character is the only way the player is drawn** (decided in #14). The 2D bones (`BoneArt`) go once it lands, and there is no
 2D or stick-figure fallback: a second renderer would have to follow every new look and cosmetic, and drift. So **building the app

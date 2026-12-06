@@ -17,6 +17,9 @@ What changed in each release, newest first. The full text of each release, as it
   The win beat and the card still use the 2D bones for now.
 
 ### Changed
+- **The 3D character** (issue #14, still on its branch): it lays a soft shadow on the floor under itself, instead of the flat
+  band that made it look as if it floated; plank fists rest on their little-finger side; both feet go down when one is barely
+  seen. Planks now keep the detector's 3D points, and their cards replay with the 3D character; older planks replay in 2D.
 - **Streak milestones** (issue #20): day one starts your streak, and Fibonacci-ish days, every tenth day and days with number lore
   (un dos tres, sweet sixteen, the answer, Nelson...) get a big gold shout-out on the home screen. A 0 is now an egg: "Zero: l'œuf,
   the egg. Do a plank today to hatch a new streak!" instead of inviting you to extend a streak of 0 (issue #17).

@@ -95,6 +95,25 @@ class ScreenshotTest {
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(card()) } } } }
     }
 
+    /**
+     * A card from a plank that kept its 3D points: it replays with the 3D character, which a screenshot can't draw (no GPU), so
+     * this shows the field with the zone and dots but no 2D skeleton or shadow, and checks the 3D path composes.
+     */
+    @Test fun plankCard3d() {
+        val base = card()
+        val rec = base.recording!!
+        val frames = rec.frames.map { fr ->
+            val j = fr.joints ?: return@map fr
+            val lms = MutableList(com.coachchicken.core.PoseIdx.COUNT) { com.coachchicken.core.Landmark(0f, 0f, 0f) }
+            com.coachchicken.core.PoseLog.LOGGED.forEachIndexed { q, idx ->
+                if (!j[2 * q].isNaN()) lms[idx] = com.coachchicken.core.Landmark(j[2 * q], j[2 * q + 1], 0.9f, world = com.coachchicken.core.Vec3(j[2 * q] * 1.33, j[2 * q + 1].toDouble(), 0.0))
+            }
+            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipDeg, fr.joints, com.coachchicken.core.worldOf(lms))
+        }
+        val rec3d = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene)
+        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(base.copy(recording = rec3d)) } } } }
+    }
+
     /** The first frame of the win beat has the egg at scale 0; that used to crash on a zero-radius gradient. */
     @Test fun winBeat() {
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { WinBeat(62_000, com.coachchicken.core.Scene.FARM) {} } } }

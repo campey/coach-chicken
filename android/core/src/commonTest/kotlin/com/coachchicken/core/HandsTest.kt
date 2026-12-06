@@ -69,6 +69,44 @@ class HandsTest {
         }
     }
 
+    /** A forearm plank along +X (head at +X): elbows under the shoulders, forearms flat on the floor, [leftLegLift] raising the left foot. */
+    private fun forearmPlank(leftLegLift: Double = 0.0): Map<HumanJoint, Vec3> {
+        val lie = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), -PI / 2)
+        val laid = rig.rest.mapValues { (_, v) -> lie.rotate(v) }.toMutableMap()
+        for (s in listOf("L", "R")) {
+            val sh = laid.getValue(HumanJoint.valueOf("${s}_SHOULDER"))
+            val elbow = Vec3(sh.x, sh.y - 0.27, sh.z)
+            laid[HumanJoint.valueOf("${s}_ELBOW")] = elbow
+            laid[HumanJoint.valueOf("${s}_WRIST")] = elbow + Vec3(0.30, 0.0, 0.0)
+            val ankle = laid.getValue(HumanJoint.valueOf("${s}_ANKLE"))
+            laid[HumanJoint.valueOf("${s}_TOE")] = ankle + Vec3(0.03, -0.1, 0.0)
+        }
+        if (leftLegLift != 0.0) {
+            // the left leg swung up about its hip, as a foot seen badly can come out
+            val hip = laid.getValue(HumanJoint.L_HIP)
+            val q = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), leftLegLift)
+            for (j in listOf(HumanJoint.L_KNEE, HumanJoint.L_ANKLE, HumanJoint.L_TOE)) laid[j] = hip + q.rotate(laid.getValue(j) - hip)
+        }
+        return laid
+    }
+
+    @Test fun plankFistsRestOnTheirLittleFingerSide() {
+        val posed = rig.poseFrom(forearmPlank(), planking = true)
+        val w = worldOrigins(rig.matrices(posed))
+        for (s in listOf("L", "R")) {
+            val index = w.getValue("CC_Base_${s}_Index1"); val pinky = w.getValue("CC_Base_${s}_Pinky1")
+            assertTrue(pinky.y < index.y - 0.04, "$s: little finger under the index finger (thumb up), not side by side palm down: $pinky $index")
+        }
+        // standing (not planking) the hands are left as they were
+        val stand = worldOrigins(rig.matrices(rig.poseFrom(rig.rest, hands = Hands.FIST)))
+        assertEquals(stand.getValue("CC_Base_L_Index1").y, stand.getValue("CC_Base_L_Pinky1").y, 1e-6)
+    }
+
+    @Test fun aRaisedFootIsSwungDownToTheOther() {
+        val posed = rig.poseFrom(forearmPlank(leftLegLift = -0.08), planking = true)
+        assertEquals(posed.joints.getValue(HumanJoint.R_TOE).y, posed.joints.getValue(HumanJoint.L_TOE).y, TOE_LEVEL_TOLERANCE + 1e-6)
+    }
+
     @Test fun inAPlankTheToesBendFlatOntoTheFloorPointingTowardsTheHead() {
         // the rest pose laid face down along +X (head at +X)
         val lie = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), -PI / 2)

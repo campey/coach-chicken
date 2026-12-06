@@ -79,7 +79,7 @@ class PoseLog(
             "leye", "reye", "lear", "rear", "lmou", "rmou",
         )
         /** The toes (foot index points), logged after the joints above since the 3D character (issue #14). */
-        private val FEET = listOf(PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        val FEET = listOf(PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
         /** The points the 3D character is posed from, as the detector's world positions (metres, x right, y down, z away). */
         private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
         private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot")

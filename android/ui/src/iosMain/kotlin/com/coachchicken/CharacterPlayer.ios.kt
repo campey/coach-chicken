@@ -69,7 +69,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val rig = characterRig ?: return
     val host = LocalUIViewController.current.view
     val density = LocalDensity.current.density
-    val view = remember { renderer.makeView(rig.bones.map { it.name }) } ?: return
+    val view = remember { renderer.makeView(rig.nodeNames) } ?: return
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
     val box = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latest by rememberUpdatedState(Triple(landmarks, aspect, screenUp))
@@ -86,7 +86,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     val orbitNow by rememberUpdatedState(orbit)
     LaunchedEffect(view, front) {
         var orbitStart = 0L
-        val matrices = FloatArray(rig.bones.size * 16)
+        val matrices = FloatArray(rig.nodeNames.size * 16)
         while (true) {
             val now = withFrameNanos { it }
             val (lms, a, up) = latest
@@ -94,7 +94,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front, plankNow) else null
             if (pose == null) { view.hidden = true; continue }
             val byName = rig.matrices(pose)
-            rig.bones.forEachIndexed { i, b -> byName[b.name]?.copyInto(matrices, 16 * i) }
+            rig.nodeNames.forEachIndexed { i, n -> byName[n]?.copyInto(matrices, 16 * i) }
             renderer.pose(view, matrices)
             pose.frameFor(lms, a.toDouble())?.let { picture ->
                 val pv = viewNow()

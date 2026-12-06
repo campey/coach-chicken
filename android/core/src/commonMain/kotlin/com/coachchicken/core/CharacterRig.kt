@@ -1,5 +1,7 @@
 package com.coachchicken.core
 
+import kotlin.math.abs
+
 /**
  * One character's rig, as the renderer loads it, and how a detected body poses it (issue #14). [bones] are the .glb's nodes from
  * the scene root down through the skin, parents first, with their rest local rotations; [rest] is where the canonical joints are
@@ -44,10 +46,41 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
     ): CharacterPose {
         // in a plank, tip the body until the character's own elbows and toes meet the floor ([seatPlank])
         val (joints, tip) = if (planking) seatPlank(rest, measured, stretch) else measured to Quat.IDENTITY
-        return poseSeated(joints, tip * turn, stretch, hands, fingerLength)
+        val first = poseSeated(joints, tip * turn, stretch, hands, fingerLength, planking)
+        if (!planking) return first
+        // both feet down: a leg whose toe ended up above the other's (one foot barely seen, issue #14: 6 cm on the 6 Dec log) swings
+        // about its hip until its toe is as low, and the character is posed again
+        val lowered = lowerHighToe(joints, first.joints)
+        return if (lowered === joints) first else poseSeated(lowered, tip * turn, stretch, hands, fingerLength, planking)
     }
 
-    private fun poseSeated(measured: Map<HumanJoint, Vec3>, turn: Quat, stretch: Map<HumanBone, Double>, hands: Hands, fingerLength: Double): CharacterPose {
+    /**
+     * [measured] with the leg whose posed toe (in [posed]) stands more than [TOE_LEVEL_TOLERANCE] above the other turned about its
+     * hip, in the vertical plane through hip and toe, by the angle that brings the posed toe down to the other's height; the
+     * posed leg follows the measured directions, so it turns the same. [measured] itself if both are level.
+     */
+    private fun lowerHighToe(measured: Map<HumanJoint, Vec3>, posed: Map<HumanJoint, Vec3>): Map<HumanJoint, Vec3> {
+        val lt = posed[HumanJoint.L_TOE] ?: return measured; val rt = posed[HumanJoint.R_TOE] ?: return measured
+        if (abs(lt.y - rt.y) <= TOE_LEVEL_TOLERANCE) return measured
+        val left = lt.y > rt.y
+        val (hipJ, legJ) = if (left) HumanJoint.L_HIP to listOf(HumanJoint.L_KNEE, HumanJoint.L_ANKLE, HumanJoint.L_TOE)
+        else HumanJoint.R_HIP to listOf(HumanJoint.R_KNEE, HumanJoint.R_ANKLE, HumanJoint.R_TOE)
+        val hip = posed[hipJ] ?: return measured
+        val toe = if (left) lt else rt
+        val target = if (left) rt.y else lt.y
+        val v = toe - hip
+        val up = Vec3(0.0, 1.0, 0.0)
+        val h = v.perpendicularTo(up).takeIf { it.length > 1e-6 }?.normalized() ?: return measured
+        val sinNew = ((target - hip.y) / v.length).coerceIn(-1.0, 1.0)
+        val goal = (h * kotlin.math.sqrt(1 - sinNew * sinNew) + up * sinNew) * v.length
+        val q = Quat.fromTo(v, goal)
+        val mHip = measured[hipJ] ?: return measured
+        return measured.toMutableMap().also { m -> legJ.forEach { j -> m[j]?.let { m[j] = mHip + q.rotate(it - mHip) } } }
+    }
+
+    private fun poseSeated(
+        measured: Map<HumanJoint, Vec3>, turn: Quat, stretch: Map<HumanBone, Double>, hands: Hands, fingerLength: Double, planking: Boolean = false,
+    ): CharacterPose {
         val deltas = retarget(rest, measured)
         val offset = groundOffset(rest, deltas, Vec3(0.0, 1.0, 0.0), stretch)
         val byName = HashMap(stretch.mapNotNull { (b, k) -> map.names[b]?.let { it to k } }.toMap())
@@ -55,6 +88,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         var locals = poseSkeleton(bones, map.deltasByName(deltas))
         if (hands == Hands.FIST) locals = locals.mapValues { (n, q) -> fistCurl[n]?.let { (q * it).normalized() } ?: q }
         locals = flattenToes(locals, measured)
+        if (planking && hands == Hands.FIST) locals = plankFists(locals, measured)
         return CharacterPose(offset, locals, posedJoints(rest, deltas, stretch).mapValues { (_, v) -> v + offset }, turn, byName)
     }
 
@@ -88,6 +122,52 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
             global[b.name] = turn * g
         }
         return out
+    }
+
+    /**
+     * The fists of a forearm plank: each hand turned about its own length (the forearm's line) until its palm faces the other hand,
+     * so the fist rests on its little-finger side with the thumb up, as people hold one, instead of palm down with the curled
+     * fingers sinking into the floor (seen on the 6 Dec log). The palm faces the other wrist, or the chest when that isn't posed.
+     */
+    private fun plankFists(locals: Map<String, Quat>, measured: Map<HumanJoint, Vec3>): Map<String, Quat> {
+        val out = LinkedHashMap(locals)
+        val global = HashMap<String, Quat>()
+        val re = Regex("_([LR])_Hand$")
+        for (b in bones) {
+            val local = out[b.name] ?: b.bindLocal
+            val g = b.parent?.let { global.getValue(it) * local } ?: local
+            global[b.name] = g
+            val side = re.find(b.name)?.groupValues?.get(1) ?: continue
+            val palmLocal = palmInHand[side] ?: continue
+            val wrist = measured[if (side == "L") HumanJoint.L_WRIST else HumanJoint.R_WRIST] ?: continue
+            val towards = measured[if (side == "L") HumanJoint.R_WRIST else HumanJoint.L_WRIST]?.takeIf { (it - wrist).length > 0.05 }
+                ?: measured[HumanJoint.CHEST] ?: continue
+            val axis = g.rotate(Vec3(0.0, 1.0, 0.0)).normalized() // the hand's length, down the forearm
+            val palm = g.rotate(palmLocal).perpendicularTo(axis)
+            val goal = (towards - wrist).perpendicularTo(axis)
+            if (palm.length < 1e-6 || goal.length < 1e-6) continue
+            val turn = Quat.fromTo(palm.normalized(), goal.normalized())
+            out[b.name] = (local * (g.conjugate() * turn * g)).normalized()
+            global[b.name] = turn * g
+        }
+        return out
+    }
+
+    /** Each hand's palm normal (the way the fingers curl), in the hand bone's own frame: from the rest pose, as [fistCurl] finds it. */
+    private val palmInHand: Map<String, Vec3> by lazy {
+        val pos = bindWorld.mapValues { it.value.second }
+        val byPart = fingers.entries.associate { (n, f) -> f to n }
+        val out = HashMap<String, Vec3>()
+        for (side in listOf("L", "R")) {
+            fun at(f: String, i: Int) = byPart[Triple(side, f, i)]?.let { pos[it] }
+            val m1 = at("Mid", 1); val m2 = at("Mid", 2); val i1 = at("Index", 1); val p1 = at("Pinky", 1)
+            val hand = bones.firstOrNull { it.name.endsWith("_${side}_Hand") } ?: continue
+            if (m1 == null || m2 == null || i1 == null || p1 == null) continue
+            val c = ((m2 - m1) cross (i1 - p1)).normalized()
+            val palm = if (c.y <= 0) c else c * -1.0
+            out[side] = bindWorld.getValue(hand.name).first.conjugate().rotate(palm)
+        }
+        out
     }
 
     /** Every node's rest orientation and position in model space (from the rest rotations and translations). */
@@ -140,8 +220,15 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         out
     }
 
-    /** Every node's local matrix for [pose] (see [nodeMatrices]): what the renderers set. */
-    fun matrices(pose: CharacterPose): Map<String, FloatArray> = nodeMatrices(bones, pose.locals, pose.stretch, pose.offset)
+    /** Every node's local matrix for [pose] (see [nodeMatrices]), and the shadow's ([shadowMatrix]): what the renderers set. */
+    fun matrices(pose: CharacterPose): Map<String, FloatArray> =
+        nodeMatrices(bones, pose.locals, pose.stretch, pose.offset) + (SHADOW_NODE to shadowMatrix(pose.joints, floorHeight))
+
+    /** The nodes the renderers set, in a fixed order: the rig's bones, then the shadow (a .glb without one just lacks that node). */
+    val nodeNames: List<String> get() = bones.map { it.name } + SHADOW_NODE
+
+    /** How far the lowest joint (the ball of the foot) stands above the floor at rest: the floor is that far under it when posed. */
+    val floorHeight: Double by lazy { rest.values.minOf { it.y } }
 
     companion object {
         /**
@@ -323,4 +410,32 @@ fun unreliableJoints(landmarks: List<Landmark>): Set<HumanJoint> {
     if (bad(PoseIdx.L_FOOT_INDEX)) out += HumanJoint.L_TOE
     if (bad(PoseIdx.R_FOOT_INDEX)) out += HumanJoint.R_TOE
     return out
+}
+
+/** The shadow's node in the character's .glb (tools/character/add_shadow.py: a unit square on y = 0, its blob in the middle). */
+const val SHADOW_NODE = "CharacterShadow"
+/** How far the shadow reaches past the body's outline on the floor, metres, all round. */
+const val SHADOW_MARGIN = 0.18
+/** How far apart the two posed toes may stand, metres, before the higher leg is swung down ([CharacterRig.poseFrom]). */
+const val TOE_LEVEL_TOLERANCE = 0.01
+
+/**
+ * The shadow's matrix for a posed body ([joints], glTF space, Y up): laid on the floor under it, [floorHeight] below the lowest
+ * joint, stretched over the body's outline on the floor (its long axis along the body's, from the spread of the joints) with
+ * [SHADOW_MARGIN] round it. So in a plank it runs from the forearms to the toes, and standing it is a round pool at the feet.
+ */
+fun shadowMatrix(joints: Map<HumanJoint, Vec3>, floorHeight: Double): FloatArray {
+    if (joints.isEmpty()) return trsColumnMajor(Vec3.ZERO, Quat.IDENTITY, Vec3(0.0, 1.0, 0.0)) // nothing posed: no shadow
+    val pts = joints.values
+    val floor = pts.minOf { it.y } - floorHeight
+    val mx = pts.sumOf { it.x } / pts.size; val mz = pts.sumOf { it.z } / pts.size
+    var sxx = 0.0; var sxz = 0.0; var szz = 0.0
+    for (p in pts) { val dx = p.x - mx; val dz = p.z - mz; sxx += dx * dx; sxz += dx * dz; szz += dz * dz }
+    val theta = 0.5 * kotlin.math.atan2(2 * sxz, sxx - szz) // the long axis on the floor: (cos, sin) in x, z
+    val ax = kotlin.math.cos(theta); val az = kotlin.math.sin(theta)
+    val along = pts.map { (it.x - mx) * ax + (it.z - mz) * az }; val across = pts.map { -(it.x - mx) * az + (it.z - mz) * ax }
+    val (a0, a1) = along.min() to along.max(); val (c0, c1) = across.min() to across.max()
+    val centre = Vec3(mx + ax * (a0 + a1) / 2 - az * (c0 + c1) / 2, floor + 0.002, mz + az * (a0 + a1) / 2 + ax * (c0 + c1) / 2) // 2 mm up: drawn over the floor line
+    val turn = Quat.axisAngle(Vec3(0.0, 1.0, 0.0), -theta) // the square's x onto the long axis (a turn about y by -theta takes x to (cos, 0, sin))
+    return trsColumnMajor(centre, turn, Vec3(a1 - a0 + 2 * SHADOW_MARGIN, 1.0, c1 - c0 + 2 * SHADOW_MARGIN))
 }

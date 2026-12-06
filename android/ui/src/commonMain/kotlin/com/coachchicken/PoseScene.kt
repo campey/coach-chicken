@@ -67,9 +67,9 @@ import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.sin
 
-private val Gold = Color(0xFFFFB300)       // a perfect plank, with its aura
-private val Yellow = Color(0xFFFFF176)     // within tolerance: still a plank
-private val Grey = Color(0xFF9E9E9E)        // not a plank
+internal val Gold = Color(0xFFFFB300)       // a perfect plank, with its aura
+internal val Yellow = Color(0xFFFFF176)     // within tolerance: still a plank
+internal val Grey = Color(0xFF9E9E9E)        // not a plank
 private val Green = Color(0xFF43A047)      // the goal zone
 val Scrim = Color(0xB3000000)
 
@@ -235,7 +235,7 @@ fun PoseOverlay(
                 translate(-v.yaw * pxDegX * avatar, v.pitch * pxDegY * avatar)
             }
         }) {
-            if (avatar > 0f) drawGroundShadow(pose, avatar, ::at)
+            if (avatar > 0f && !drawsCharacter) drawGroundShadow(pose, avatar, ::at) // the 3D character lays its own on the floor
             drawPoseScene(pose, clockMs, heightPx = h, bones = !drawsCharacter) { x, y -> at(x, y) }
         }
     }

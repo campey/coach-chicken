@@ -24,6 +24,7 @@ import com.coachchicken.core.Vec3
 import com.coachchicken.core.CharacterDriver
 import com.coachchicken.core.HumanJoint
 import com.coachchicken.core.orbitAngles
+import com.coachchicken.core.SHADOW_NODE
 import com.google.android.filament.Camera
 import com.google.android.filament.Colors
 import com.google.android.filament.Engine
@@ -150,11 +151,11 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
         scene.addEntities(asset.entities)
 
         val tm = engine.transformManager
-        nodes = rig.bones.mapNotNull { bone ->
-            val entity = asset.getFirstEntityByName(bone.name)
-            if (entity == 0) null else bone.name to tm.getInstance(entity)
+        nodes = rig.nodeNames.mapNotNull { name ->
+            val entity = asset.getFirstEntityByName(name)
+            if (entity == 0) null else name to tm.getInstance(entity)
         }.toMap()
-        if (nodes.size < rig.bones.size) Log.w(TAG, "${rig.bones.size - nodes.size} rig bones are not nodes of the .glb")
+        if (nodes.size < rig.nodeNames.size) Log.w(TAG, "${rig.nodeNames.filter { it !in nodes }} are not nodes of the .glb") // an older .glb has no shadow
 
         uiHelper.isOpaque = false
         uiHelper.renderCallback = object : UiHelper.RendererCallback {
@@ -204,7 +205,7 @@ private class FilamentStage(context: Context, private val rig: CharacterRig) {
             }
             if (tint != tinted) {
                 tinted = tint
-                for (m in asset.instance.materialInstances) m.setParameter("baseColorFactor", Colors.RgbaType.SRGB, tint.red, tint.green, tint.blue, 1f)
+                for (m in asset.instance.materialInstances) if (m.name != SHADOW_NODE) m.setParameter("baseColorFactor", Colors.RgbaType.SRGB, tint.red, tint.green, tint.blue, 1f)
             }
             val chain = swapChain ?: return
             if (!framed) return // nothing fitted yet: nowhere sensible to look
