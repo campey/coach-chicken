@@ -78,6 +78,10 @@ The cloud sessions this project is often worked from are Linux, and Kotlin 2.0 c
 13. **"Cloud signing permission error" / "No profiles for 'ws.labs.aurafarm'"** at the upload step: the API key's role can't create the
     cloud-managed distribution certificate. Only an **Admin** key can, and a key's role can't be changed: create a new Admin key and
     update `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_API_KEY`.
+14. **The detector's frames sideways** (a tester, Dec 2026): a person standing was graded as planking and the skeleton was drawn
+    lying down outside the picture. `PoseCamera` turned its frames to the screen's orientation once, when the camera started, and
+    the screen only turns to landscape just after: the preview followed (it re-checks at every layout), the detector stayed in
+    portrait. The preview view now tells the camera the orientation at every layout and the frames turn with it.
 
 Also worth knowing:
 - **The orientation lock**: the shared UI sets `OrientationLock.mask` and asks the scene to rotate; the Swift app delegate returns

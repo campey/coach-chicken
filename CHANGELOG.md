@@ -22,6 +22,8 @@ What changed in each release, newest first. The full text of each release, as it
 - The 3D view marks the phone camera's frame with pale corners on a plane through the player, to see what the camera sees
   once the view has drifted and pulled back (a development aid).
 - The "A chicken?" page shows the app's version at the bottom.
+- iPhone: the pose detector's frames turn with the screen. They were set once, before the screen had turned to landscape, so the
+  detector saw the picture sideways: standing up was graded as a plank and the skeleton was drawn outside the picture.
 - **The pose log is saved as a file** (**Save log**, **Save pose log**): a `.txt` in Downloads/Aura Farm named with the version
   and time, to attach instead of pasting. It still goes on the clipboard too.
 - The field follows the phone's turns from the gyroscope alone (the game rotation vector): the compass-corrected reading jumped
