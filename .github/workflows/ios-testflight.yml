@@ -1,8 +1,10 @@
 name: iOS TestFlight
 
-# Builds the iOS app, signs it and uploads it to TestFlight. (Trial runs from the branch: see docs/IOS-BUILD.md.) Two ways to start it:
+# Builds the iOS app, signs it, uploads it to TestFlight and sends it to the external testers (tools/testflight_distribute.py: the
+# tester groups and beta review). (Trial runs from the branch: see docs/IOS-BUILD.md.) Two ways to start it:
 #   - a release: the RELEASE file changes on main (the same trigger as the Android release; see docs/RELEASING.md), or
-#   - by hand: Actions, iOS TestFlight, Run workflow.
+#   - by hand: Actions, iOS TestFlight, Run workflow; with "distribute_only" it skips the build and only sends that build number
+#     of the RELEASE version to the testers (when processing took too long, or after answering export compliance).
 # Signing is Xcode's automatic signing through an App Store Connect API key, so no certificates or profiles are stored.
 # Needs the repository secrets APPLE_TEAM_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_ID and
 # APP_STORE_CONNECT_API_KEY (the .p8, base64), the bundle ID ws.labs.aurafarm registered, and the app record in App Store Connect.
@@ -11,6 +13,11 @@ on:
     branches: [main]
     paths: ["RELEASE"]
   workflow_dispatch:
+    inputs:
+      distribute_only:
+        description: "Only send this already uploaded build number (of the RELEASE version) to the testers; empty builds and uploads"
+        required: false
+        default: ""
 
 concurrency:
   group: ios-testflight
@@ -47,23 +54,29 @@ jobs:
           TAG="$(tr -d '[:space:]' < RELEASE)"
           case "$TAG" in v[0-9]*) ;; *) echo "RELEASE must hold a tag like v0.8.0, but holds '$TAG'"; exit 1 ;; esac
           echo "marketing=${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"   # TestFlight needs a build number that always rises
+          ONLY="${{ inputs.distribute_only }}"
+          if [ -n "$ONLY" ]; then
+            case "$ONLY" in *[!0-9]*) echo "distribute_only must be a build number, not '$ONLY'"; exit 1 ;; esac
+            echo "build=$ONLY" >> "$GITHUB_OUTPUT"; echo "skip_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"   # TestFlight needs a build number that always rises
+          fi
 
       - uses: actions/setup-java@v4
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         with:
           distribution: temurin
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         with:
           gradle-version: 8.14.3
 
       - name: Check access to the private assets repository (the 3D character; docs/CHARACTERS.md)
         env:
           KEY: ${{ secrets.AURA_FARM_ASSETS_KEY }}
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         run: |
           if [ -z "$KEY" ]; then
             echo "::error::The AURA_FARM_ASSETS_KEY secret (a read-only deploy key for campey/aura-farm-assets) is missing: the app can't be built without its 3D character. See docs/CHARACTERS.md."
@@ -71,14 +84,14 @@ jobs:
           fi
       - name: Get the 3D character
         uses: actions/checkout@v4
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         with:
           repository: campey/aura-farm-assets
           ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
           path: aura-farm-assets
           sparse-checkout: built
       - name: Generate the Xcode project and install MediaPipe
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         run: brew install xcodegen && cd ios && xcodegen generate && pod install
 
       - name: Put the API key in place
@@ -101,7 +114,7 @@ jobs:
       # wanted a development profile, which Apple only makes for a team with a registered device ("Your team has no devices
       # from which to generate a provisioning profile", the v0.8.0 release, 6 Dec); App Store signing needs no device.
       - name: Archive (unsigned; the upload signs it)
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -119,7 +132,7 @@ jobs:
           tail -5 archive.log
 
       - name: Upload to TestFlight
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -140,6 +153,25 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
           echo "::notice::Uploaded Aura Farm ${{ steps.version.outputs.marketing }} (${{ steps.version.outputs.build }}) to TestFlight. Apple processes it for a few minutes before it can be installed."
+
+      - name: Send it to the testers (external groups, beta review)
+        if: steps.secrets.outputs.skip != 'true'
+        env:
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          BUNDLE_ID: ws.labs.aurafarm
+          MARKETING: ${{ steps.version.outputs.marketing }}
+          BUILD: ${{ steps.version.outputs.build }}
+          GROUPS: ${{ vars.TESTFLIGHT_GROUPS }}   # optional repository variable: group names, comma-separated; empty = every external group
+        run: |
+          # What to Test: the release notes' opening line (docs/release-notes/vX.Y.Z.md) and where the rest is
+          NOTES="docs/release-notes/v${MARKETING}.md"
+          if [ -f "$NOTES" ]; then
+            export WHATS_NEW="$(tail -n +2 "$NOTES" | sed '/./,$!d' | sed -n '1p')
+
+          What's new: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${MARKETING}"
+          fi
+          python3 -I tools/testflight_distribute.py
 
       - name: Remove the API key
         if: always()
