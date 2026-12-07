@@ -83,6 +83,12 @@ The cloud sessions this project is often worked from are Linux, and Kotlin 2.0 c
     the screen only turns to landscape just after: the preview followed (it re-checks at every layout), the detector stayed in
     portrait. The preview view now tells the camera the orientation at every layout and the frames turn with it.
 
+15. **"Your team has no devices from which to generate a provisioning profile"** at the archive (the v0.8.0 release, Xcode 26.6 on
+    the runner): automatic signing at the archive wanted a development profile, which Apple only makes for a team with a registered
+    device. The archive is now unsigned (`CODE_SIGNING_ALLOWED=NO`) and the export signs it for the App Store, which needs no device.
+    Behind it was a second bug: the archive step didn't have `AURA_FARM_CHARACTER_DIR` (it was on the API key step), so the build
+    couldn't find the 3D character. Both fixed; 0.8.0 (9) uploaded from a branch trial.
+
 Also worth knowing:
 - **The orientation lock**: the shared UI sets `OrientationLock.mask` and asks the scene to rotate; the Swift app delegate returns
   `OrientationLock.shared.maskBits` from `supportedInterfaceOrientationsFor`. Info.plist must list all three orientations.

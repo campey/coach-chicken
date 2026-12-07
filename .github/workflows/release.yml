@@ -103,18 +103,28 @@ jobs:
         run: |
           APK="aura-farm-${TAG}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
-          {
-            echo "A plank timer that watches you plank, clucks at you, and draws you as a gold skeleton."
-            echo
-            echo "## Install"
-            echo "1. On an Android phone (8.0 or newer, 64-bit ARM), download **$APK** below."
-            echo "2. Open it and allow installing from your browser/file manager when asked."
-            echo "3. Open **Aura Farm**, tap **Start session**, allow the camera, prop the phone side-on, and plank."
-            echo
-            echo "Pose detection runs on the phone, and the app does not store or send the camera picture. The APK is about 30 MB because it bundles the pose-detection model."
-            if [ "$SIGNED" != "release" ]; then
+          # the release's own notes (docs/release-notes/<tag>.md, see docs/RELEASING.md) when there are some: without the title line
+          # (the release has its own), with links to sibling notes made absolute, as the release page isn't in that folder
+          NOTES="docs/release-notes/${TAG}.md"
+          if [ -f "$NOTES" ]; then
+            tail -n +2 "$NOTES" | sed '/./,$!d' \
+              | sed -E "s#\]\((v[0-9][^)]*\.md)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/release-notes/\1)#g" > notes.md
+          else
+            {
+              echo "A plank timer that watches you plank, clucks at you, and draws you as a gold skeleton."
+              echo
+              echo "## Install"
+              echo "1. On an Android phone (8.0 or newer, 64-bit ARM), download **$APK** below."
+              echo "2. Open it and allow installing from your browser/file manager when asked."
+              echo "3. Open **Aura Farm**, tap **Start session**, allow the camera, prop the phone side-on, and plank."
+              echo
+              echo "Pose detection runs on the phone, and the app's own code does not store or send the camera picture."
+            } > notes.md
+          fi
+          if [ "$SIGNED" != "release" ]; then
+            {
               echo
               echo "> **Note:** this build is signed with a debug key. If a later release was built by a different machine, Android may refuse to update over it; uninstall first in that case."
-            fi
-          } > notes.md
+            } >> notes.md
+          fi
           gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Aura Farm $TAG" --notes-file notes.md

@@ -26,7 +26,6 @@ These change what gets built, and only the maintainer can make them:
 | Collect pose logs from a few people and body types, and check the **150° thigh-line limit** holds on a good plank (it is tuned on three runs of one person). | S, ongoing |
 | Remove or hide the `y p r` readout and the 3D view's camera corners (decision 5). Keep the `VIEW` lines in the pose log. | S |
 | **CI on every pull request**: run `:core:test` and the screenshot tests. Today tests run only when a release is built, so a broken change is found late. | S |
-| Make the release workflow use `docs/release-notes/vX.Y.Z.md` as the release body, so notes live in the repository and not in a hand-edit of the release page. | S |
 | Update the published **v0.6.0 release page** with the real notes: it still has the generic text and no upgrade steps, and the package change needs them. The text is drafted in [release-notes/v0.6.0.md](release-notes/v0.6.0.md). | S |
 | **Audit the network.** The APK holds the Internet permission through MediaPipe's telemetry dependency ([DESIGN.md](DESIGN.md#privacy)). Capture the app's traffic to see what, if anything, it sends; try removing `INTERNET` (`tools:node="remove"`) and test on a device that pose detection and everything else still work; then state the privacy claim precisely. | S-M |
 | Add a **Gradle wrapper** (so `./gradlew` works and the version is pinned), a licence (decision 1), and issue templates. | S |
