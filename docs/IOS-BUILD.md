@@ -33,7 +33,7 @@ ios/           Swift + XcodeGen        a thin host, the camera + MediaPipe for i
 | Every pull request | `ci.yml`, *Core tests (JVM)* | `:core:test`, `:ui:testDebugUnitTest`, and the **common-metadata compile** (below) |
 | Every pull request | `ci.yml`, *iOS (core tests on the simulator, shared UI build)* | the shared tests on the iOS simulator; `ui` compiled for iOS |
 | Every pull request | `ci.yml`, *iOS app* | XcodeGen, `pod install`, then **`AppTourUITests`** (`ios/AuraFarmUITests`) on the simulator: it taps through every screen with the buttons (home, a session, an early stop, the menu, the lore page, a full 60 s plank, the win beat, the card, home with today's egg) and screenshots each (artifact `ios-tour-screenshots`; each one also shrunk into the log between `SHOT-BEGIN <name>` and `SHOT-END`). The app is launched with `-uitest`, which keeps Compose's accessibility tree in sync so the test can find the buttons by their labels. |
-| A release (`RELEASE` changes on `main`), or by hand | `ios-testflight.yml` | archive signed for the App Store, upload to TestFlight |
+| A release (`RELEASE` changes on `main`), or by hand | `ios-testflight.yml` | archive, sign for the App Store, upload to TestFlight, then add the build to the external tester groups and submit it for beta review (`tools/testflight_distribute.py`; by hand with `distribute_only` it does only that last part, for a build already uploaded) |
 
 **The 3D character in CI**: the *iOS app* job, TestFlight and the Android release check out `campey/aura-farm-assets` (its `built/`
 folder only) with the **`AURA_FARM_ASSETS_KEY`** secret, a read-only deploy key; without it they stop and say so. See
