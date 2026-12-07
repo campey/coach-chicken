@@ -10,8 +10,9 @@ name: iOS TestFlight
 # APP_STORE_CONNECT_API_KEY (the .p8, base64), the bundle ID ws.labs.aurafarm registered, and the app record in App Store Connect.
 on:
   push:
-    branches: [main]
-    paths: ["RELEASE"]
+    # TEMPORARY: a trial from the branch (distribute build 9 only); remove both additions once it has worked
+    branches: [main, testflight-distribute]
+    paths: ["RELEASE", ".github/workflows/ios-testflight.yml"]
   workflow_dispatch:
     inputs:
       distribute_only:
@@ -55,6 +56,7 @@ jobs:
           case "$TAG" in v[0-9]*) ;; *) echo "RELEASE must hold a tag like v0.8.0, but holds '$TAG'"; exit 1 ;; esac
           echo "marketing=${TAG#v}" >> "$GITHUB_OUTPUT"
           ONLY="${{ inputs.distribute_only }}"
+          [ "${{ github.ref_name }}" = testflight-distribute ] && ONLY="${ONLY:-9}"   # TEMPORARY: the trial distributes 0.8.0 (9) only
           if [ -n "$ONLY" ]; then
             case "$ONLY" in *[!0-9]*) echo "distribute_only must be a build number, not '$ONLY'"; exit 1 ;; esac
             echo "build=$ONLY" >> "$GITHUB_OUTPUT"; echo "skip_build=true" >> "$GITHUB_OUTPUT"
