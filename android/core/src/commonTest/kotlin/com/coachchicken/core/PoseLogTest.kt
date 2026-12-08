@@ -21,12 +21,24 @@ class PoseLogTest {
         assertEquals(header.split(',').size, rows(log).single().split(',').size)
     }
 
-    @Test fun rowsCarryTheVerdictAndMetrics() {
+    @Test fun rowsCarryTheVerdictThenTheJoints() {
         val log = PoseLog()
         log.addFrame(1234, "RUNNING", pose(), 1f, PlankGrade.PERFECT)
         val row = rows(log).single()
-        assertTrue(row.startsWith("1234,RUNNING,PERFECT,0.00,0.00,,1.000,L,A,"), row)
-        assertTrue("0.250,0.500" in row, row) // left shoulder x,y
+        assertTrue(row.startsWith("1234,RUNNING,PERFECT,0.00,0.00,,1.000,0.000,0.000,0.250,0.500,"), row) // then nose, left shoulder x,y
+    }
+
+    /** Raw input and decisions only: measures worked out from the joints go stale when a rule changes, so a replay works them out. */
+    @Test fun noDerivedMeasuresAreLogged() {
+        val header = PoseLog().render().lines().first { it.startsWith("t_ms,") }.split(',')
+        for (gone in listOf("side", "lower", "body_deg", "hip_flex", "thigh_flex", "elbow_drop", "elbow_off", "min_vis", "min_pres", "hip_h")) {
+            assertTrue(gone !in header, gone)
+        }
+    }
+
+    @Test fun theFormatVersionIsInTheFirstLine() {
+        assertTrue(PoseLog().render().lines().first().startsWith("# Aura Farm pose log v${PoseLog.VERSION}. Rows: t_ms,"))
+        assertEquals(2, PoseLog.VERSION)
     }
 
     @Test fun filterAndAuraAreLogged() {
@@ -41,14 +53,16 @@ class PoseLogTest {
         assertTrue(rows(log).single().startsWith("500,PLANKING,OK,0.00,0.00,0.42,1.000,"), rows(log).single())
     }
 
-    @Test fun theLowestPresenceIsLoggedAfterTheLowestVisibility() {
+    @Test fun eachJointsPresenceComesLast() {
         val log = PoseLog()
         val p = pose().toMutableList().also { it[23] = Landmark(0.50f, 0.54f, visibility = 0.9f, presence = 0.37f) }
         log.addFrame(0, "PLANKING", p, 1f, PlankGrade.OK)
         val header = log.render().lines().first { it.startsWith("t_ms,") }.split(',')
         val row = rows(log).single().split(',')
-        assertEquals("0.37", row[header.indexOf("min_pres")], rows(log).single())
-        assertEquals(header.indexOf("min_vis") + 1, header.indexOf("min_pres"))
+        assertEquals("0.90", row[header.indexOf("lhip_v")])
+        assertEquals("0.37", row[header.indexOf("lhip_p")], rows(log).single())
+        assertTrue(header.indexOf("rfoot_v") < header.indexOf("nose_p"))
+        assertEquals(header.size - 1, header.indexOf("rfoot_p"))
     }
 
     @Test fun theDetectorsWorldPositionsAndTheToesComeAtTheEndOfARow() {
@@ -68,9 +82,7 @@ class PoseLogTest {
         assertEquals(listOf("0.100", "-0.020", "0.300"), listOf("lhip_wx", "lhip_wy", "lhip_wz").map { row[header.indexOf(it)] })
         assertEquals("", row[header.indexOf("lsho_wx")]) // no world position: empty
         assertEquals("1.00", row[header.indexOf("lhip_v")]) // each joint's visibility, after everything else
-        assertEquals(header.size - 2, header.indexOf("rfoot_v"))
-        assertEquals("", row[header.indexOf("hip_h")]) // no gravity read: no hip height
-        assertEquals(header.size - 1, header.indexOf("hip_h")) // added last (issue #26), so older readers' columns stay put
+        assertTrue(header.indexOf("lsho_wx") > header.indexOf("rfoot_y"))
     }
 
     @Test fun framesAreThrottled() {

@@ -92,9 +92,9 @@ searched in part. (It was a share sheet first, but that only reaches the Claude 
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
-# Aura Farm pose log. Rows: t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_flex,thigh_flex,...
+# Aura Farm pose log v2. Rows: t_ms,phase,grade,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
 # camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
-11720,READY,PERFECT,0.17,0.02,0.35,1.333,R,A,0.3,170.7,161.0,0.49,0.08,0.74,0.909,0.584,...
+11720,READY,PERFECT,0.17,0.02,0.35,1.333,0.209,0.452,0.909,0.584,...
 # 13469 PLANK_START
 # 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
 ```
@@ -111,18 +111,21 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 | `grade` | `NO_BODY`, `NOT_PLANK`, `OK` or `PERFECT`. |
 | `plank_s` | The tracker's filtered plank signal, 0..1. The plank starts above 0.7 and a lapse begins below 0.45. |
 | `aura`, `tgt_off` | The glow; and the hip's distance from the green zone (1 = the zone's edge). |
-| `aspect`, `side`, `lower` | Picture aspect; the side judged (`L`/`R`); the lowest leg point used: `A` ankle, `K` knee, `H` hip only (legs out of frame). |
-| `body_deg` | Angle of the shoulder-to-lowest-point line above horizontal (measured against the camera, so it moves with the phone's tilt). |
-| `hip_flex` | The hip's flexion, shoulder-hip-lowest point, degrees from straight: + flexion (hips up), − extension (hips down). Was `hip_deg` (an angle, 180 = straight) up to 0.8.0. |
-| `thigh_flex` | The thigh's flexion at the hip, shoulder-hip-**knee**, degrees from straight (signed as `hip_flex`): 0 means the thigh continues the torso; all fours is about +90. Separates a plank from all fours. Empty when no knee is seen. Was `knee_deg` (an angle) up to 0.8.0. |
-| `elbow_drop`, `elbow_off` | How far the elbow is below, and sideways of, the shoulder, as a fraction of the torso. |
-| `min_vis` | The lowest MediaPipe visibility among the joints used. |
-| `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |
+| `aspect` | The picture's aspect ratio (width / height). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
 | `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
-| `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
-| `hip_h` | The hips' height above the floor as a share of the shoulders', from the 3D points levelled by the phone's gravity (the **Hip height** check in DESIGN.md). Empty when the phone's gravity isn't read (before the hold starts) or there are no 3D points. Added last, after 0.8.0 (issue #26); absent from older logs. |
 | `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
+| `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
+| `nose_p … rfoot_p` | Each joint's MediaPipe *presence* (0..1), in the same order: evidence for telling "something is in the way" from "you got up", not used to judge anything yet. Added in v2. |
+
+A row is **raw input and what the app decided**, nothing worked out from the joints: the measures the form checks use (hip flexion,
+thigh flexion, the hip's height in 3D and the rest, see [DESIGN.md](DESIGN.md#what-counts-as-a-plank)) are worked out again by
+whatever replays the log, under the rules it is testing. Logged ones went stale whenever a rule changed.
+
+**Versions.** The first line names the format: `# Aura Farm pose log v2. Rows: …`. A log whose first line has no number is v1
+(0.8.0 and before): after `aspect` it also had the derived columns `side`, `lower`, `body_deg`, `hip_deg` (later `hip_flex`),
+`knee_deg` (later `thigh_flex`), `elbow_drop`, `elbow_off`, `min_vis` and `min_pres`, and no `_p` columns. Readers look columns up
+by name, so both versions replay.
 
 Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),

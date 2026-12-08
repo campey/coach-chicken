@@ -72,7 +72,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] **A reminder that is still showing** (use the test button, or wait for a slot, and don't open it) **disappears when a plank reaches 60 s.**
 - [ ] **Back up data**, then on a fresh install (or after clearing storage) **Restore data**: the planks come back. Restoring the same file twice adds nothing.
 - [ ] Restoring a file that is not a backup says so.
-- [ ] **Save pose log** says where it saved a `.txt` file (Downloads/Aura Farm) named with the version and time, which contains the `hip_flex` and `thigh_flex` columns and the `VIEW` lines.
+- [ ] **Save pose log** says where it saved a `.txt` file (Downloads/Aura Farm) named with the version and time, whose first line says `pose log v2`, with the `VIEW` lines.
 
 ## 8. Lifecycle
 

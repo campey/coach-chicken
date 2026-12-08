@@ -12,11 +12,14 @@ What changed in each release, newest first. The full text of each release, as it
   counts when the lifted shins aren't in view.
 - **The hips must stay up off the floor** (issue #26): once the hold starts, the body is also measured in 3D, the right way up
   from the phone's gravity, and hips lower than 0.62 of the shoulders' height end the plank. It catches shallow drops the angle
-  lets through and works with the legs out of the picture. The pose log has a new last column, `hip_h`.
+  lets through and works with the legs out of the picture.
 - **The hip is described as a clinician would:** 0° straight, flexion +, extension −, instead of an angle out of 180°. The card's
   graph shows hip flexion, flexion up and extension down, with the perfect and OK bands; plank recordings store it (format v2;
-  older v1 recordings convert as they load, so every past plank still opens). The pose log's `hip_deg` and `knee_deg` columns
-  are now `hip_flex` and `thigh_flex`.
+  older v1 recordings convert as they load, so every past plank still opens).
+- **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
+  what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
+  `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule
+  changed, and a replay works them out.
 
 ## [0.8.0] - 2026-12-06
 

@@ -1,9 +1,11 @@
 package com.coachchicken.core
 
 /**
- * A compact, pasteable log of what the camera saw: one CSV row per (throttled) frame with the detector's
- * grade (NO_BODY / NOT_PLANK / OK / PERFECT), the filtered plank signal and aura, the hip's distance from the green target zone (tgt_off: 1 = the zone's edge), the numbers behind it, and the key joints, interleaved with `# event` lines.
- * Keeps only the most recent [capacity] lines.
+ * A compact, pasteable log of what the camera saw: one CSV row per (throttled) frame, interleaved with `# event` lines. A row holds
+ * raw input (the joints in the picture, their visibility, the detector's 3D points) and what the app decided from it (the grade
+ * NO_BODY / NOT_PLANK / OK / PERFECT, the filtered plank signal, the aura, the hip's distance from the green zone: tgt_off, 1 = the
+ * zone's edge). Measures derived from the joints are not logged: a replay works them out under whatever rules it is testing, and
+ * logged ones went stale when a rule changed (hip_deg became hip_flex). Keeps only the most recent [capacity] lines.
  */
 class PoseLog(
     private val capacity: Int = 2000,
@@ -32,18 +34,13 @@ class PoseLog(
         smoothed: Float = 0f,
         aura: Float = 0f,
         targetOffset: Float? = null,
-        /** The body in 3D levelled by gravity, when the phone's gravity is read (for hip_h). */
-        body: LevelledBody? = null,
     ) {
         if (lastFrameMs != Long.MIN_VALUE && tMs - lastFrameMs < minIntervalMs) return
         lastFrameMs = tMs
-        val m = landmarks?.let { plankMetrics(it, aspect, body = body) }
         val joints = LOGGED.joinToString(",") { i ->
             val l = landmarks?.getOrNull(i)
             if (l == null) "," else "${f(l.x.toDouble(), 3)},${f(l.y.toDouble(), 3)}"
         }
-        val metrics = if (m == null) ",,,,,,,,"
-        else "${m.side},${m.lower},${f(m.bodyAngleDeg, 1)},${f(m.hipFlexionDeg, 1)},${m.thighFlexionDeg?.let { f(it, 1) } ?: ""},${f(m.elbowDropRatio, 2)},${f(m.elbowOffsetRatio, 2)},${f(m.minVisibility.toDouble(), 2)},${f(m.minPresence.toDouble(), 2)}"
         val feet = FEET.joinToString(",") { i ->
             val l = landmarks?.getOrNull(i)
             if (l == null) "," else "${f(l.x.toDouble(), 3)},${f(l.y.toDouble(), 3)}"
@@ -53,11 +50,12 @@ class PoseLog(
             if (w == null) ",," else "${f(w.x, 3)},${f(w.y, 3)},${f(w.z, 3)}"
         }
         val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
-        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints,$feet,$world,$vis,${m?.hipHeight?.let { f(it, 2) } ?: ""}")
+        val pres = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.presence.toDouble(), 2) } ?: "" }
+        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres")
     }
 
     fun render(): String = buildString {
-        append("# Aura Farm pose log. Rows: ").append(HEADER).append('\n')
+        append("# Aura Farm pose log v$VERSION. Rows: ").append(HEADER).append('\n')
         append("# Landmarks are normalised image coords (x right, y down), joints: ").append(NAMES.joinToString(" ")).append('\n')
         if (meta.isNotEmpty()) append("# ").append(meta).append('\n')
         append(HEADER).append('\n')
@@ -74,6 +72,11 @@ class PoseLog(
     private fun f(v: Double, digits: Int) = formatFixed(v, digits)
 
     companion object {
+        /**
+         * The row format. 2: raw input and decisions only (the derived measures side..min_pres dropped; each joint's presence added
+         * after its visibility). Logs before it carry no number (call them 1).
+         */
+        const val VERSION = 2
         /** Nose, shoulders, elbows, wrists, hips, knees, ankles, then the rest of the head: eyes, ears, mouth corners. */
         val LOGGED = listOf(0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 2, 5, 7, 8, 9, 10)
         private val NAMES = listOf(
@@ -85,10 +88,10 @@ class PoseLog(
         /** The points the 3D character is posed from, as the detector's world positions (metres, x right, y down, z away). */
         private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
         private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot")
-        private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_flex,thigh_flex,elbow_drop,elbow_off,min_vis,min_pres," +
+        private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect," +
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
             WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
-            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" } +
-            ",hip_h"
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" } + "," +
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_p" }
     }
 }
