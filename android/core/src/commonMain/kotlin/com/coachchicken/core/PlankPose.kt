@@ -66,7 +66,12 @@ data class PlankTolerances(
     // PERFECT deliberately has no body-angle limit: that angle is measured against the camera's horizon, so a phone
     // propped at a slight tilt (one real run read a straight plank as 12-17 degrees) must not cost a perfect grade.
     // Perfect is about the shape of the body (straight hips, forearm propped) and staying in the green zone.
-    val perfectHipDeg: Double = 160.0,
+    // 160 until 0.8.0. A plank filmed from low by the head (7 Dec, 0.8.0, issue #26) let the hips down to the floor three times
+    // and stayed PERFECT: they read 158-162 (resting on the forearms, the shoulders are low, so hips on the floor bend the body
+    // only about 20 degrees), against 166-180 in the good holds (5th percentile 168). 165 takes PERFECT away there. OK stays at
+    // 130: good planks from other set-ups read 141 (legs past the frame's edge) and 148.5 (a slight dip) and must still count,
+    // so the angle can't end a plank for hips on the floor; that needs another signal (issue #26).
+    val perfectHipDeg: Double = 165.0,
     // 0.30 originally; a real run showed single-frame dips to 0.20-0.29 (a sleeve moving the elbow landmark) on a
     // steady plank, each of which dented the aura. Lying flat reads about 0.0, so 0.20 still tells them apart.
     val perfectElbowDrop: Double = 0.20,

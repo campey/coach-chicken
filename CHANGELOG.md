@@ -6,6 +6,10 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+### Changed
+- A perfect plank's hips must be within 15° of straight (a hip angle of at least 165°, was 160°): letting the hips down to the floor
+  no longer stays gold (issue #26). It still counts as a plank; ending one for hips on the floor needs more than this angle.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added

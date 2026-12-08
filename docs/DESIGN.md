@@ -68,7 +68,7 @@ body the camera sees best:
 
 | Check | Counts (OK) | Perfect | Why |
 |---|---|---|---|
-| **Hip angle** (shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged) | at least 130° | at least 160° | A real phone recording wobbled around 155° with dips into the 130s. |
+| **Hip angle** (shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged) | at least 130° | at least 165° | A real phone recording wobbled around 155° with dips into the 130s. PERFECT was 160° until a plank filmed from low by the head let the hips down to the floor at 158-162° and stayed gold (0.8.0, issue #26); its good holds read 166-180°. OK can't rise to catch that: good planks from other set-ups read 141° and 148.5°. |
 | **Thigh line** (shoulder-hip-**knee**) | at least 150° | at least 150° | The ankle angle hid all fours and knees-down: the shin trails out behind, so the ankle line stays long. A good plank reads 150-180° at the knee in three real runs; knees-down frames read 108-144°. A knee plank where the thigh continues the torso still passes. |
 | **Body slope** (shoulder to lowest point, against the camera) | at most 28° | not used | It is measured against the camera's horizon, so a phone propped at a tilt reads a straight plank as 12-17°. Perfect is about shape, not tilt. |
 | **Forearm propped** (elbow below the shoulder) | at least 0.10 of the torso | at least 0.20 | Tells a plank from lying flat (about 0.0). 0.30 was too strict: a moving sleeve dipped single frames to 0.20-0.29. |

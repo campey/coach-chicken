@@ -326,3 +326,35 @@ class KneesDownRunTest {
         for (t in listOf(10259L, 11604L, 12664L, 42361L, 5727L)) assertEquals(PlankGrade.NOT_PLANK, grade(t), "t=$t")
     }
 }
+
+/**
+ * Rows from a 0.8.0 plank (7 Dec, front camera propped by the head, landscape; issue #26): the hips let down to the floor,
+ * three times, graded PERFECT throughout. Left-side joints as logged, each with its visibility. The ankles are just past the
+ * right edge (x 1.13-1.15), seen confidently enough to be used.
+ */
+class HipsOnTheFloorTest {
+    private val aspect = 4f / 3f
+
+    private fun row(vararg j: Triple<Float, Float, Float>): List<Landmark> {
+        val l = MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }
+        listOf(PoseIdx.L_SHOULDER, PoseIdx.L_ELBOW, PoseIdx.L_HIP, PoseIdx.L_KNEE, PoseIdx.L_ANKLE).forEachIndexed { i, idx ->
+            l[idx] = Landmark(j[i].first, j[i].second, j[i].third)
+        }
+        return l
+    }
+
+    // t=20093: a good hold, hip 175 degrees
+    private val goodHold = row(Triple(0.250f, 0.489f, 1.00f), Triple(0.252f, 0.746f, 0.99f), Triple(0.642f, 0.566f, 0.99f),
+        Triple(0.902f, 0.641f, 0.92f), Triple(1.129f, 0.604f, 0.89f))
+    // t=46127 and t=50100: hips on the floor, level with the ankles in the picture; hip 160 and 161 degrees
+    private val hipsDown = listOf(
+        row(Triple(0.249f, 0.458f, 1.00f), Triple(0.228f, 0.731f, 0.98f), Triple(0.639f, 0.646f, 0.99f),
+            Triple(0.898f, 0.673f, 0.80f), Triple(1.135f, 0.644f, 0.74f)),
+        row(Triple(0.244f, 0.466f, 1.00f), Triple(0.227f, 0.737f, 0.99f), Triple(0.619f, 0.644f, 0.99f),
+            Triple(0.883f, 0.687f, 0.81f), Triple(1.150f, 0.653f, 0.76f)),
+    )
+
+    @Test fun aGoodHoldIsPerfect() = assertEquals(PlankGrade.PERFECT, gradePlank(goodHold, aspect))
+
+    @Test fun hipsOnTheFloorAreNotPerfect() = hipsDown.forEach { assertEquals(PlankGrade.OK, gradePlank(it, aspect)) }
+}
