@@ -33,9 +33,14 @@ The data behind the card's replay. One header line, then one row per sample (abo
 to the end).
 
 ```
-#plank v1 startedAt=2026-11-19T19:54:44.762727Z aspect=1.3333 mirror=true goalMs=60000 durationMs=62301 completed=true scene=farm target=0.7581;0.5110;-0.1801;0.5691;0.14;R
--5448,1,0.00,,0.403,0.010,0.737,0.250,...        <- t_ms, grade, aura, hip angle, then 19 joints x (x, y)
+#plank v2 startedAt=2026-11-19T19:54:44.762727Z aspect=1.3333 mirror=true goalMs=60000 durationMs=62301 completed=true scene=farm target=0.7581;0.5110;-0.1801;0.5691;0.14;R
+-5448,1,0.00,,0.403,0.010,0.737,0.250,...        <- t_ms, grade, aura, hip flexion, then 19 joints x (x, y)
 ```
+
+The header's `v2` is the format's version. **v1** (every recording up to 0.8.0) is the same except for the `hip` column, which held
+the angle at the hip (180 = straight, no direction). v1 files still load: the angle becomes flexion, its size 180 minus the angle
+and its direction (flexion or extension) measured again from the row's joints; a row without joints counts as extension. A file
+with a version newer than the app knows is not read (rather than misread).
 
 Header keys:
 
@@ -55,7 +60,7 @@ Row columns:
 | `t_ms` | Milliseconds relative to the plank start (negative = lead-in). |
 | `grade` | 0 `NO_BODY`, 1 `NOT_PLANK`, 2 `OK`, 3 `PERFECT`. |
 | `aura` | The glow, 0..1. |
-| `hip` | The hip angle in degrees (empty if it could not be measured, or if the legs were out of frame). |
+| `hip` | The hip's flexion in degrees from straight: 0 straight, + flexion (hips up), − extension (hips down). Empty if it could not be measured, or if the legs were out of frame. In **v1** files it is the angle at the hip instead (180 = straight, unsigned); see below. |
 | 38 values | x, y for each of the 19 logged joints, in this order: nose, left and right shoulder, elbow, wrist, hip, knee, ankle, then left and right eye, ear and mouth corner. Empty where a joint was not found. |
 
 Frames with no body store no joints (whatever the model guessed was noise).
@@ -87,7 +92,7 @@ searched in part. (It was a share sheet first, but that only reaches the Claude 
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
-# Aura Farm pose log. Rows: t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_deg,knee_deg,...
+# Aura Farm pose log. Rows: t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_flex,thigh_flex,...
 # camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
 11720,READY,PERFECT,0.17,0.02,0.35,1.333,R,A,0.3,170.7,161.0,0.49,0.08,0.74,0.909,0.584,...
 # 13469 PLANK_START
@@ -108,8 +113,8 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 | `aura`, `tgt_off` | The glow; and the hip's distance from the green zone (1 = the zone's edge). |
 | `aspect`, `side`, `lower` | Picture aspect; the side judged (`L`/`R`); the lowest leg point used: `A` ankle, `K` knee, `H` hip only (legs out of frame). |
 | `body_deg` | Angle of the shoulder-to-lowest-point line above horizontal (measured against the camera, so it moves with the phone's tilt). |
-| `hip_deg` | Angle at the hip between shoulder and the lowest point: 180 is straight. |
-| `knee_deg` | Angle at the hip between shoulder and **knee**: 180 means the thigh continues the torso. Separates a plank from all fours. Empty when no knee is seen. |
+| `hip_flex` | The hip's flexion, shoulder-hip-lowest point, degrees from straight: + flexion (hips up), − extension (hips down). Was `hip_deg` (an angle, 180 = straight) up to 0.8.0. |
+| `thigh_flex` | The thigh's flexion at the hip, shoulder-hip-**knee**, degrees from straight (signed as `hip_flex`): 0 means the thigh continues the torso; all fours is about +90. Separates a plank from all fours. Empty when no knee is seen. Was `knee_deg` (an angle) up to 0.8.0. |
 | `elbow_drop`, `elbow_off` | How far the elbow is below, and sideways of, the shoulder, as a fraction of the torso. |
 | `min_vis` | The lowest MediaPipe visibility among the joints used. |
 | `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |

@@ -64,13 +64,12 @@ The camera permission can be refused: the session then works with buttons only. 
 ## What counts as a plank
 
 The code is `core/PlankPose.kt`; all numbers are in `PlankTolerances`, with the evidence in comments. In words, for the side of the
-body the camera sees best:
+body the camera sees best. Bends at the hip are given as a clinician would: 0° is straight, flexion is +, extension −.
 
 | Check | Counts (OK) | Perfect | Why |
 |---|---|---|---|
-| **Hip angle** (shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged) | at least 130° | at least 160° | A real phone recording wobbled around 155° with dips into the 130s. Applies both ways; for hips that drop, the sag row below is stricter. |
-| **Hip sag** (the same angle, when the hips are *below* the shoulder-to-lower-point line) | at most 16° down | at most 15° down | Two planks filmed from low by the head let the hips down to the floor and carried on: on the forearms the shoulders are low, so hips on the floor bend only 16-24° down, while the good holds bent at most 15°. A tutorial video's plank bends 15-17° *up* (a slight pike), the same unsigned angle, and still counts. A deeper sag ends the plank as getting up does (issue #26). |
-| **Thigh line** (shoulder-hip-**knee**) | at least 150° | at least 150° | The ankle angle hid all fours and knees-down: the shin trails out behind, so the ankle line stays long. A good plank reads 150-180° at the knee in three real runs; knees-down frames read 108-144°. A knee plank where the thigh continues the torso passes this check; with the lifted shins in view the hips sit below the line to the ankle, which the sag limit now reads as hips dropped (open in issue #26). |
+| **Hip flexion** (the bend at the hip, shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged): 0° straight, flexion (hips up, a pike) +, extension (hips down, a sag) − | flexion up to +50°, extension down to −16° | +20° to −15° | Flexion: a real phone recording wobbled around +25° with dips to +50°. Extension: two planks filmed from low by the head let the hips down to the floor and carried on; on the forearms the shoulders are low, so hips on the floor read only −16° to −24°, while the good holds stayed within −15°. A tutorial video's plank reads +15° to +17° (a slight pike) and still counts: the same bend the other way, which an unsigned angle couldn't tell apart. More extension ends the plank as getting up does (issue #26). |
+| **Thigh flexion** (shoulder-hip-**knee**: the thigh against the torso, the hip's own flexion) | within 30° either way | within 30° | The line to the ankle hid all fours and knees-down: the shin trails out behind, so that line stays long. A good plank reads 0-30° in three real runs; knees-down frames read 36-72°; all fours about +90°. A knee plank where the thigh continues the torso passes this check; with the lifted shins in view the hips sit below the line to the ankle, which the extension limit reads as hips dropped (open in issue #26). |
 | **Body slope** (shoulder to lowest point, against the camera) | at most 28° | not used | It is measured against the camera's horizon, so a phone propped at a tilt reads a straight plank as 12-17°. Perfect is about shape, not tilt. |
 | **Forearm propped** (elbow below the shoulder) | at least 0.10 of the torso | at least 0.20 | Tells a plank from lying flat (about 0.0). 0.30 was too strict: a moving sleeve dipped single frames to 0.20-0.29. |
 | **Elbow under the shoulder** (sideways offset) | at most 0.9 | at most 0.45 | |
@@ -99,10 +98,10 @@ and how many sparkles spawn. Only perfect form feeds them.
 ## The card
 
 After a plank, and from the calendar, a card shows: the plank's duration; a replay of the skeleton you made (with the scene it
-happened in) with a timeline you can scrub; the form at each moment (perfect, good, or not a plank); and a hip-angle graph
-(150-200° range) with its average, range, how much was perfect and the best streak. The replay is smoothed so it does not flicker, and it stops
+happened in) with a timeline you can scrub; the form at each moment (perfect, good, or not a plank); and a hip flexion graph
+(−30° to +30°, flexion up, extension down, with the perfect and OK bands) with its average, range, how much was perfect and the best streak. The replay is smoothed so it does not flicker, and it stops
 at the last frame of *perfect* form before you left it. The data is `core/PlankCard.kt` (`CardTrack`): a Gaussian smoothing of
-the hip angle, grade, aura and joints, a streak filter, and the stop rule. Several planks in a day can be swiped between.
+the hip's flexion, grade, aura and joints, a streak filter, and the stop rule. Several planks in a day can be swiped between.
 
 ## The streak and calendar
 

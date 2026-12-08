@@ -302,7 +302,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
 
             poseLog.addFrame(cameraMs(), before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset)
             lastAspect = aspect
-            val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipAngleDeg?.toFloat()
+            val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat() // flexion +, extension -
             recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise
             when (event) {
                 PlankTracker.Event.STARTED -> {

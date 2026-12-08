@@ -476,11 +476,11 @@ private fun DrawScope.drawFormDots(pose: PoseUi, at: (Landmark) -> Offset) {
     val lms = pose.landmarks
     if (lms.size < PoseIdx.COUNT || pose.grade == PlankGrade.NO_BODY) return
     val m = plankMetrics(lms, pose.aspect) ?: return
-    val line = m.kneeLineDeg ?: return
+    val bend = m.thighFlexionDeg?.let { kotlin.math.abs(it) } ?: return
     val ids = if (m.side == 'L') intArrayOf(PoseIdx.L_SHOULDER, PoseIdx.L_HIP, PoseIdx.L_KNEE) else intArrayOf(PoseIdx.R_SHOULDER, PoseIdx.R_HIP, PoseIdx.R_KNEE)
     if (ids.any { lms[it].visibility < 0.3f }) return
     val tol = PlankTolerances()
-    val color = if (line >= tol.perfectKneeLineDeg) InLine else if (line >= tol.okKneeLineDeg) NearLine else OffLine
+    val color = if (bend <= tol.perfectThighFlexionDeg) InLine else if (bend <= tol.okThighFlexionDeg) NearLine else OffLine
     val pts = ids.map { at(lms[it]) }
     drawLine(color.copy(alpha = 0.85f), pts[0], pts[1], 2.5.dp.toPx(), StrokeCap.Round)
     drawLine(color.copy(alpha = 0.85f), pts[1], pts[2], 2.5.dp.toPx(), StrokeCap.Round)

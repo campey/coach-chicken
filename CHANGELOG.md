@@ -7,9 +7,13 @@ What changed in each release, newest first. The full text of each release, as it
 ## [Unreleased]
 
 ### Changed
-- **Hips on the floor no longer count** (issue #26): the hips may sag at most 16° below straight (15° for a perfect plank). Piking
-  stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank now only counts when the lifted
-  shins aren't in view.
+- **Hips on the floor no longer count** (issue #26): the hips may extend (sag) at most 16° from straight (15° for a perfect
+  plank). Flexion (a pike) stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank now only
+  counts when the lifted shins aren't in view.
+- **The hip is described as a clinician would:** 0° straight, flexion +, extension −, instead of an angle out of 180°. The card's
+  graph shows hip flexion, flexion up and extension down, with the perfect and OK bands; plank recordings store it (format v2;
+  older v1 recordings convert as they load, so every past plank still opens). The pose log's `hip_deg` and `knee_deg` columns
+  are now `hip_flex` and `thigh_flex`.
 
 ## [0.8.0] - 2026-12-06
 

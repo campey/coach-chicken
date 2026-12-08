@@ -108,7 +108,7 @@ class ScreenshotTest {
             com.coachchicken.core.PoseLog.LOGGED.forEachIndexed { q, idx ->
                 if (!j[2 * q].isNaN()) lms[idx] = com.coachchicken.core.Landmark(j[2 * q], j[2 * q + 1], 0.9f, world = com.coachchicken.core.Vec3(j[2 * q] * 1.33, j[2 * q + 1].toDouble(), 0.0))
             }
-            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipDeg, fr.joints, com.coachchicken.core.worldOf(lms))
+            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipFlexionDeg, fr.joints, com.coachchicken.core.worldOf(lms))
         }
         val rec3d = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene)
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(base.copy(recording = rec3d)) } } } }

@@ -61,7 +61,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 ## 6. The card
 
 - [ ] The replay plays, and **restarts** when it scrolls back into view. The scrubber works. The scene behind the skeleton is the farm.
-- [ ] The form tile and the hip-angle graph (150-200°) look right. The replay stops at the end of the perfect form.
+- [ ] The form tile and the hip flexion graph (−30° to +30°, flexion up) look right; an old plank (format v1, recorded before this change) still opens and its graph looks the same way up. The replay stops at the end of the perfect form.
 - [ ] Tap a past day on the calendar: its cards show, and several in one day swipe up and down.
 
 ## 7. Home, reminders, data
@@ -72,7 +72,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] **A reminder that is still showing** (use the test button, or wait for a slot, and don't open it) **disappears when a plank reaches 60 s.**
 - [ ] **Back up data**, then on a fresh install (or after clearing storage) **Restore data**: the planks come back. Restoring the same file twice adds nothing.
 - [ ] Restoring a file that is not a backup says so.
-- [ ] **Save pose log** says where it saved a `.txt` file (Downloads/Aura Farm) named with the version and time, which contains the new `knee_deg` column and the `VIEW` lines.
+- [ ] **Save pose log** says where it saved a `.txt` file (Downloads/Aura Farm) named with the version and time, which contains the `hip_flex` and `thigh_flex` columns and the `VIEW` lines.
 
 ## 8. Lifecycle
 

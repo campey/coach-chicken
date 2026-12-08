@@ -42,9 +42,11 @@ enum class PlankGrade {
 }
 
 /**
- * Limits for "within tolerance" (OK) and "perfect". The OK limits are deliberately generous: they were tuned on a
- * real phone recording (front camera, loose jersey, legs partly out of frame) where a good plank wobbled around
- * a 155 degree hip angle with dips into the 130s and elbow points drifting about.
+ * Limits for "within tolerance" (OK) and "perfect". Bends at the hip are in degrees from straight, as a clinician would say
+ * them: 0 is straight, flexion (the hips up, a pike) is positive, extension (the hips down, a sag) negative; a limit is how far
+ * either way is allowed. The OK limits are deliberately generous: they were tuned on a real phone recording (front camera,
+ * loose jersey, legs partly out of frame) where a good plank wobbled around 25 degrees of flexion with dips to 50 and elbow
+ * points drifting about.
  */
 data class PlankTolerances(
     val minVisibility: Float = 0.3f,
@@ -53,30 +55,31 @@ data class PlankTolerances(
     /** ...and it is no further than this (in image widths/heights) beyond the edge. */
     val offFrameMargin: Float = 0.4f,
     val okBodyDeg: Double = 28.0,
-    // The hip angle limits apply both ways (sagging and piking); the sag limits below are stricter for hips that drop.
-    val okHipDeg: Double = 130.0,
+    // Hip flexion (a pike) allowed, degrees. 50 (a hip angle of 130) since 0.4: see the class comment.
+    val okFlexionDeg: Double = 50.0,
     val okElbowDrop: Double = 0.10,
     val okElbowOffset: Double = 0.9,
-    // The thigh must carry on from the torso: shoulder-hip-knee. On all fours the thigh hangs straight down (about 90),
-    // which the shoulder-hip-ankle angle hides because the shin trails out behind. A good plank read 150-180 here
-    // in three real runs (0.4.2, 0.5.17, 0.5.22; the dips to 151-157 should not cost a perfect grade); frames with the knees
-    // on the floor read 108-144, so one limit of 150 serves both. A knee plank with the thigh in
-    // line with the torso is a straight line to the knee and passes.
-    val okKneeLineDeg: Double = 150.0,
-    val perfectKneeLineDeg: Double = 150.0,
+    // The thigh must carry on from the torso: its flexion at the hip, shoulder-hip-knee, either way. On all fours the thigh hangs
+    // straight down (90 of flexion), which the line to the ankle hides because the shin trails out behind. A good plank read
+    // 0-30 here in three real runs (0.4.2, 0.5.17, 0.5.22, then as angles of 150-180; the bends to 23-29 should not cost a
+    // perfect grade); frames with the knees on the floor read 36-72, so one limit of 30 serves both. A knee plank with the
+    // thigh in line with the torso is straight to the knee and passes.
+    val okThighFlexionDeg: Double = 30.0,
+    val perfectThighFlexionDeg: Double = 30.0,
     // PERFECT deliberately has no body-angle limit: that angle is measured against the camera's horizon, so a phone
     // propped at a slight tilt (one real run read a straight plank as 12-17 degrees) must not cost a perfect grade.
     // Perfect is about the shape of the body (straight hips, forearm propped) and staying in the green zone.
-    val perfectHipDeg: Double = 160.0,
-    // Sag: how far the hips may bend DOWN from straight (extension, [PlankMetrics.hipBendDeg] below 0), degrees. Two 0.8.0 planks
-    // filmed from low by the head (7 and 8 Dec, issue #26) let the hips down to the floor and carried on, PERFECT or OK: resting on
-    // the forearms the shoulders are low, so hips on the floor bend the body only 16-24 degrees down. The good holds in the same
-    // runs bent at most 15 down. The unsigned angle couldn't tell them from the side-on tutorial video, whose plank bends 15-17
-    // degrees UP (a slight pike, the hips raised): same angle, the other way. A sag of more than 16 ends the plank (as getting
-    // up does); more than 15 costs PERFECT. Replaying both runs, 16 catches every drop (7 Dec: 46, 50 s; 8 Dec: 32, 42, 50,
-    // 69 s) and warns nowhere in their good stretches. 15 or 14 would cost good holds their gold (they reach 14.7 down).
-    val okSagDeg: Double = 16.0,
-    val perfectSagDeg: Double = 15.0,
+    // Hip flexion allowed for a perfect plank (a hip angle of 160).
+    val perfectFlexionDeg: Double = 20.0,
+    // Hip extension (a sag, [PlankMetrics.hipFlexionDeg] below 0) allowed, degrees. Two 0.8.0 planks filmed from low by the head
+    // (7 and 8 Dec, issue #26) let the hips down to the floor and carried on, PERFECT or OK: resting on the forearms the shoulders
+    // are low, so hips on the floor read only 16-24 of extension. The good holds in the same runs read at most 15. An unsigned
+    // angle couldn't tell them from the side-on tutorial video, whose plank reads 15-17 of FLEXION (a slight pike): the same
+    // bend, the other way. More than 16 of extension ends the plank (as getting up does); more than 15 costs PERFECT. Replaying
+    // both runs, 16 catches every drop (7 Dec: 46, 50 s; 8 Dec: 32, 42, 50, 69 s) and warns nowhere in their good stretches; 15 or
+    // 14 would cost good holds their gold (they reach 14.7).
+    val okExtensionDeg: Double = 16.0,
+    val perfectExtensionDeg: Double = 15.0,
     // 0.30 originally; a real run showed single-frame dips to 0.20-0.29 (a sleeve moving the elbow landmark) on a
     // steady plank, each of which dented the aura. Lying flat reads about 0.0, so 0.20 still tells them apart.
     val perfectElbowDrop: Double = 0.20,
@@ -94,8 +97,12 @@ data class PlankMetrics(
     val lower: Char,
     /** Angle of the shoulder-to-lower-point line above horizontal, degrees (0 = flat). */
     val bodyAngleDeg: Double,
-    /** Angle at the hip between shoulder and lower point, degrees (180 = perfectly straight; 180 when [lower] is 'H'). */
-    val hipAngleDeg: Double,
+    /**
+     * The bend at the hip, degrees from straight: flexion (the hips above the shoulder-to-lower-point line in the picture, a pike)
+     * positive, extension (below it, a sag) negative. 0 when [lower] is 'H'. Measured to the ankle when it's seen, so with the
+     * knees straight it is the hip's own flexion; a bent knee adds to it.
+     */
+    val hipFlexionDeg: Double,
     /** How far the elbow sits below the shoulder, as a fraction of torso length. */
     val elbowDropRatio: Double,
     /** How far the elbow is sideways of the shoulder, as a fraction of torso length. */
@@ -103,17 +110,13 @@ data class PlankMetrics(
     /** Lowest visibility among the joints used. */
     val minVisibility: Float,
     /**
-     * Angle at the hip between shoulder and knee, degrees (180 = the thigh carries straight on from the torso), or null
-     * when no knee can be seen. This is what separates a plank (or knee plank) from being on all fours.
+     * The thigh's flexion at the hip, shoulder-hip-knee, degrees from straight (signed as [hipFlexionDeg]; 0 = the thigh carries
+     * straight on from the torso), or null when no knee can be seen. This is what separates a plank (or knee plank) from being on
+     * all fours (about 90 of flexion).
      */
-    val kneeLineDeg: Double? = null,
+    val thighFlexionDeg: Double? = null,
     /** Lowest MediaPipe presence among the joints used (logged as evidence; see PlankTracker on the cat). */
     val minPresence: Float = 1f,
-    /**
-     * The bend at the hip from straight, signed, degrees: 180 minus [hipAngleDeg], positive when the hips are above the
-     * shoulder-to-lower-point line in the picture (flexion: a pike), negative below it (extension: a sag). 0 when [lower] is 'H'.
-     */
-    val hipBendDeg: Double = 0.0,
 )
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
@@ -178,23 +181,24 @@ fun plankMetrics(
     fun px(l: Landmark) = l.x * aspect
     val torso = hypot((px(s) - px(h)).toDouble(), (s.y - h.y).toDouble())
     val bodyAngle = atan2(abs(lowerPoint.y - s.y).toDouble(), abs(px(lowerPoint) - px(s)).toDouble()) * RAD_TO_DEG
-    val hipAngle = if (j.lowerCode == 'H') 180.0 else angleAt(px(h), h.y, px(s), s.y, px(lowerPoint), lowerPoint.y)
-    val kneeLine = j.knee?.let { angleAt(px(h), h.y, px(s), s.y, px(it), it.y) }
-    // which side of the shoulder-to-lower-point line the hip is on (the picture's y points down)
-    val dx = (px(lowerPoint) - px(s)).toDouble(); val dy = (lowerPoint.y - s.y).toDouble()
-    val below = (dx * (h.y - s.y) - dy * (px(h) - px(s))) * (if (dx < 0) -1.0 else 1.0) > 0
-    val hipBend = if (j.lowerCode == 'H') 0.0 else (180.0 - hipAngle) * (if (below) -1.0 else 1.0)
+    // the bend at the hip towards [end], from straight: flexion (the hip above the shoulder-to-end line; the picture's y points
+    // down) positive, extension negative
+    fun flexion(end: Landmark): Double {
+        val angle = angleAt(px(h), h.y, px(s), s.y, px(end), end.y)
+        val dx = (px(end) - px(s)).toDouble(); val dy = (end.y - s.y).toDouble()
+        val below = (dx * (h.y - s.y) - dy * (px(h) - px(s))) * (if (dx < 0) -1.0 else 1.0) > 0
+        return (180.0 - angle) * (if (below) -1.0 else 1.0)
+    }
     return PlankMetrics(
         side = if (j.left) 'L' else 'R',
         lower = j.lowerCode,
         bodyAngleDeg = bodyAngle,
-        hipAngleDeg = hipAngle,
+        hipFlexionDeg = if (j.lowerCode == 'H') 0.0 else flexion(lowerPoint),
         elbowDropRatio = if (torso < 1e-6) 0.0 else (e.y - s.y) / torso,
         elbowOffsetRatio = if (torso < 1e-6) Double.MAX_VALUE else abs(px(e) - px(s)) / torso,
         minVisibility = minOf(s.visibility, e.visibility, h.visibility, if (j.lowerCode == 'H') 1f else lowerPoint.visibility),
-        kneeLineDeg = kneeLine,
+        thighFlexionDeg = j.knee?.let { flexion(it) },
         minPresence = minOf(s.presence, e.presence, h.presence, if (j.lowerCode == 'H') 1f else lowerPoint.presence),
-        hipBendDeg = hipBend,
     )
 }
 
@@ -204,15 +208,15 @@ fun plankMetrics(
  */
 fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targetOffset: Float? = null): PlankGrade {
     val ok = m.bodyAngleDeg <= tol.okBodyDeg &&
-        m.hipAngleDeg >= tol.okHipDeg &&
-        -m.hipBendDeg <= tol.okSagDeg &&
-        (m.kneeLineDeg == null || m.kneeLineDeg >= tol.okKneeLineDeg) &&
+        m.hipFlexionDeg <= tol.okFlexionDeg &&
+        -m.hipFlexionDeg <= tol.okExtensionDeg &&
+        (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.okThighFlexionDeg) &&
         m.elbowDropRatio >= tol.okElbowDrop &&
         m.elbowOffsetRatio <= tol.okElbowOffset
     if (!ok) return PlankGrade.NOT_PLANK
-    val perfect = m.hipAngleDeg >= tol.perfectHipDeg &&
-        -m.hipBendDeg <= tol.perfectSagDeg &&
-        (m.kneeLineDeg == null || m.kneeLineDeg >= tol.perfectKneeLineDeg) &&
+    val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&
+        -m.hipFlexionDeg <= tol.perfectExtensionDeg &&
+        (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.perfectThighFlexionDeg) &&
         m.elbowDropRatio >= tol.perfectElbowDrop &&
         m.elbowOffsetRatio <= tol.perfectElbowOffset &&
         (targetOffset == null || targetOffset <= 1f)
