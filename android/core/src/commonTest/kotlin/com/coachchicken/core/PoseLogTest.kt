@@ -68,7 +68,9 @@ class PoseLogTest {
         assertEquals(listOf("0.100", "-0.020", "0.300"), listOf("lhip_wx", "lhip_wy", "lhip_wz").map { row[header.indexOf(it)] })
         assertEquals("", row[header.indexOf("lsho_wx")]) // no world position: empty
         assertEquals("1.00", row[header.indexOf("lhip_v")]) // each joint's visibility, after everything else
-        assertEquals(header.size - 1, header.indexOf("rfoot_v"))
+        assertEquals(header.size - 2, header.indexOf("rfoot_v"))
+        assertEquals("", row[header.indexOf("hip_h")]) // no gravity read: no hip height
+        assertEquals(header.size - 1, header.indexOf("hip_h")) // added last (issue #26), so older readers' columns stay put
     }
 
     @Test fun framesAreThrottled() {

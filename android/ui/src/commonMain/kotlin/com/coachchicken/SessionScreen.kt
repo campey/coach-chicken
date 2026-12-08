@@ -1,6 +1,7 @@
 package com.coachchicken
 
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import com.coachchicken.core.Vec3
 import com.coachchicken.core.debugShotsDue
 import com.coachchicken.core.formatFixed
 import com.coachchicken.core.Exercise
@@ -80,6 +81,8 @@ fun SessionScreen(
     onClose: () -> Unit,
     onFlip: () -> Unit,
     onCopyLog: (() -> Unit)?,
+    /** Hands over where the phone's gravity is read (null when it isn't), for measuring the body in 3D. */
+    onGravity: (() -> Vec3?) -> Unit = {},
     /** The platform's camera: shows the preview in [modifier] and reports each frame's pose (landmarks, picture aspect). */
     camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit,
 ) {
@@ -112,6 +115,10 @@ fun SessionScreen(
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(onCam) { while (onCam) withFrameNanos { clock.floatValue = it / 1e9f } } // read only while drawing, so no recomposition
     val worldView = rememberWorldView(enabled = onCam && progress.value > 0.02f)
+    DisposableEffect(Unit) {
+        onGravity { worldView.value.up }
+        onDispose { onGravity { null } }
+    }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(if (onCam) Color.Black else MaterialTheme.colorScheme.background)) {
         // in landscape with the camera on, the frame takes the left of the screen at full height and the controls the rest
         val landscape = maxWidth > maxHeight

@@ -32,10 +32,12 @@ class PoseLog(
         smoothed: Float = 0f,
         aura: Float = 0f,
         targetOffset: Float? = null,
+        /** The body in 3D levelled by gravity, when the phone's gravity is read (for hip_h). */
+        body: LevelledBody? = null,
     ) {
         if (lastFrameMs != Long.MIN_VALUE && tMs - lastFrameMs < minIntervalMs) return
         lastFrameMs = tMs
-        val m = landmarks?.let { plankMetrics(it, aspect) }
+        val m = landmarks?.let { plankMetrics(it, aspect, body = body) }
         val joints = LOGGED.joinToString(",") { i ->
             val l = landmarks?.getOrNull(i)
             if (l == null) "," else "${f(l.x.toDouble(), 3)},${f(l.y.toDouble(), 3)}"
@@ -51,7 +53,7 @@ class PoseLog(
             if (w == null) ",," else "${f(w.x, 3)},${f(w.y, 3)},${f(w.z, 3)}"
         }
         val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
-        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints,$feet,$world,$vis")
+        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$metrics,$joints,$feet,$world,$vis,${m?.hipHeight?.let { f(it, 2) } ?: ""}")
     }
 
     fun render(): String = buildString {
@@ -86,6 +88,7 @@ class PoseLog(
         private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_flex,thigh_flex,elbow_drop,elbow_off,min_vis,min_pres," +
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
             WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
-            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" }
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" } +
+            ",hip_h"
     }
 }

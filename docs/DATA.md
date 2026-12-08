@@ -121,6 +121,7 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
 | `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
 | `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
+| `hip_h` | The hips' height above the floor as a share of the shoulders', from the 3D points levelled by the phone's gravity (the **Hip height** check in DESIGN.md). Empty when the phone's gravity isn't read (before the hold starts) or there are no 3D points. Added last, after 0.8.0 (issue #26); absent from older logs. |
 | `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
 
 Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and

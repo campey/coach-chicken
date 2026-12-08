@@ -56,6 +56,9 @@ CameraX ImageAnalysis ──► PoseAnalyzer ──► CoachViewModel.onPose(lan
   the frame.
 - `gradePlank` (`core/PlankPose.kt`) picks the better-seen side of the body, measures it, and grades it. **All thresholds live
   in `PlankTolerances`**, each with a comment saying what real data it was tuned on. See [DESIGN.md](DESIGN.md#what-counts-as-a-plank).
+  It reads two kinds of measure: joint angles in the picture, and, once the hold has started and the session screen reads the
+  phone's gravity (`CoachController.useGravity`), positions in 3D the right way up (`core/LevelledBody.kt`: a joint's height above
+  the floor under the lowest joint, against the body's size). Other exercises are meant to draw on the same two.
 - `PlankTracker` turns noisy per-frame readings into stable events: a low-pass filtered signal, a 1 s hold to start, a 3 s grace
   to end, a warning 1 s into a lapse, and recovery. With `holdOpen` (passed while the plank is short of its goal) the grace pauses
   the plank instead of ending it (`PAUSED`), and it waits 5 s for the form to come back (`RESUMED`) before `ENDED`. It never sees

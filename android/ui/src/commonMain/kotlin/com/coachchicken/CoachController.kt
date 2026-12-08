@@ -1,5 +1,6 @@
 package com.coachchicken
 
+import com.coachchicken.core.Vec3
 import com.coachchicken.core.AuraMeter
 import com.coachchicken.core.CalendarDay
 import com.coachchicken.core.Streak
@@ -22,6 +23,7 @@ import com.coachchicken.core.SessionRecord
 import com.coachchicken.core.buildCalendar
 import com.coachchicken.core.completedSessionTimes
 import com.coachchicken.core.gradePlank
+import com.coachchicken.core.LevelledBody
 import com.coachchicken.core.headOutOfFrame
 import com.coachchicken.core.lockTarget
 import com.coachchicken.core.plankHip
@@ -270,13 +272,23 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
 
     // --- camera --------------------------------------------------------------------------
 
+    /** Where the session screen reads the phone's gravity (in the screen's axes), or none. */
+    private var gravity: () -> Vec3? = { null }
+
+    /**
+     * The session screen reads the phone's gravity once the plank is under way ([rememberWorldView]); from then on each frame's
+     * body is also measured in 3D, the right way up ([LevelledBody]), for the checks that need positions, not just angles.
+     */
+    fun useGravity(source: () -> Vec3?) { gravity = source }
+
     /** Called from the camera analysis thread for every frame; hops to the main thread. */
     fun onPose(landmarks: List<Landmark>?, aspect: Float) {
         scope.launch {
             val before = _state.value
             if (!before.cameraOn || (before.phase != Phase.READY && before.phase != Phase.PLANKING)) return@launch
             val now = platform.elapsedRealtimeMs()
-            val grade = if (landmarks == null) PlankGrade.NO_BODY else gradePlank(landmarks, aspect, target = target)
+            val body = landmarks?.let { LevelledBody.of(it, gravity(), before.frontCamera) }
+            val grade = if (landmarks == null) PlankGrade.NO_BODY else gradePlank(landmarks, aspect, target = target, body = body)
             val isPlank = grade.reading == PoseReading.PLANK
             // An unfinished plank pauses instead of ending when the form is lost for the grace (a cat in front of the
             // camera looks like getting up), and carries on if the form comes back; see PlankTracker.
@@ -300,7 +312,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val hip = landmarks?.let { plankHip(it, side = target?.side) }
             val offset = if (target != null && hip != null) target!!.offset(hip, aspect) else null
 
-            poseLog.addFrame(cameraMs(), before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset)
+            poseLog.addFrame(cameraMs(), before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset, body)
             lastAspect = aspect
             val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat() // flexion +, extension -
             recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise

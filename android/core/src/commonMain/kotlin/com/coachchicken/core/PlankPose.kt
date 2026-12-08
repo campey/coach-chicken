@@ -84,6 +84,15 @@ data class PlankTolerances(
     // steady plank, each of which dented the aura. Lying flat reads about 0.0, so 0.20 still tells them apart.
     val perfectElbowDrop: Double = 0.20,
     val perfectElbowOffset: Double = 0.45,
+    // The hips' height above the floor as a share of the shoulders' ([PlankMetrics.hipHeight]), from the 3D points levelled by the
+    // phone's gravity; judged only when there is gravity (from the start of the hold) and 3D points. Lower ends the plank, as too
+    // much extension does. Replaying the 7 and 8 Dec runs (issue #26): hips on the floor read 0.50-0.62 in the first drops of
+    // each, the good holds 0.67-1.3 (the lowest, 0.665-0.68, late in each run as the hips tire). The 8 Dec run's later drops
+    // (50 and 68-73 s) read 0.64-0.69 and only the extension limit catches them, so this adds to the angle rules, not replaces
+    // them. What it adds: drop frames with only 15 of extension (8 Dec 33.8, 41.9 s), and a sag with the legs out of the picture,
+    // where the angle is measured to the hip itself and can't see one. Its one cost there: a single frame (8 Dec 54.3 s) while
+    // shifting, where the app warned anyway.
+    val okHipHeight: Double = 0.62,
 )
 
 /** The numbers [gradePlank] decides on, so they can be logged and the thresholds tuned. */
@@ -117,6 +126,12 @@ data class PlankMetrics(
     val thighFlexionDeg: Double? = null,
     /** Lowest MediaPipe presence among the joints used (logged as evidence; see PlankTracker on the cat). */
     val minPresence: Float = 1f,
+    /**
+     * The hips' height above the floor as a share of the shoulders' (both measured from the floor under the lowest joint, in 3D
+     * levelled by gravity: [LevelledBody]). About 0.7-1 in a plank, about half with the hips on the floor. Null without gravity or
+     * 3D points.
+     */
+    val hipHeight: Double? = null,
 )
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
@@ -175,6 +190,7 @@ fun plankMetrics(
     minVisibility: Float = 0.3f,
     offFrameMinVisibility: Float = 0.5f,
     offFrameMargin: Float = 0.4f,
+    body: LevelledBody? = null,
 ): PlankMetrics? {
     val j = pickJoints(landmarks, minVisibility, offFrameMinVisibility, offFrameMargin) ?: return null
     val s = j.shoulder; val e = j.elbow; val h = j.hip; val lowerPoint = j.lower
@@ -199,6 +215,7 @@ fun plankMetrics(
         minVisibility = minOf(s.visibility, e.visibility, h.visibility, if (j.lowerCode == 'H') 1f else lowerPoint.visibility),
         thighFlexionDeg = j.knee?.let { flexion(it) },
         minPresence = minOf(s.presence, e.presence, h.presence, if (j.lowerCode == 'H') 1f else lowerPoint.presence),
+        hipHeight = body?.heightShare(HumanJoint.HIPS, of = HumanJoint.CHEST),
     )
 }
 
@@ -212,7 +229,8 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
         -m.hipFlexionDeg <= tol.okExtensionDeg &&
         (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.okThighFlexionDeg) &&
         m.elbowDropRatio >= tol.okElbowDrop &&
-        m.elbowOffsetRatio <= tol.okElbowOffset
+        m.elbowOffsetRatio <= tol.okElbowOffset &&
+        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight)
     if (!ok) return PlankGrade.NOT_PLANK
     val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&
         -m.hipFlexionDeg <= tol.perfectExtensionDeg &&
@@ -231,6 +249,8 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
  *  - the upper arm props the shoulder up: the elbow sits well below the shoulder, roughly underneath it.
  *    This is what tells a plank from simply lying on the floor.
  *
+ * With the [body] in 3D, levelled by gravity, the hips must also stay well above the floor ([PlankMetrics.hipHeight]).
+ *
  * [aspect] is image width / height, so angles are measured in true proportions, not normalised ones.
  */
 fun gradePlank(
@@ -238,8 +258,9 @@ fun gradePlank(
     aspect: Float = 1f,
     tol: PlankTolerances = PlankTolerances(),
     target: PlankTarget? = null,
+    body: LevelledBody? = null,
 ): PlankGrade {
-    val m = plankMetrics(landmarks, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin)
+    val m = plankMetrics(landmarks, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, body)
         ?: return PlankGrade.NO_BODY
     if (m.minVisibility < tol.minVisibility) return PlankGrade.NO_BODY
     val offset = target?.let { t -> plankHip(landmarks, tol, t.side)?.let { t.offset(it, aspect) } }

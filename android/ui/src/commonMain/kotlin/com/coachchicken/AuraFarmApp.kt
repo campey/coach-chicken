@@ -119,6 +119,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     onClose = coach::closeSession,
                     onFlip = coach::flipCamera,
                     onCopyLog = copyLog,
+                    onGravity = coach::useGravity,
                     camera = host.camera,
                 )
                 Phase.HOME -> HomeScreen(
