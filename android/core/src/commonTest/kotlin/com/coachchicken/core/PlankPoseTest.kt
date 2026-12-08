@@ -133,15 +133,17 @@ class RealPhoneRowsTest {
         return l
     }
 
-    // t=47705: a good plank mid-set. The legs are off the left edge (negative x) but MediaPipe is 64% sure where
-    // they are, and the extrapolation looked right on screen. The hip angle reads 141 degrees: it used to fail the
-    // 150 limit, and passes the tolerant 130.
+    // t=47705: graded a good plank mid-set until issue #26. The legs are off the left edge (negative x) but MediaPipe is 64%
+    // sure where they are. The hip angle reads 141 degrees, and the hips are BELOW the shoulder-to-ankle line: a 39 degree sag
+    // to the extrapolated ankle. With the sag limit (16) that is no longer a plank; revisited on 8 Dec, when hips on the floor
+    // (16-24 down) had to stop counting.
     private val goodPlankLegsOffFrame = row(0.752f to 0.523f, 0.712f to 0.732f, 0.207f to 0.605f, -0.092f to 0.685f, -0.115f to 0.481f, 0.64f)
 
     // t=6861: the loose jersey drags the elbow point up (elbow only 0.13 torso-lengths below the shoulder).
     private val sleeveDraggedElbow = row(0.834f to 0.491f, 0.683f to 0.541f, 0.327f to 0.593f, -0.026f to 0.680f, -0.263f to 0.674f, 0.50f)
 
-    // t=30266: hip angle read 148.5 against a 150 limit.
+    // t=30266: hip angle read 148.5 against a 150 limit, counted as a slight dip until issue #26: it is a sag of 31 degrees to
+    // the extrapolated ankle, more than hips on the floor (16-24), so it no longer counts.
     private val hipDipped = row(0.840f to 0.564f, 0.668f to 0.691f, 0.298f to 0.613f, -0.048f to 0.719f, -0.067f to 0.489f, 0.55f)
 
     // t=66330: starting to get up; the hips are lifting (hip angle ~117 degrees with the off-frame ankle).
@@ -154,7 +156,8 @@ class RealPhoneRowsTest {
         val m = plankMetrics(goodPlankLegsOffFrame, aspect)!!
         assertEquals('A', m.lower)
         assertTrue(m.hipAngleDeg in 138.0..145.0, "hip ${m.hipAngleDeg}")
-        assertEquals(PlankGrade.OK, gradePlank(goodPlankLegsOffFrame, aspect))
+        assertTrue(plankMetrics(goodPlankLegsOffFrame, aspect)!!.hipBendDeg < -16.0)
+        assertEquals(PlankGrade.NOT_PLANK, gradePlank(goodPlankLegsOffFrame, aspect))
     }
 
     @Test fun aLessConfidentOffFrameAnkleFallsBackToTheTorso() {
@@ -175,7 +178,7 @@ class RealPhoneRowsTest {
         assertEquals(PlankGrade.OK, gradePlank(sleeveDraggedElbow, aspect))
     }
 
-    @Test fun aSlightHipDipStillCounts() = assertEquals(PoseReading.PLANK, readPlank(hipDipped, aspect))
+    @Test fun aDeepHipDipIsNotAPlank() = assertEquals(PoseReading.NOT_PLANK, readPlank(hipDipped, aspect))
 
     @Test fun startingToGetUpIsNotAPlank() = assertEquals(PoseReading.NOT_PLANK, readPlank(gettingUp, aspect))
 
@@ -192,9 +195,19 @@ class GradingTest {
 
     @Test fun aCleanStraightPlankIsPerfect() = assertEquals(PlankGrade.PERFECT, gradePlank(pose()))
 
-    @Test fun aSaggingButTolerableHipIsOkNotPerfect() {
-        // hip drops 0.12 below the shoulder-ankle line: roughly a 148 degree hip angle
-        assertEquals(PlankGrade.OK, gradePlank(pose(hipY = 0.66f)))
+    @Test fun aSaggingHipIsNotAPlank() {
+        // hip drops 0.12 below the shoulder-ankle line: a 148 degree hip angle, bent 32 down (the sag limit is 16)
+        assertEquals(PlankGrade.NOT_PLANK, gradePlank(pose(hipY = 0.66f)))
+    }
+
+    @Test fun theSameBendUpIsOkNotPerfect() {
+        // hip 0.12 above the line: the same 148 degrees, bent up (a pike): within the 130 limit, short of PERFECT's 160
+        assertEquals(PlankGrade.OK, gradePlank(pose(hipY = 0.42f)))
+    }
+
+    @Test fun aSmallSagIsPerfectAndALittleMoreIsNot() {
+        assertEquals(PlankGrade.PERFECT, gradePlank(pose(hipY = 0.56f))) // about 10 down
+        assertEquals(PlankGrade.NOT_PLANK, gradePlank(pose(hipY = 0.58f))) // about 18 down
     }
 
     @Test fun aShallowElbowDropIsOk() = assertEquals(PlankGrade.OK, gradePlank(pose(elbowY = 0.54f)))
@@ -279,10 +292,12 @@ class AllFoursTest {
     @Test fun allFoursWithoutTheAnkleIsNotAPlank() =
         assertEquals(PoseReading.NOT_PLANK, readPlank(poseWithKnee(0.30f to 0.50f, 0.30f to 0.64f, 0.60f to 0.50f, 0.60f to 0.76f, null)))
 
-    @Test fun aKneePlankStillCounts() {
-        // knees down, shins lifted behind: the shoulder, hip and knee stay in one line
+    @Test fun aKneePlankCountsWhenTheShinsAreNotSeen() {
+        // knees down, the shoulder, hip and knee in one line. With the lifted shins in view the line runs to the ankle in the
+        // air, and the hips sit well below it: since the sag limit (issue #26) that reads as hips dropped, so a knee plank only
+        // counts when the ankle isn't seen (an open question in issue #26)
         val kneePlank = poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, 0.78f to 0.52f)
-        assertEquals(PoseReading.PLANK, readPlank(kneePlank))
+        assertEquals(PoseReading.NOT_PLANK, readPlank(kneePlank))
         assertEquals(PoseReading.PLANK, readPlank(poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, null)))
     }
 
@@ -328,33 +343,48 @@ class KneesDownRunTest {
 }
 
 /**
- * Rows from a 0.8.0 plank (7 Dec, front camera propped by the head, landscape; issue #26): the hips let down to the floor,
- * three times, graded PERFECT throughout. Left-side joints as logged, each with its visibility. The ankles are just past the
- * right edge (x 1.13-1.15), seen confidently enough to be used.
+ * Rows from two 0.8.0 planks filmed from low by the head (7 and 8 Dec, landscape; issue #26): the hips let down to the floor,
+ * graded PERFECT or OK while the plank carried on. The better-seen side's joints as logged, each with its visibility (the ankles
+ * sit just past the frame's edge, seen confidently enough to be used). Dropped hips bend 16-24 degrees DOWN from straight; the
+ * good holds in the same runs at most 15. (A plank that bends the same amount UP, a slight pike, still counts: the tutorial
+ * video in [RecordedVideoReplayTest] holds one at 15-17 degrees.)
  */
 class HipsOnTheFloorTest {
     private val aspect = 4f / 3f
 
-    private fun row(vararg j: Triple<Float, Float, Float>): List<Landmark> {
+    private fun row(left: Boolean, vararg j: Triple<Float, Float, Float>): List<Landmark> {
         val l = MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }
-        listOf(PoseIdx.L_SHOULDER, PoseIdx.L_ELBOW, PoseIdx.L_HIP, PoseIdx.L_KNEE, PoseIdx.L_ANKLE).forEachIndexed { i, idx ->
-            l[idx] = Landmark(j[i].first, j[i].second, j[i].third)
-        }
+        val idx = if (left) listOf(PoseIdx.L_SHOULDER, PoseIdx.L_ELBOW, PoseIdx.L_HIP, PoseIdx.L_KNEE, PoseIdx.L_ANKLE)
+        else listOf(PoseIdx.R_SHOULDER, PoseIdx.R_ELBOW, PoseIdx.R_HIP, PoseIdx.R_KNEE, PoseIdx.R_ANKLE)
+        idx.forEachIndexed { i, k -> l[k] = Landmark(j[i].first, j[i].second, j[i].third) }
         return l
     }
 
-    // t=20093: a good hold, hip 175 degrees
-    private val goodHold = row(Triple(0.250f, 0.489f, 1.00f), Triple(0.252f, 0.746f, 0.99f), Triple(0.642f, 0.566f, 0.99f),
-        Triple(0.902f, 0.641f, 0.92f), Triple(1.129f, 0.604f, 0.89f))
-    // t=46127 and t=50100: hips on the floor, level with the ankles in the picture; hip 160 and 161 degrees
+    private val goodHolds = listOf(
+        // 7 Dec t=20093: hip 175 degrees, 5 down
+        row(true, Triple(0.250f, 0.489f, 1.00f), Triple(0.252f, 0.746f, 0.99f), Triple(0.642f, 0.566f, 0.99f),
+            Triple(0.902f, 0.641f, 0.92f), Triple(1.129f, 0.604f, 0.89f)),
+        // 8 Dec t=22003: hip 168, 12 down
+        row(false, Triple(0.836f, 0.430f, 1.00f), Triple(0.832f, 0.700f, 0.98f), Triple(0.440f, 0.551f, 1.00f),
+            Triple(0.186f, 0.598f, 0.97f), Triple(-0.046f, 0.565f, 0.97f)),
+    )
     private val hipsDown = listOf(
-        row(Triple(0.249f, 0.458f, 1.00f), Triple(0.228f, 0.731f, 0.98f), Triple(0.639f, 0.646f, 0.99f),
+        // 7 Dec t=46127 and t=50100: hip 160 and 161, level with the ankles in the picture
+        row(true, Triple(0.249f, 0.458f, 1.00f), Triple(0.228f, 0.731f, 0.98f), Triple(0.639f, 0.646f, 0.99f),
             Triple(0.898f, 0.673f, 0.80f), Triple(1.135f, 0.644f, 0.74f)),
-        row(Triple(0.244f, 0.466f, 1.00f), Triple(0.227f, 0.737f, 0.99f), Triple(0.619f, 0.644f, 0.99f),
+        row(true, Triple(0.244f, 0.466f, 1.00f), Triple(0.227f, 0.737f, 0.99f), Triple(0.619f, 0.644f, 0.99f),
             Triple(0.883f, 0.687f, 0.81f), Triple(1.150f, 0.653f, 0.76f)),
+        // 8 Dec t=31323 and t=42230: hip 159 and 163.5 (the second drop, the shallowest)
+        row(false, Triple(0.824f, 0.431f, 1.00f), Triple(0.825f, 0.691f, 0.99f), Triple(0.456f, 0.604f, 1.00f),
+            Triple(0.196f, 0.648f, 0.97f), Triple(-0.021f, 0.583f, 0.97f)),
+        row(false, Triple(0.811f, 0.441f, 1.00f), Triple(0.816f, 0.679f, 0.99f), Triple(0.443f, 0.604f, 1.00f),
+            Triple(0.194f, 0.644f, 0.98f), Triple(-0.018f, 0.624f, 0.98f)),
     )
 
-    @Test fun aGoodHoldIsPerfect() = assertEquals(PlankGrade.PERFECT, gradePlank(goodHold, aspect))
+    @Test fun goodHoldsArePerfect() = goodHolds.forEach { assertEquals(PlankGrade.PERFECT, gradePlank(it, aspect)) }
 
-    @Test fun hipsOnTheFloorAreNotPerfect() = hipsDown.forEach { assertEquals(PlankGrade.OK, gradePlank(it, aspect)) }
+    @Test fun hipsOnTheFloorAreNotAPlank() = hipsDown.forEach {
+        assertTrue(plankMetrics(it, aspect)!!.hipBendDeg < -16.0)
+        assertEquals(PlankGrade.NOT_PLANK, gradePlank(it, aspect))
+    }
 }

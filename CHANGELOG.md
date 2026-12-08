@@ -7,8 +7,9 @@ What changed in each release, newest first. The full text of each release, as it
 ## [Unreleased]
 
 ### Changed
-- A perfect plank's hips must be within 15° of straight (a hip angle of at least 165°, was 160°): letting the hips down to the floor
-  no longer stays gold (issue #26). It still counts as a plank; ending one for hips on the floor needs more than this angle.
+- **Hips on the floor no longer count** (issue #26): the hips may sag at most 16° below straight (15° for a perfect plank). Piking
+  stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank now only counts when the lifted
+  shins aren't in view.
 
 ## [0.8.0] - 2026-12-06
 
