@@ -36,8 +36,9 @@ class HipHeightReplay {
             val m = plankMetrics(lms, aspect, body = body)
             val g0 = gradePlank(lms, aspect)
             val g1 = gradePlank(lms, aspect, body = body)
-            out.append("R %d %s %s %s %s %s %s\n".format(row[0].toLong(), row[1], row[2], g0, g1,
-                m?.hipFlexionDeg?.let { "%.1f".format(it) } ?: "-", m?.hipHeight?.let { "%.3f".format(it) } ?: "-"))
+            out.append("R %d %s %s %s %s %s %s %s\n".format(row[0].toLong(), row[1], row[2], g0, g1,
+                m?.hipFlexionDeg?.let { "%.1f".format(it) } ?: "-", m?.hipHeight?.let { "%.3f".format(it) } ?: "-",
+                body?.let { b -> listOf(HumanJoint.L_TOE, HumanJoint.R_TOE, HumanJoint.L_ANKLE, HumanJoint.R_ANKLE).joinToString("/") { j -> b.height(j)?.let { "%.2f".format(it) } ?: "-" } } ?: "-"))
         }
         System.getenv("OUT")?.let { File(it).writeText(out.toString()) } ?: print(out)
     }

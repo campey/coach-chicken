@@ -179,7 +179,7 @@ showed it levitating. Nobody planks levitating, so `CharacterRig.poseFrom` settl
   **rolls** it about its length (elbows to feet) until both drawn elbows are down (the back elbow's upper arm was already near
   straight down, so no swing of the arm could lower it). Secants on the drawn gaps, a few poses a frame.
 - Then a foot or elbow still higher than its pair swings down about its hip or shoulder, and each wrist is set over its drawn
-  elbow.
+  elbow. A foot more than 0.25 m (`LIFTED_FOOT`) above the other is lifted on purpose and stays up (issue #26).
 - The contacts' clearances were measured on the character's mesh (6 Dec log, 35 s): the elbow's joint 2 cm over the floor
   (`PLANK_ELBOW_HEIGHT`, the forearm under it), the wrist's 6 cm (`PLANK_WRIST_HEIGHT`, propped by the fist on its little-finger
   side), the ball of the foot its rest height. The floor under a body is under its lowest contact by its clearance (`floorUnder`).
@@ -222,7 +222,9 @@ to the right (`mirror_missing_toe_weights`) and adds the missing bones from the 
 
 Both feet go down: when one posed toe stands more than 1 cm (`TOE_LEVEL_TOLERANCE`) above the other, which happens when one
 foot is barely seen (6 cm on the 6 Dec log), that leg swings about its hip until its toe is as low, and the character is posed
-again.
+again. Not when it is more than 0.25 m up (`LIFTED_FOOT`): that is a leg raised on purpose, which this hid until the plank's grade
+dropped (issue #26). In the 7 and 8 Dec runs, levelled by gravity, the feet of a good hold read at most 0.19 m apart and every
+leg lift passed 0.28 m within 0.2 s.
 
 ### The ground
 

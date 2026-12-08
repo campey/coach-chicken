@@ -107,6 +107,19 @@ class HandsTest {
         assertEquals(posed.joints.getValue(HumanJoint.R_TOE).y, posed.joints.getValue(HumanJoint.L_TOE).y, CONTACT_TOLERANCE + 1e-6)
     }
 
+    /**
+     * A leg lifted on purpose stays up (issue #26): the swing down is for a foot seen a few cm off, not a raised one. Lifts in the
+     * 7 and 8 Dec runs put one toe 0.3-0.65 m above the other (levelled by gravity); here about 0.35 m.
+     */
+    @Test fun aLiftedLegStaysUp() {
+        val posed = rig.poseFrom(forearmPlank(leftLegLift = -0.4), planking = true)
+        val j = posed.joints
+        val lift = j.getValue(HumanJoint.L_TOE).y - j.getValue(HumanJoint.R_TOE).y
+        assertTrue(lift > LIFTED_FOOT, "the left foot is up: $lift")
+        // the other foot and the elbows still carry the plank, on one floor
+        assertEquals(j.getValue(HumanJoint.R_TOE).y - rig.floorHeight, minOf(j.getValue(HumanJoint.L_ELBOW).y, j.getValue(HumanJoint.R_ELBOW).y) - PLANK_ELBOW_HEIGHT, CONTACT_TOLERANCE + 1e-6)
+    }
+
     @Test fun aPlankSettlesTheDrawnSkeletonOntoItsContacts() {
         // seated on the approximation the drawn skeleton's feet floated and its back elbow stood up (6 Dec log): the drawn one is
         // what must touch. A badly seen left leg, raised, and the forearms on the floor

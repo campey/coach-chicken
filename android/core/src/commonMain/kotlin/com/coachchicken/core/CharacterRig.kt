@@ -76,10 +76,11 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
             pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking)
         }
         }
-        // ...then bring down whichever elbow and whichever foot stands higher than its pair (one barely seen: 6 cm on that log)
-        // and each wrist as high over its drawn elbow as the fist props it; twice, as the drawn limbs only follow the measured ones
+        // ...then bring down whichever elbow and whichever foot stands higher than its pair (one barely seen: 6 cm on that log), but
+        // not a foot lifted on purpose ([LIFTED_FOOT]), and each wrist as high over its drawn elbow as the fist props it; twice, as
+        // the drawn limbs only follow the measured ones
         repeat(2) {
-            val lowered = settleWrists(lowerHigher(lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE),
+            val lowered = settleWrists(lowerHigher(lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT),
                 pose.joints, HumanJoint.L_SHOULDER, HumanJoint.R_SHOULDER, listOf("ELBOW", "WRIST"), HumanJoint.L_ELBOW, HumanJoint.R_ELBOW), pose.joints)
             if (lowered != cur) { cur = lowered; pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking) }
         }
@@ -128,13 +129,15 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
     /**
      * [measured] with the limb whose contact ([lc] or [rc], drawn in [posed]) stands more than [CONTACT_TOLERANCE] above its pair's
      * turned about its root ([lr] or [rr]: hip or shoulder), in the vertical plane through root and contact, by the angle that
-     * brings the drawn contact down to the other's height; [parts] name the limb's joints below the root. [measured] itself if level.
+     * brings the drawn contact down to the other's height; [parts] name the limb's joints below the root. [measured] itself if level,
+     * or if the gap is more than [maxGap] (a limb lifted on purpose).
      */
     private fun lowerHigher(
         measured: Map<HumanJoint, Vec3>, posed: Map<HumanJoint, Vec3>, lr: HumanJoint, rr: HumanJoint, parts: List<String>, lc: HumanJoint, rc: HumanJoint,
+        maxGap: Double = Double.MAX_VALUE,
     ): Map<HumanJoint, Vec3> {
         val l = posed[lc] ?: return measured; val r = posed[rc] ?: return measured
-        if (abs(l.y - r.y) <= CONTACT_TOLERANCE) return measured
+        if (abs(l.y - r.y) <= CONTACT_TOLERANCE || abs(l.y - r.y) > maxGap) return measured
         val left = l.y > r.y
         val root = if (left) lr else rr
         val side = if (left) "L_" else "R_"
@@ -661,6 +664,13 @@ const val SHADOW_NODE = "CharacterShadow"
 const val SHADOW_MARGIN = 0.18
 /** How far the drawn contacts may miss each other, metres, before the body is tipped or a limb swung down ([CharacterRig.poseFrom]). */
 const val CONTACT_TOLERANCE = 0.01
+/**
+ * A foot more than this (metres) above the other in a plank is lifted on purpose and is left up; nearer, it is a foot seen a little
+ * off and is swung down onto the floor ([CharacterRig.poseFrom]). Issue #26, in the 3D points levelled by gravity: good holds in
+ * the 7 and 8 Dec runs read the feet at most 0.19 apart (most under 0.1; the one 6 Dec case swung down was 0.06), and every leg
+ * lift passed 0.28 within 0.2 s and reached 0.3-0.65.
+ */
+const val LIFTED_FOOT = 0.25
 
 /**
  * The shadow's matrix for a posed body ([joints], glTF space, Y up): laid on the floor under it, [floorHeight] below the lowest

@@ -16,6 +16,8 @@ What changed in each release, newest first. The full text of each release, as it
 - **The hip is described as a clinician would:** 0° straight, flexion +, extension −, instead of an angle out of 180°. The card's
   graph shows hip flexion, flexion up and extension down, with the perfect and OK bands; plank recordings store it (format v2;
   older v1 recordings convert as they load, so every past plank still opens).
+- **A raised leg shows in 3D at once** (issue #26): the skeleton used to hold both feet on the floor while the plank was good,
+  so a lifted leg only appeared once the grade dropped. A foot more than 0.25 m above the other is now left up.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
   what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
   `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule
