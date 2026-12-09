@@ -491,26 +491,11 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
     val chest = Vec3.midpoint(ls, rs); val hips = Vec3.midpoint(lh, rh)
     val restTorso = (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
     val scale = (chest - hips).length / restTorso
-    val restThigh = (rest.getValue(HumanJoint.L_KNEE) - rest.getValue(HumanJoint.L_HIP)).length
-    val restShin = (rest.getValue(HumanJoint.L_ANKLE) - rest.getValue(HumanJoint.L_KNEE)).length
     val ankleHeight = (rest.getValue(HumanJoint.L_ANKLE).y - rest.getValue(HumanJoint.L_TOE).y) * scale
     val side = ((ls - rs) + (lh - rh)).normalized()
 
     // 1. the legs, rebuilt where the picture lost them
-    val legs = listOf(
-        Triple(HumanJoint.L_HIP, HumanJoint.L_KNEE, HumanJoint.L_ANKLE), Triple(HumanJoint.R_HIP, HumanJoint.R_KNEE, HumanJoint.R_ANKLE),
-    )
-    for ((hipJ, kneeJ, ankleJ) in legs) {
-        val hip = m.getValue(hipJ)
-        val bodyLine = (hips - chest).normalized()
-        val kneeOk = m[kneeJ] != null && kneeJ !in unreliable
-        val thighLen = if (kneeOk) (m.getValue(kneeJ) - hip).length else restThigh * scale
-        if (!kneeOk) m[kneeJ] = hip + bodyLine * thighLen
-        if (m[ankleJ] == null || ankleJ in unreliable) {
-            val knee = m.getValue(kneeJ)
-            m[ankleJ] = knee + (knee - hip).normalized() * (restShin * thighLen / restThigh)
-        }
-    }
+    rebuildPlankLegs(m, unreliable, rest)
     val la = m.getValue(HumanJoint.L_ANKLE); val ra = m.getValue(HumanJoint.R_ANKLE)
     val elbowMid = Vec3.midpoint(le, re); val ankleMid = Vec3.midpoint(la, ra)
 
@@ -537,6 +522,68 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
     // 4. level the floor, about the elbows
     val turn = Quat.fromTo(n, Vec3(0.0, 1.0, 0.0))
     return m.mapValues { (_, v) -> elbowMid + turn.rotate(v - elbowMid) } to turn
+}
+
+/**
+ * The legs of a plank ([m], changed in place) rebuilt where the picture lost them ([unreliable]): a lost knee carries on along the
+ * body line a thigh's length from the hip (the rest pose's, to the body's scale), a lost ankle along the thigh a shin's length.
+ */
+fun rebuildPlankLegs(m: MutableMap<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>) {
+    val ls = m[HumanJoint.L_SHOULDER] ?: return; val rs = m[HumanJoint.R_SHOULDER] ?: return
+    val lh = m[HumanJoint.L_HIP] ?: return; val rh = m[HumanJoint.R_HIP] ?: return
+    val chest = Vec3.midpoint(ls, rs); val hips = Vec3.midpoint(lh, rh)
+    val scale = (chest - hips).length / (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
+    val restThigh = (rest.getValue(HumanJoint.L_KNEE) - rest.getValue(HumanJoint.L_HIP)).length
+    val restShin = (rest.getValue(HumanJoint.L_ANKLE) - rest.getValue(HumanJoint.L_KNEE)).length
+    val bodyLine = (hips - chest).normalized()
+    for ((hipJ, kneeJ, ankleJ) in listOf(
+        Triple(HumanJoint.L_HIP, HumanJoint.L_KNEE, HumanJoint.L_ANKLE), Triple(HumanJoint.R_HIP, HumanJoint.R_KNEE, HumanJoint.R_ANKLE),
+    )) {
+        val hip = m.getValue(hipJ)
+        val kneeOk = m[kneeJ] != null && kneeJ !in unreliable
+        val thighLen = if (kneeOk) (m.getValue(kneeJ) - hip).length else restThigh * scale
+        if (!kneeOk) m[kneeJ] = hip + bodyLine * thighLen
+        if (m[ankleJ] == null || ankleJ in unreliable) {
+            val knee = m.getValue(kneeJ)
+            m[ankleJ] = knee + (knee - hip).normalized() * (restShin * thighLen / restThigh)
+        }
+    }
+}
+
+/**
+ * A plank turned by a ground found earlier ([turn], from the detector's axes to level ground: [plankGroundTurn] of a seated
+ * plank) rather than found again on this frame: the legs rebuilt where the picture lost them ([rebuildPlankLegs]), the balls of lost
+ * feet an ankle's height under the ankle, the forearms laid on the floor ([layForearms]), and every limb the detector saw left where
+ * it saw it, so a foot lifted a few centimetres is drawn lifted. Null without shoulders and hips.
+ */
+fun heldPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, turn: Quat): Map<HumanJoint, Vec3>? {
+    val m = LinkedHashMap(joints)
+    val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
+    val lh = m[HumanJoint.L_HIP] ?: return null; val rh = m[HumanJoint.R_HIP] ?: return null
+    if (m[HumanJoint.L_ELBOW] == null || m[HumanJoint.R_ELBOW] == null) return null
+    rebuildPlankLegs(m, unreliable, rest)
+    val scale = (Vec3.midpoint(ls, rs) - Vec3.midpoint(lh, rh)).length / (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
+    val ankleHeight = (rest.getValue(HumanJoint.L_ANKLE).y - rest.getValue(HumanJoint.L_TOE).y) * scale
+    val turned = LinkedHashMap(m.mapValues { (_, v) -> turn.rotate(v) })
+    for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
+        if (turned[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) turned[toeJ] = turned.getValue(ankleJ) - Vec3(0.0, ankleHeight, 0.0)
+    }
+    return layForearms(turned)
+}
+
+/**
+ * The turn that takes a plank from the detector's axes ([seen]) to how it was seated ([seated]: the posed joints), read off the
+ * torso (hips to chest, and the shoulder and hip lines), which no limb fix moves. Null without shoulders and hips in both.
+ */
+fun plankGroundTurn(seen: Map<HumanJoint, Vec3>, seated: Map<HumanJoint, Vec3>): Quat? {
+    fun frame(m: Map<HumanJoint, Vec3>): Pair<Vec3, Vec3>? {
+        val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
+        val lh = m[HumanJoint.L_HIP] ?: return null; val rh = m[HumanJoint.R_HIP] ?: return null
+        return (Vec3.midpoint(ls, rs) - Vec3.midpoint(lh, rh)) to ((ls - rs) + (lh - rh))
+    }
+    val (fd, fs) = frame(seen) ?: return null; val (td, ts) = frame(seated) ?: return null
+    if (fd.length < 1e-9 || td.length < 1e-9) return null
+    return Quat.fromToWithTwist(fd, fs, td, ts).normalized()
 }
 
 /**

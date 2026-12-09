@@ -184,6 +184,18 @@ showed it levitating. Nobody planks levitating, so `CharacterRig.poseFrom` settl
   (`PLANK_ELBOW_HEIGHT`, the forearm under it), the wrist's 6 cm (`PLANK_WRIST_HEIGHT`, propped by the fist on its little-finger
   side), the ball of the foot its rest height. The floor under a body is under its lowest contact by its clearance (`floorUnder`).
 
+**Holding the ground once the plank has settled** (issue #26). Solved afresh every frame, the seating put the feet back on the floor
+whatever they did, so a lifted leg showed late and came in with a snap. So `CharacterDriver` solves it, as above, only on the
+plank's first 12 fresh detector frames (`PLANK_SEAT_FRAMES`, under a second), reads off the turn it found from the detector's axes
+to level ground (`plankGroundTurn`, from the torso), and then holds that turn (`heldPlank`): lost legs are rebuilt and the forearms
+laid down as before, but the feet are drawn where the detector sees them and the body isn't tipped, so a lift of a few centimetres
+shows on its first frame. The elbows are still rolled and swung down every frame: forearms don't lift in a plank, and without it
+the far, barely seen elbow floated 8 cm. The held turn drifted from the body over a minute (the far elbow 1 cm up at first, 11-14
+by the end, 9 Dec log), so on frames with both feet within 5 cm of each other (`FEET_LEVEL`) it moves 3% of the way towards the
+turn solved afresh (`PLANK_SEAT_FOLLOW`, about 2 s to follow). 15 fresh frames out of a plank (`PLANK_SEAT_RESET_FRAMES`) and it is
+found again. On the 9 Dec log the price is the detector's own noise: in the holds the higher toe sits 4 cm up (6 cm in 1 frame of
+10), where it was pinned to the floor; the lifts showed 0.4-0.7 m from their first frame.
+
 On that log at 15, 35 and 60 s the toes' mesh ends within 1.7 cm of the ground, the forearms within 1.4 cm, the fists within 2 cm.
 
 ### Fitting the limbs
@@ -254,7 +266,10 @@ and no feet (6 Dec, 3d.12: the ankles were past the picture's edge all plank lon
 to drift, the camera drawn with backs off along its aim, and slides, until the whole skeleton as drawn is in view with 22% of the
 view clear all round and its middle in the view's middle (`CharacterFrame.framing`, `dollied`; `FramingPull` smooths it over
 0.8 s and keeps the lens above the floor). It keeps the phone's field of view, so the ground still recedes as it did; it never
-moves in, and backs off at most 4 m (a frame getting up never fitted at all). It is worked out after the drift, which had swung
+moves in, and backs off at most 4 m (a frame getting up never fitted at all). The slide is worked out again for each distance
+tried: the view is the picture's region on screen, so its middle needn't be where the camera points, and backing off draws
+everything towards the camera's axis. Worked out once, close in, it left the body past the margin from far off, the search found
+no distance that fitted and backed off the full 4 m at every leg lift (9 Dec log; now 0.9-1.3 m all plank). It is worked out after the drift, which had swung
 the feet out of view. The fitted camera, which the zone and dots are carried through, doesn't move; they follow the skeleton
 through the camera drawn with. On the 6 Dec log (the phone 0.9 m from the hips) a whole plank needed 0.5 to 0.8 m in the picture's
 own frame. `RigPoseExport` takes `PULL=1` and `ORBIT=<yaw>,<pitch>` (degrees) to render it.

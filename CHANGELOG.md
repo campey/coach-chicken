@@ -18,6 +18,11 @@ What changed in each release, newest first. The full text of each release, as it
   older v1 recordings convert as they load, so every past plank still opens).
 - **A raised leg shows in 3D at once** (issue #26): the skeleton used to hold both feet on the floor while the plank was good,
   so a lifted leg only appeared once the grade dropped. A foot more than 0.25 m above the other is now left up.
+- **The 3D skeleton follows you more closely in a plank** (issue #26): the ground is found in the plank's first second and then
+  held, so the feet are drawn where the camera sees them and even a small lift shows at once, instead of being put back on the
+  floor every frame. The forearms still rest on the floor.
+- **No more zooming out when a leg is lifted** (issue #26): the 3D camera backed off as far as it goes whenever the body
+  overflowed the view in a certain way, which a lifted leg set off; it now backs off only as far as it needs to.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
   what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
   `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule

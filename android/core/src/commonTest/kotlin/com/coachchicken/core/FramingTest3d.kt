@@ -22,6 +22,19 @@ class FramingPullTest {
         assertTrue(!inView(camera.dollied(back * 0.9, shift), FRAMING_MARGIN)) // no further than needed
     }
 
+    /**
+     * The view is the picture's region on screen, so its middle needn't be where the camera points (here the axis is near the top).
+     * Backing off draws everything towards the axis, so a slide worked out only at the start left the body past the margin from far
+     * off; the search then found no distance that fitted and backed off as far as it goes (4 m) at every leg lift (9 Dec log).
+     */
+    @Test fun anOffCentreViewStillFitsWithoutBackingOffAllTheWay() {
+        val offAxis = camera.copy(bottom = -0.85, top = 0.15)
+        val (back, shift) = offAxis.framing(plank)
+        assertTrue(back < FRAMING_MAX_BACK - 0.5, "backed off $back m")
+        val c = offAxis.dollied(back, shift)
+        assertTrue(plank.all { p -> c.project(p)!!.let { it[0] in FRAMING_MARGIN - 1e-6..1 - FRAMING_MARGIN + 1e-6 && it[1] in FRAMING_MARGIN - 1e-6..1 - FRAMING_MARGIN + 1e-6 } })
+    }
+
     @Test fun keepsTheFieldOfView() {
         val c = camera.dollied(3.0, Vec3(0.0, 0.0, 0.0))
         assertEquals(camera.frustum(CAMERA_NEAR).toList(), c.frustum(CAMERA_NEAR).toList())

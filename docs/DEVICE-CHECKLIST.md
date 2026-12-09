@@ -32,7 +32,8 @@ Record what you tested on at the bottom.
 - [ ] Sounds: a quiet cluck loop throughout, a **louder cluck every 10 s**, a **squawk at 60 s**; then the timer counts up in gold.
 - [ ] Only the red timer pill and the stop capsule are on screen. They do not cover the player.
 - [ ] **Drop your hips** for a couple of seconds: a building **bwaaak** starts about 1 s in and the hint counts down. Get back up and it stops.
-- [ ] **Raise one leg** while planking: the 3D skeleton lifts that leg straight away (not only once the plank turns OK), and puts it down when you do (issue #26).
+- [ ] **Raise one leg** while planking, a little and then a lot: the 3D skeleton lifts that leg straight away, with no snap, and puts it down when you do; the view doesn't zoom out (issue #26).
+- [ ] Through a whole plank the 3D forearms stay on the floor and the feet stay close to it (a few cm of hover is the detector's noise).
 - [ ] **Get up and stay up**: the plank ends about 3 s later, and it is back-dated to when you left. Before 60 s it first **pauses**: the clock stops and the hint says "Paused" with a 5 s countdown, then it ends.
 - [ ] **The resume window**: before 60 s, cover the camera (or get up) for about 4-6 s, then get straight back into plank. The plank carries on with the clock counting from the original start, the loop comes back, and the log has `TRACKER_PAUSED` then `TRACKER_RESUMED`.
 - [ ] Ending before 60 s: logged as incomplete, and you stay in the session to try again. Stop ends it.
