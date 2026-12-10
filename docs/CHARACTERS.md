@@ -79,9 +79,12 @@ bundling or installing the app without them fails with a pointer to this page; t
    Android and iOS. `mediaPipeWorldToModel` turns its axes (x right, y down, z away) into the rig's (Y up), and
    `jointsFromWorldLandmarks` builds the joints from them. (Not yet in the pose log or the recordings.)
 1. `jointsFromLandmarks`: the canonical joints (hips, chest, head, shoulders, elbows, wrists, hips, knees, ankles, toes) from
-   MediaPipe's landmarks.
-2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk and head get their twist from the hip and
-   shoulder lines; limbs carry their parent's twist.
+   MediaPipe's landmarks, and the face's points (nose, ears: `FACE_JOINTS`), which no bone runs to.
+2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk gets its twist from the hip and shoulder
+   lines; limbs carry their parent's twist. The head is turned as the face is (`headFromFace`): the ear-to-ear line gives its turn
+   and tilt, the nose its nod, against a rest head facing the way the body does. Without the nose and both ears it points along the
+   neck (chest to between the ears) with the shoulders' twist, as it did before; the detector's face points are rough, so big turns
+   show and fine ones may not.
 3. `BoneMap`: canonical bones to the rig's names (`CC_BASE` for Reallusion CC/AccuRig rigs, as the Stylized Skeleton; the packs
    get their own maps).
 3b. `levelToGravity`: the pose turned about the hips so the phone's gravity is straight down (a propped phone tilts the camera, so

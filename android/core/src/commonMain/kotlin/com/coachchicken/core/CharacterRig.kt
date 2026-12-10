@@ -383,7 +383,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
                     }
                 }
             }
-            val missingJoints = HumanJoint.entries.filter { it !in rest }
+            val missingJoints = HumanJoint.entries.filter { it !in rest && it !in FACE_JOINTS }
             require(missingJoints.isEmpty()) { "the rig has no rest position for $missingJoints" }
             val names = bones.map { it.name }.toSet()
             val missingBones = map.names.values.filter { it !in names }

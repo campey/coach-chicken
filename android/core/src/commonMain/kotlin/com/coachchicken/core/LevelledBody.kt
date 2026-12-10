@@ -10,8 +10,8 @@ package com.coachchicken.core
  * measure ([of] gives null). The angle rules then judge alone.
  */
 class LevelledBody(val joints: Map<HumanJoint, Vec3>) {
-    /** The floor's height: the lowest joint's. */
-    val floor: Double = joints.values.minOfOrNull { it.y } ?: 0.0
+    /** The floor's height: the lowest joint's (of the body's; not the face's points). */
+    val floor: Double = joints.filterKeys { it !in FACE_JOINTS }.values.minOfOrNull { it.y } ?: 0.0
 
     /** How far [joint] is above the floor, metres, or null when it wasn't seen. */
     fun height(joint: HumanJoint): Double? = joints[joint]?.let { it.y - floor }

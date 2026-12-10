@@ -114,7 +114,7 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 | `aspect` | The picture's aspect ratio (width / height). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
 | `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
-| `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
+| `lsho_wx … rmou_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes; then of the rest of the face (`nose`, `leye`, `reye`, `lmou`, `rmou`), which turns its head. Empty when the detector gave none. Added with issue #14; the face's added after 0.8.0-26.7, absent from older logs. |
 | `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
 | `nose_p … rfoot_p` | Each joint's MediaPipe *presence* (0..1), in the same order: evidence for telling "something is in the way" from "you got up", not used to judge anything yet. Added in v2. |
 

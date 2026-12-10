@@ -21,6 +21,8 @@ What changed in each release, newest first. The full text of each release, as it
 - **The 3D skeleton follows you more closely in a plank** (issue #26): the ground is found in the plank's first second and then
   held, so the feet are drawn where the camera sees them and even a small lift shows at once, instead of being put back on the
   floor every frame. The forearms still rest on the floor.
+- **The 3D head turns, tilts and nods with yours**, from the camera's face points (nose and ears); before, it only pointed along
+  the neck. The pose log now also records the face's 3D points.
 - **No more zooming out when a leg is lifted** (issue #26): the 3D camera backed off as far as it goes whenever the body
   overflowed the view in a certain way, which a lifted leg set off; it now backs off only as far as it needs to.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and

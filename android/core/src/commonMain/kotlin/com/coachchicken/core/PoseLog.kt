@@ -85,9 +85,13 @@ class PoseLog(
         )
         /** The toes (foot index points), logged after the joints above since the 3D character (issue #14). */
         val FEET = listOf(PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
-        /** The points the 3D character is posed from, as the detector's world positions (metres, x right, y down, z away). */
-        private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
-        private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot")
+        /**
+         * The detector's world positions (metres, x right, y down, z away): the points the 3D character is posed from, then the rest
+         * of the face (nose, eyes, mouth corners), which turn its head.
+         */
+        private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX, 0, 2, 5, 9, 10)
+        private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot",
+            "nose", "leye", "reye", "lmou", "rmou")
         private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect," +
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
             WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +

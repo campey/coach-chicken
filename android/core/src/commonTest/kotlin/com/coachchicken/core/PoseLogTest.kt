@@ -83,6 +83,8 @@ class PoseLogTest {
         assertEquals("", row[header.indexOf("lsho_wx")]) // no world position: empty
         assertEquals("1.00", row[header.indexOf("lhip_v")]) // each joint's visibility, after everything else
         assertTrue(header.indexOf("lsho_wx") > header.indexOf("rfoot_y"))
+        // the face's 3D points, which turn the 3D head, after the body's
+        assertTrue(header.indexOf("nose_wx") > header.indexOf("rfoot_wz") && header.indexOf("rmou_wz") < header.indexOf("nose_v"))
     }
 
     @Test fun framesAreThrottled() {

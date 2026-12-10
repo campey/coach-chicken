@@ -112,7 +112,15 @@ enum class HumanJoint {
     HIPS, CHEST, HEAD,
     L_SHOULDER, L_ELBOW, L_WRIST, R_SHOULDER, R_ELBOW, R_WRIST,
     L_HIP, L_KNEE, L_ANKLE, L_TOE, R_HIP, R_KNEE, R_ANKLE, R_TOE,
+    /**
+     * The face's points ([FACE_JOINTS]): no bone runs to them, they turn the head ([retarget]). Optional: a rig has no rest position
+     * for them, and nothing else measures on them.
+     */
+    NOSE, L_EAR, R_EAR,
 }
+
+/** The joints that only turn the head: the nose and the ears. */
+val FACE_JOINTS: Set<HumanJoint> = setOf(HumanJoint.NOSE, HumanJoint.L_EAR, HumanJoint.R_EAR)
 
 /**
  * The bones the pose drives: each points from [from] to [to], hangs from [parent], and (the trunk and head) gets its twist from the
@@ -158,7 +166,9 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
         val sf = bone.sideFrom; val st = bone.sideTo
         val rs0 = sf?.let { rest[it] }; val rs1 = st?.let { rest[it] }
         val ms0 = sf?.let { measured[it] }; val ms1 = st?.let { measured[it] }
-        out[bone] = if (rs0 != null && rs1 != null && ms0 != null && ms1 != null) {
+        out[bone] = if (bone == HumanBone.HEAD && headFromFace(rest, measured) != null) {
+            headFromFace(rest, measured)!!
+        } else if (rs0 != null && rs1 != null && ms0 != null && ms1 != null) {
             Quat.fromToWithTwist(restDir, rs1 - rs0, nowDir, ms1 - ms0)
         } else {
             // a limb: carry the rest direction along with the parent, then the smallest turn onto the measured direction,
@@ -167,6 +177,25 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
         }
     }
     return out
+}
+
+/**
+ * The head's turn from the face ([measured]'s nose and ears): the ear-to-ear line gives its turn about the neck and its tilt, the
+ * nose (in front of the ears) its nod. At rest the head faces the way the body does (from [rest]'s torso: across the shoulders,
+ * then up the spine) with the ears level, so a face looking straight ahead turns it by nothing. Null without all three, or with
+ * them on top of each other; the head then points along the neck, chest to between the ears, as it always did.
+ */
+fun headFromFace(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Quat? {
+    val nose = measured[HumanJoint.NOSE] ?: return null
+    val le = measured[HumanJoint.L_EAR] ?: return null; val re = measured[HumanJoint.R_EAR] ?: return null
+    val ls = rest[HumanJoint.L_SHOULDER] ?: return null; val rs = rest[HumanJoint.R_SHOULDER] ?: return null
+    val hips = rest[HumanJoint.HIPS] ?: return null; val chest = rest[HumanJoint.CHEST] ?: return null
+    val restSide = ls - rs
+    val restForward = restSide cross (chest - hips)
+    val side = le - re
+    val forward = (nose - Vec3.midpoint(le, re)).perpendicularTo(side)
+    if (side.length < 1e-6 || forward.length < 1e-6 || restForward.length < 1e-9) return null
+    return Quat.fromToWithTwist(restForward, restSide, forward, side)
 }
 
 /**
@@ -302,6 +331,7 @@ fun jointsFromLandmarks(p: (Int) -> Vec3?): Map<HumanJoint, Vec3> {
     if (lh != null && rh != null) put(HumanJoint.HIPS, Vec3.midpoint(lh, rh))
     val le = p(PoseIdx.L_EAR); val re = p(PoseIdx.R_EAR)
     put(HumanJoint.HEAD, if (le != null && re != null) Vec3.midpoint(le, re) else p(PoseIdx.NOSE))
+    put(HumanJoint.NOSE, p(PoseIdx.NOSE)); put(HumanJoint.L_EAR, le); put(HumanJoint.R_EAR, re)
     put(HumanJoint.L_ELBOW, p(PoseIdx.L_ELBOW)); put(HumanJoint.L_WRIST, p(PoseIdx.L_WRIST))
     put(HumanJoint.R_ELBOW, p(PoseIdx.R_ELBOW)); put(HumanJoint.R_WRIST, p(PoseIdx.R_WRIST))
     put(HumanJoint.L_KNEE, p(PoseIdx.L_KNEE)); put(HumanJoint.L_ANKLE, p(PoseIdx.L_ANKLE)); put(HumanJoint.L_TOE, p(PoseIdx.L_FOOT_INDEX))
