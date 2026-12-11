@@ -119,6 +119,12 @@ enum class HumanJoint {
     NOSE, L_EAR, R_EAR,
 }
 
+/**
+ * The furthest the head turns from the chest, degrees, whatever the face reads: a person's neck turns about 70 and nods about 50
+ * either way. On the 26.8 build a face reading folded the head chin to chest all plank (11 Dec screenshots).
+ */
+const val HEAD_TURN_LIMIT_DEG = 50.0
+
 /** The joints that only turn the head: the nose and the ears. */
 val FACE_JOINTS: Set<HumanJoint> = setOf(HumanJoint.NOSE, HumanJoint.L_EAR, HumanJoint.R_EAR)
 
@@ -167,7 +173,11 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
         val rs0 = sf?.let { rest[it] }; val rs1 = st?.let { rest[it] }
         val ms0 = sf?.let { measured[it] }; val ms1 = st?.let { measured[it] }
         out[bone] = if (bone == HumanBone.HEAD && headFromFace(rest, measured) != null) {
-            headFromFace(rest, measured)!!
+            // no further than [HEAD_TURN_LIMIT_DEG] from the chest (its parent), however the face reads
+            val rel = headFromFace(rest, measured)!! * parentDelta.conjugate()
+            val angle = rel.angleTo(Quat.IDENTITY)
+            val limit = HEAD_TURN_LIMIT_DEG * kotlin.math.PI / 180
+            (if (angle > limit) Quat.IDENTITY.slerp(rel, limit / angle) else rel) * parentDelta
         } else if (rs0 != null && rs1 != null && ms0 != null && ms1 != null) {
             Quat.fromToWithTwist(restDir, rs1 - rs0, nowDir, ms1 - ms0)
         } else {
@@ -193,8 +203,9 @@ fun headFromFace(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): 
     val restSide = ls - rs
     val restForward = restSide cross (chest - hips)
     val side = le - re
-    val forward = (nose - Vec3.midpoint(le, re)).perpendicularTo(side)
-    if (side.length < 1e-6 || forward.length < 1e-6 || restForward.length < 1e-9) return null
+    if (side.length < 1e-6 || restForward.length < 1e-9) return null
+    val forward = (nose - Vec3.midpoint(le, re)).perpendicularTo(side.normalized())
+    if (forward.length < 1e-6) return null
     return Quat.fromToWithTwist(restForward, restSide, forward, side)
 }
 

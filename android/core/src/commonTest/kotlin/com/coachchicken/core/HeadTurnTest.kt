@@ -40,6 +40,16 @@ class HeadTurnTest {
         }
     }
 
+    /**
+     * A face reading that would fold the neck (here the nose pointing back down the body: the head folded chin to chest on the
+     * 26.8 build) turns the head no further than [HEAD_TURN_LIMIT_DEG] from the chest.
+     */
+    @Test fun aWildFaceReadingCantFoldTheNeck() {
+        val all = retarget(rest, rest + face(Quat.axisAngle(Vec3(1.0, 0.0, 0.0), 150 * PI / 180)))
+        val off = all.getValue(HumanBone.HEAD).angleTo(all.getValue(HumanBone.CHEST))
+        assertTrue(off <= HEAD_TURN_LIMIT_DEG * PI / 180 + 1e-6, "head ${off * 180 / PI} degrees from the chest")
+    }
+
     @Test fun withoutTheFaceTheHeadFollowsTheNeckAsBefore() {
         val bent = rest + (HumanJoint.HEAD to Vec3(0.0, 1.58, 0.10))
         val d = retarget(rest, bent).getValue(HumanBone.HEAD)
