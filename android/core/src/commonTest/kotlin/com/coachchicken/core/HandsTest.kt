@@ -130,7 +130,8 @@ class HandsTest {
         )
         val out = MutableList(PoseIdx.COUNT) { Landmark(0.5f, 0.5f, 0f) }
         val hips = joints.getValue(HumanJoint.HIPS)
-        fun put(i: Int, v: Vec3) { out[i] = Landmark(0.5f, 0.5f, 1f, world = mediaPipeWorldToModel(tilt.rotate(v - hips))) }
+        // the picture: the plank side-on (model x across, y up), at one scale both ways (an aspect of 1)
+        fun put(i: Int, v: Vec3) { out[i] = Landmark((0.5 + v.x * 0.4).toFloat(), (0.6 - v.y * 0.4).toFloat(), 1f, world = mediaPipeWorldToModel(tilt.rotate(v - hips))) }
         idx.forEach { (j, i) -> joints[j]?.let { put(i, it) } }
         joints[HumanJoint.HEAD]?.let { put(PoseIdx.L_EAR, it); put(PoseIdx.R_EAR, it); put(PoseIdx.NOSE, it) }
         return out
@@ -144,15 +145,32 @@ class HandsTest {
     @Test fun afterTheFirstMomentsASmallLiftShowsAtOnce() {
         val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180) // the detector reports a plank tipped (about 18 degrees, 4 Dec)
         val driver = CharacterDriver(rig, LimbFit.OWN)
-        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(asLandmarks(forearmPlank(), tilt), null, front = false, planking = true) }
-        val flat = driver.pose(asLandmarks(forearmPlank(), tilt), null, front = false, planking = true)!!.joints
+        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(asLandmarks(forearmPlank(), tilt), null, front = false, planking = true, aspect = 1f) }
+        val flat = driver.pose(asLandmarks(forearmPlank(), tilt), null, front = false, planking = true, aspect = 1f)!!.joints
         // held, the plank still rests on one floor: the balls of both feet and both forearms within 2 cm of it
         val floor = floorUnder(flat, rig.floorHeight)!!
         for (t in listOf(HumanJoint.L_TOE, HumanJoint.R_TOE)) assertEquals(floor, flat.getValue(t).y - rig.floorHeight, 0.02, "$t on the floor")
         for (e in listOf(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW)) assertEquals(floor, flat.getValue(e).y - PLANK_ELBOW_HEIGHT, 0.02, "$e on the floor")
-        val lifted = driver.pose(asLandmarks(forearmPlank(leftLegLift = -0.08), tilt), null, front = false, planking = true)!!.joints
+        val lifted = driver.pose(asLandmarks(forearmPlank(leftLegLift = -0.08), tilt), null, front = false, planking = true, aspect = 1f)!!.joints
         val lift = lifted.getValue(HumanJoint.L_TOE).y - lifted.getValue(HumanJoint.R_TOE).y
         assertTrue(lift > 0.04, "a 7 cm lift shows: $lift")
+    }
+
+    /**
+     * Once the ground is held, a foot the picture shows down is planted, whatever depth the detector gave it: it read a planted foot
+     * 5-11 cm in the air (13 Dec log; the camera frames showed both toes on the rug). Here the detector puts one ankle 7 cm high in
+     * 3D while the picture keeps both toes level.
+     */
+    @Test fun aFootThePictureShowsDownIsPlanted() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val driver = CharacterDriver(rig, LimbFit.OWN)
+        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(asLandmarks(forearmPlank(), tilt), null, front = false, planking = true, aspect = 1f) }
+        val picture = asLandmarks(forearmPlank(), tilt)
+        val high = forearmPlank().toMutableMap().also { it[HumanJoint.R_ANKLE] = it.getValue(HumanJoint.R_ANKLE) + Vec3(0.0, 0.07, 0.0) }
+        val lms = asLandmarks(high, tilt).mapIndexed { i, l -> l.copy(x = picture[i].x, y = picture[i].y) } // 3D high, the picture level
+        assertEquals(true, feetDownInPicture(lms, 1f))
+        val j = driver.pose(lms, null, front = false, planking = true, aspect = 1f)!!.joints
+        assertEquals(j.getValue(HumanJoint.L_TOE).y, j.getValue(HumanJoint.R_TOE).y, CONTACT_TOLERANCE + 1e-6, "both feet down")
     }
 
     @Test fun aPlankSettlesTheDrawnSkeletonOntoItsContacts() {

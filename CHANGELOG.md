@@ -20,7 +20,7 @@ What changed in each release, newest first. The full text of each release, as it
   so a lifted leg only appeared once the grade dropped. A foot more than 0.25 m above the other is now left up.
 - **The 3D skeleton follows you more closely in a plank** (issue #26): the ground is found in the plank's first second and then
   held, so the feet are drawn where the camera sees them and even a small lift shows at once, instead of being put back on the
-  floor every frame. The forearms still rest on the floor.
+  floor every frame. The forearms still rest on the floor, and so do feet the picture shows down (the camera's depth floated them).
 - **The 3D head turns, tilts and nods with yours**, from the camera's face points (nose and ears), and the neck now carries it up
   to where your head is; before, it only pointed along the neck, and the character's own forward-leaning neck hung it by the fists. The pose log now also records the face's 3D points.
 - **No more zooming out when a leg is lifted** (issue #26): the 3D camera backed off as far as it goes whenever the body

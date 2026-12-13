@@ -75,7 +75,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     DisposableEffect(stage) {
         stage.poseSource = {
             val input = latest
-            driver.pose(input.landmarks, input.screenUp(), input.front, input.planking)?.let { p ->
+            driver.pose(input.landmarks, input.screenUp(), input.front, input.planking, input.aspect)?.let { p ->
                 val v = input.pictureView()
                 p to p.frameFor(input.landmarks, input.aspect.toDouble(), input.screenUp()?.let { cameraUpInModel(it, input.front) })?.over(input.aspect.toDouble(), v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), v[3].toDouble())
                     ?.withPerspective(pictureVerticalFov(input.aspect.toDouble()), floorUnder(p.joints, rig.floorHeight), p.joints[HumanJoint.HIPS]) // the phone's lens, so the ground recedes as it did; never under the floor

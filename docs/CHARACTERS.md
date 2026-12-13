@@ -204,8 +204,14 @@ shows on its first frame. The elbows are still rolled and swung down every frame
 the far, barely seen elbow floated 8 cm. The held turn drifted from the body over a minute (the far elbow 1 cm up at first, 11-14
 by the end, 9 Dec log), so on frames with both feet within 5 cm of each other (`FEET_LEVEL`) it moves 3% of the way towards the
 turn solved afresh (`PLANK_SEAT_FOLLOW`, about 2 s to follow). 15 fresh frames out of a plank (`PLANK_SEAT_RESET_FRAMES`) and it is
-found again. On the 9 Dec log the price is the detector's own noise: in the holds the higher toe sits 4 cm up (6 cm in 1 frame of
-10), where it was pinned to the floor; the lifts showed 0.4-0.7 m from their first frame.
+found again. On the 9 Dec log the price was the detector's own noise: in the holds the higher toe sat 4 cm up (6 cm in 1 frame of
+10), where it had been pinned to the floor; the lifts showed 0.4-0.7 m from their first frame. On the 13 Dec log, with camera
+frames, the far foot (at the picture's edge) hung 5 cm up, 11 in 1 frame of 10, while the frames showed both toes on the rug: the
+picture's toes were right and the detector's depth wasn't. So, held, the picture decides whether both feet are down
+(`feetDownInPicture`: the toes level within 0.12 of the torso's length, `TOES_LEVEL_IN_PICTURE`; holds read a median 0.01-0.08,
+lifts 0.35 and up, a 7 cm lift about 0.15), and if they are, a foot drawn higher than the other is swung down onto the floor as a
+seated plank's is. Replayed, the higher toe in the holds sits a median 1 cm up (7 in 1 frame of 10) on 13 Dec and 0 on 9 Dec, and
+the 9 Dec lifts still show 0.34-0.63 m from their first frames.
 
 On that log at 15, 35 and 60 s the toes' mesh ends within 1.7 cm of the ground, the forearms within 1.4 cm, the fists within 2 cm.
 

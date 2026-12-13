@@ -49,6 +49,12 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
          * elbows are still brought down (forearms don't leave the floor in a plank; the far one, barely seen, floated 8 cm).
          */
         seat: Boolean = true,
+        /**
+         * With the ground held ([seat] false): both feet are down in the picture ([feetDownInPicture]), so a foot drawn higher than
+         * the other is swung down onto the floor, as a seated plank's is. The detector's depth put a planted foot 5-11 cm in the air
+         * (13 Dec log; the camera frames showed both toes on the rug); a foot lifted in the picture is left as seen.
+         */
+        plantFeet: Boolean = false,
     ): CharacterPose {
         // in a plank, tip the body until the character's own elbows and toes meet the floor ([seatPlank])
         val (joints, tip) = if (planking && seat) seatPlank(rest, measured, stretch) else measured to Quat.IDENTITY
@@ -86,7 +92,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         // not a foot lifted on purpose ([LIFTED_FOOT]), and each wrist as high over its drawn elbow as the fist props it; twice, as
         // the drawn limbs only follow the measured ones
         repeat(2) {
-            val feet = if (seat) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT) else cur
+            val feet = if (seat || plantFeet) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT) else cur
             val lowered = settleWrists(lowerHigher(feet,
                 pose.joints, HumanJoint.L_SHOULDER, HumanJoint.R_SHOULDER, listOf("ELBOW", "WRIST"), HumanJoint.L_ELBOW, HumanJoint.R_ELBOW), pose.joints)
             if (lowered != cur) { cur = lowered; pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking) }
@@ -676,7 +682,7 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
      * showed late, with a snap (issue #26). Held, the limbs are drawn as the detector sees them. [PLANK_SEAT_RESET_FRAMES] fresh frames
      * out of a plank start it again. Called every display frame; a frame is fresh when its landmarks are a new list.
      */
-    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false): CharacterPose? {
+    fun pose(landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false, aspect: Float = 4f / 3f): CharacterPose? {
         val fresh = landmarks !== lastLandmarks
         lastLandmarks = landmarks
         val stretch = when (fit) {
@@ -692,7 +698,7 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
             if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
             val seen = jointsFromWorldLandmarks(landmarks)
             val held = heldPlank(seen, unreliableJoints(landmarks), rig.rest, turn) ?: return null
-            val pose = rig.poseFrom(held, turn, stretch, planking = true, seat = false)
+            val pose = rig.poseFrom(held, turn, stretch, planking = true, seat = false, plantFeet = feetDownInPicture(landmarks, aspect) == true)
             // the held ground drifts from the body over a minute (9 Dec log: the far elbow 1 cm up at first, 11-14 by the end), so it
             // follows the ground found afresh, slowly, on frames where both feet are down (not while one is lifted)
             if (fresh && feetLevel(pose.joints)) {
@@ -761,6 +767,27 @@ const val PLANK_SEAT_RESET_FRAMES = 15
 const val PLANK_SEAT_FOLLOW = 0.03
 /** Feet within this (metres) of each other's height are both down: the held ground may follow the fresh one ([CharacterDriver]). */
 const val FEET_LEVEL = 0.05
+
+/**
+ * Both feet are down when the picture shows their toes (MediaPipe's foot index points) within this share of the torso's length
+ * (shoulder to hip, in the picture) of each other's height ([feetDownInPicture]). The picture's toes were truer than the detector's
+ * depth: holding still, their gap was a median 0.01-0.08 of the torso (8, 9 and 13 Dec logs; 9 in 10 frames under 0.14), while every
+ * leg lift reached 0.35 within its first frames (9 Dec, 8 Dec) and a 7 cm lift reads about 0.15.
+ */
+const val TOES_LEVEL_IN_PICTURE = 0.12
+
+/**
+ * Whether the picture shows both feet down: their toes level within [TOES_LEVEL_IN_PICTURE] of the torso's length. Null without
+ * the toes, shoulders and hips. [aspect] is the picture's width over its height.
+ */
+fun feetDownInPicture(landmarks: List<Landmark>, aspect: Float): Boolean? {
+    if (landmarks.size < PoseIdx.COUNT) return null
+    val lt = landmarks[PoseIdx.L_FOOT_INDEX]; val rt = landmarks[PoseIdx.R_FOOT_INDEX]
+    val ls = landmarks[PoseIdx.L_SHOULDER]; val lh = landmarks[PoseIdx.L_HIP]
+    val torso = kotlin.math.hypot(((ls.x - lh.x) * aspect).toDouble(), (ls.y - lh.y).toDouble())
+    if (torso < 1e-3) return null
+    return kotlin.math.abs(lt.y - rt.y) / torso <= TOES_LEVEL_IN_PICTURE
+}
 
 /**
  * The shadow's matrix for a posed body ([joints], glTF space, Y up): laid on the floor under it, [floorHeight] below the lowest

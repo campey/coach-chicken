@@ -105,7 +105,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
             val now = withFrameNanos { it }
             val (lms, a, up) = latest
             val coords = box[0]
-            val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front, plankNow) else null
+            val pose = if (coords != null && coords.isAttached) driver.pose(lms, up(), front, plankNow, a) else null
             if (pose == null) { view.hidden = true; continue }
             val t = now / 1e9
             val g = ground.update(pose.joints, rig.floorHeight, t)
