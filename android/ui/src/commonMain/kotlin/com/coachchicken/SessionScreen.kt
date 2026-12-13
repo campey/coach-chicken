@@ -116,6 +116,11 @@ fun SessionScreen(
         if (state.debugCapture) debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot?.invoke("${state.exercise}-${it}s") }
         shotsUpTo[0] = state.elapsedMs
     }
+    // ...and the moment a plank pauses (the form lost for the grace), to see what the grading saw
+    val paused = state.phase == Phase.PLANKING && state.pose?.resumeInMs != null
+    LaunchedEffect(paused) {
+        if (paused && state.debugCapture) debugShot?.invoke("${state.exercise}-pause-${state.elapsedMs / 1000}s")
+    }
     val exercise = Exercises.byId(state.exercise)
     val modes = Exercises.all
     val clock = remember { mutableFloatStateOf(0f) }

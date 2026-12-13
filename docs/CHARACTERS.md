@@ -291,7 +291,7 @@ camera drawn with (`drawCameraCorners`). Before the drift and pull-back they sit
 how far the view has moved from the phone's. A development aid, like the `y p r` readout (ROADMAP decision 5).
 
 **Debug screenshots.** A debug build saves a screenshot of the whole screen, 3D view included (PixelCopy), at 1, 10, 30 and 60 s into
-each plank (`DEBUG_SHOT_SECONDS`), with the camera's own frame at the same moment (`DebugCamera`), into Downloads/Aura Farm beside the pose logs (not Pictures, to keep them out of the gallery; the camera frames are photos of the player and stay on the phone): taking one by hand meant reaching over the phone, which the
+each plank (`DEBUG_SHOT_SECONDS`) and the moment a plank pauses (`plank-pause-<s>s`), with the camera's own frame at the same moment (`DebugCamera`), into Downloads/Aura Farm beside the pose logs (not Pictures, to keep them out of the gallery; the camera frames are photos of the player and stay on the phone): taking one by hand meant reaching over the phone, which the
 detector saw. Not on iOS yet.
 
 **Holding it steady.** Refitted every frame on the detector's points, the perspective camera shook the whole world, and the world,
