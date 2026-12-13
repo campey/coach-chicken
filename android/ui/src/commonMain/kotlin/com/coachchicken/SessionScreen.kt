@@ -83,6 +83,10 @@ fun SessionScreen(
     onCopyLog: (() -> Unit)?,
     /** Hands over where the phone's gravity is read (null when it isn't), for measuring the body in 3D. */
     onGravity: (() -> Vec3?) -> Unit = {},
+    /** Picks the session's mode before starting: an exercise id (core's Exercises). */
+    onSelectExercise: (String) -> Unit = {},
+    /** Turns a debug build's automatic screenshots and camera frames on or off. */
+    onToggleDebug: () -> Unit = {},
     /** The platform's camera: shows the preview in [modifier] and reports each frame's pose (landmarks, picture aspect). */
     camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit,
 ) {
@@ -103,15 +107,17 @@ fun SessionScreen(
         if (onCam && state.phase == Phase.PLANKING && tracked) progress.animateTo(1f, tween(if (progress.value > 0.05f) 1200 else 2400, easing = LinearEasing))
         else progress.animateTo(0f, tween(450))
     }
-    // a debug build saves screenshots at 1, 10, 30 and 60 s into the hold (taking them by hand meant reaching over the phone, which
-    // the detector saw)
+    // a debug build saves screenshots (and the camera's frame) at 1, 10, 30 and 60 s into the hold, unless turned off on the start
+    // screen (taking them by hand meant reaching over the phone, which the detector saw)
     val debugShot = rememberDebugScreenshot()
     val shotsUpTo = remember { longArrayOf(0L) }
     LaunchedEffect(state.phase, state.elapsedMs) {
         if (state.phase != Phase.PLANKING) { shotsUpTo[0] = 0L; return@LaunchedEffect }
-        debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot("plank-${it}s") }
+        if (state.debugCapture) debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot?.invoke("${state.exercise}-${it}s") }
         shotsUpTo[0] = state.elapsedMs
     }
+    val exercise = Exercises.byId(state.exercise)
+    val modes = Exercises.all
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(onCam) { while (onCam) withFrameNanos { clock.floatValue = it / 1e9f } } // read only while drawing, so no recomposition
     val worldView = rememberWorldView(enabled = onCam && progress.value > 0.02f)
@@ -139,11 +145,14 @@ fun SessionScreen(
         }
 
         val planking = state.phase == Phase.PLANKING
-        val primaryLabel = if (state.phase == Phase.READY) "Start plank" else if (reached) "Done" else "Stop"
+        val primaryLabel = if (state.phase == Phase.READY) "Start ${exercise.name.lowercase()}" else if (reached) "Done" else "Stop"
         val primaryClick = if (state.phase == Phase.READY) onStartPlank else onEnd
         val primaryStyle = if (state.phase == Phase.READY || reached) HudStyle.PRIMARY else HudStyle.STOP
         val extras = buildList {
             if (state.phase == Phase.READY) add("Close" to onClose)
+            // the other mode, to switch to (Plank / Pose)
+            if (state.phase == Phase.READY) modes.firstOrNull { it.id != exercise.id }?.let { other -> add(other.name to { onSelectExercise(other.id) }) }
+            if (state.phase == Phase.READY && debugShot != null) add((if (state.debugCapture) "Debug on" else "Debug off") to onToggleDebug)
             if (onCam) add((if (state.frontCamera) "Rear cam" else "Front cam") to onFlip)
             if (onCam && onCopyLog != null && !planking) add("Save log" to onCopyLog)
         }
@@ -155,7 +164,11 @@ fun SessionScreen(
         val hold = state.pose?.holdProgress ?: 0f
 
         if (sidePanel) {
-            SideHud(planking, reached, status, hold, timerText, onStartPlank, onEnd, onFlip, onClose, onCopyLog, com.coachchicken.core.Exercises.all.map { it.name }, panelW)
+            SideHud(
+                planking, reached, status, hold, timerText, onStartPlank, onEnd, onFlip, onClose, onCopyLog, modes.map { it.name }, panelW,
+                selected = modes.indexOf(exercise), onSelect = { onSelectExercise(modes[it].id) },
+                debugOn = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
+            )
         } else
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
@@ -204,7 +217,8 @@ private fun CameraLayer(
     val inPosition = state.pose?.grade.let { it == PlankGrade.OK || it == PlankGrade.PERFECT }
     // ...and the finding-you overlay (dim layer, dashed frame, crosshair) clears the moment a body is seen
     val bodyFound = state.pose?.grade.let { it != null && it != PlankGrade.NO_BODY }
-    val ghostTarget = if (state.phase != Phase.READY || inPosition) 0f else if (bodyFound) 0.55f else 1f
+    val free = state.exercise == Exercises.POSE.id // posing: no ghost to match
+    val ghostTarget = if (free || state.phase != Phase.READY || inPosition) 0f else if (bodyFound) 0.55f else 1f
     val ghost by androidx.compose.animation.core.animateFloatAsState(ghostTarget, tween(450), label = "ghost")
     val findingAlpha by androidx.compose.animation.core.animateFloatAsState(if (bodyFound) 0f else 1f, tween(350), label = "finding")
     StartSequenceLayers(

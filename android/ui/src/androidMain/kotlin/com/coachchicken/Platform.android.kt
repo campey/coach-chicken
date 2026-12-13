@@ -92,15 +92,16 @@ private suspend fun saveTextFile(context: Context, name: String, text: String): 
 }
 
 @Composable
-actual fun rememberDebugScreenshot(): (label: String) -> Unit {
+actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? {
     val context = LocalContext.current
     val activity = context.findActivity()
+    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    if (!debuggable || android.os.Build.VERSION.SDK_INT < 29) return null
     return remember(activity) {
         { label: String ->
-            val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
             val window = activity?.window
             val decor = window?.decorView
-            if (debuggable && window != null && decor != null && decor.width > 0 && decor.height > 0 && android.os.Build.VERSION.SDK_INT >= 29) {
+            if (window != null && decor != null && decor.width > 0 && decor.height > 0 && android.os.Build.VERSION.SDK_INT >= 29) {
                 // PixelCopy reads what the screen shows, the 3D TextureView included (drawing the view tree wouldn't)
                 val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
                 android.view.PixelCopy.request(window, bitmap, { result ->

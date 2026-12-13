@@ -35,7 +35,16 @@ object Exercises {
         ),
     )
 
-    val all: List<Exercise> = listOf(PLANK)
+    /**
+     * Free posing: no form to judge and no ghost to match, nothing timed for the streak. The skeleton follows the player for
+     * [POSE_SESSION_MS], to try moves out (a lifted leg, a turned head) and see how the 3D character takes them.
+     */
+    val POSE = Exercise(id = "pose", name = "Pose", template = emptyMap())
+
+    /** How long a pose session runs, ms. */
+    const val POSE_SESSION_MS = 60_000L
+
+    val all: List<Exercise> = listOf(PLANK, POSE)
 
     fun byId(id: String?): Exercise = all.firstOrNull { it.id == id } ?: PLANK
 }

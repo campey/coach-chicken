@@ -96,6 +96,10 @@ fun SideHud(
     planking: Boolean, reached: Boolean, status: String, hold: Float, timerText: String,
     onStart: () -> Unit, onStop: () -> Unit, onFlip: () -> Unit, onClose: () -> Unit, onCopyLog: (() -> Unit)?,
     exerciseNames: List<String>, panelW: androidx.compose.ui.unit.Dp,
+    /** Which mode is picked, and picking one (the strip's names can be tapped). */
+    selected: Int = 0, onSelect: (Int) -> Unit = {},
+    /** A debug build's screenshots and camera frames: on, off, or null for no button (a release build). */
+    debugOn: Boolean? = null, onToggleDebug: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -119,17 +123,23 @@ fun SideHud(
                         CameraRoundButton(onFlip, size = 52.dp) { FlipIcon() }
                     }
                     ShutterButton(onStart)
-                    Box(Modifier.padding(bottom = 8.dp).height(44.dp)) { if (onCopyLog != null) LogButton(onCopyLog) }
+                    Row(Modifier.padding(bottom = 8.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (onCopyLog != null) LogButton(onCopyLog)
+                        if (debugOn != null) {
+                            GapW(10.dp)
+                            CameraRoundButton(onToggleDebug, size = 44.dp) { DebugLabel(debugOn) }
+                        }
+                    }
                 }
                 Column(Modifier.fillMaxHeight().padding(start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.Center) {
-                    ModeStrip(exerciseNames, 0)
+                    ModeStrip(exerciseNames, selected, onSelect = onSelect)
                 }
             }
         }
     }
 }
 
-fun statusText(state: UiState, reached: Boolean): String = when {
+fun statusText(state: UiState, reached: Boolean): String = if (state.exercise == com.coachchicken.core.Exercises.POSE.id) poseStatusText(state) else when {
     state.phase == Phase.PLANKING && reached ->
         if (state.cameraOn) "Goal reached! Keep going, then get up or tap the stop button." else "Goal reached! Keep going, then tap Done."
     state.phase == Phase.PLANKING && state.pose?.resumeInMs != null ->
@@ -150,6 +160,24 @@ fun statusText(state: UiState, reached: Boolean): String = when {
         else "Your feet are out of frame. Move the phone further back."
     state.pose.grade == PlankGrade.NOT_PLANK -> "Get into plank position."
     else -> "Hold it... then keep your hips in the green."
+}
+
+/** The hint in the Pose mode: nothing is judged, the skeleton just follows. */
+private fun poseStatusText(state: UiState): String = when {
+    state.phase == Phase.PLANKING -> if (state.cameraOn) "Posing. Move however you like: the skeleton follows you." else "Posing."
+    !state.cameraOn -> "Pose needs the camera."
+    state.pose == null || state.pose.grade == PlankGrade.NO_BODY -> "Prop the phone so the camera sees you, then tap the red button."
+    else -> "Tap the red button for a minute of posing: the skeleton follows you, nothing is judged."
+}
+
+/** The debug button's face: DBG, bright when the screenshots and camera frames are on, dim and struck through when off. */
+@Composable
+private fun DebugLabel(on: Boolean) {
+    androidx.compose.material3.Text(
+        "DBG", color = if (on) Color.White else Color.White.copy(alpha = 0.45f), fontSize = 13.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        textDecoration = if (on) null else androidx.compose.ui.text.style.TextDecoration.LineThrough,
+    )
 }
 
 private val Ink = Color(0xFF3B2A20)         // the hand-drawn outline
@@ -260,9 +288,9 @@ fun PoseOverlay(
         val aspect = pose?.aspect ?: (4f / 3f)
         CharacterPlayer(
             if (seen) pose!!.landmarks else emptyList(), aspect, { view().up }, front = mirror,
-            tint = when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
+            tint = if (pose?.freePose == true) Gold else when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
             orbit = { avatar.coerceIn(0f, 1f) }, // the camera drifts around the player once they're in the field
-            planking = pose?.grade == PlankGrade.PERFECT || pose?.grade == PlankGrade.OK,
+            planking = pose?.freePose != true && (pose?.grade == PlankGrade.PERFECT || pose?.grade == PlankGrade.OK), // posing: never seated on a plank's floor
             pictureView = {
                 // the overlay's edges in picture units: the frame is fh tall, fw wide, pinned left until the scene centres it; the
                 // front camera's preview is mirrored (by the layer below), so the frame's place is mirrored too

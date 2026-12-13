@@ -23,6 +23,7 @@ import com.coachchicken.core.SessionRecord
 import com.coachchicken.core.buildCalendar
 import com.coachchicken.core.completedSessionTimes
 import com.coachchicken.core.gradePlank
+import com.coachchicken.core.Exercises
 import com.coachchicken.core.LevelledBody
 import com.coachchicken.core.headOutOfFrame
 import com.coachchicken.core.lockTarget
@@ -138,8 +139,24 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         recorder.clear()
         cameraStartedAt = platform.elapsedRealtimeMs()
         poseLog.clear("camera=${if (_state.value.frontCamera) "front" else "back"} on=$camera app=${platform.appVersion} (t_ms is the on-screen t= clock)")
-        _state.update { it.copy(phase = Phase.READY, elapsedMs = 0, cameraOn = camera, pose = null) }
+        _state.update { it.copy(phase = Phase.READY, elapsedMs = 0, cameraOn = camera, pose = null, goalMs = goalFor(it.exercise)) }
     }
+
+    private fun goalFor(exercise: String) = if (exercise == Exercises.POSE.id) Exercises.POSE_SESSION_MS else timeline.durationMs
+
+    private val posing get() = _state.value.exercise == Exercises.POSE.id
+
+    /** Pick the session's mode before starting ([Exercises]: the plank, or a minute of free posing). */
+    fun selectExercise(id: String) {
+        if (_state.value.phase != Phase.READY || _state.value.exercise == id) return
+        poseLog.addEvent(cameraMs(), "MODE $id")
+        tracker.reset()
+        resetGoal()
+        _state.update { it.copy(exercise = id, goalMs = goalFor(id), pose = null) }
+    }
+
+    /** A debug build's automatic screenshots and camera frames, on or off (the button on the session's start screen). */
+    fun toggleDebugCapture() = _state.update { it.copy(debugCapture = !it.debugCapture) }
 
     private fun resetGoal() {
         aura.reset()
@@ -164,6 +181,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     /** Start timing: the button, or the camera seeing a held plank. */
     fun startPlank() {
         if (_state.value.phase != Phase.READY) return
+        if (posing) return startPose()
         startedAt = Clock.System.now()
         startedRealtime = platform.elapsedRealtimeMs()
         poseLog.addEvent(cameraMs(), "PLANK_START")
@@ -175,6 +193,32 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         sounds.startQuietLoop()
         _state.update { it.copy(phase = Phase.PLANKING, elapsedMs = 0) }
         startTicker(0L)
+    }
+
+    /** A minute of free posing: the clock runs on its own (nothing is judged), and it ends by itself. Nothing is saved. */
+    private fun startPose() {
+        startedRealtime = platform.elapsedRealtimeMs()
+        poseLog.addEvent(cameraMs(), "POSE_START")
+        _state.update { it.copy(phase = Phase.PLANKING, elapsedMs = 0) }
+        ticker?.cancel()
+        ticker = scope.launch {
+            while (isActive) {
+                delay(TICK_MS)
+                val elapsed = platform.elapsedRealtimeMs() - startedRealtime
+                if (elapsed >= Exercises.POSE_SESSION_MS) { sounds.squawk(); endPose(); break }
+                _state.update { it.copy(elapsedMs = elapsed) }
+            }
+        }
+    }
+
+    private fun endPose() {
+        if (_state.value.phase != Phase.PLANKING) return
+        ticker?.cancel()
+        ticker = null
+        poseLog.addEvent(cameraMs(), "POSE_END elapsedMs=${platform.elapsedRealtimeMs() - startedRealtime}")
+        tracker.reset()
+        trackingWatch.reset()
+        _state.update { it.copy(phase = Phase.READY, elapsedMs = 0, pose = null) }
     }
 
     /** Advance the clock and play the cues, from [fromElapsed] (0 at the start; where it stopped, after a pause). */
@@ -206,6 +250,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
      */
     fun endPlank(endedAtRealtime: Long? = null) {
         if (_state.value.phase != Phase.PLANKING) return
+        if (posing) return endPose()
         ticker?.cancel()
         ticker = null
         sounds.stopQuietLoop()
@@ -287,6 +332,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val before = _state.value
             if (!before.cameraOn || (before.phase != Phase.READY && before.phase != Phase.PLANKING)) return@launch
             val now = platform.elapsedRealtimeMs()
+            val freePose = before.exercise == Exercises.POSE.id
             val body = landmarks?.let { LevelledBody.of(it, gravity(), before.frontCamera) }
             val grade = if (landmarks == null) PlankGrade.NO_BODY else gradePlank(landmarks, aspect, target = target, body = body)
             val isPlank = grade.reading == PoseReading.PLANK
@@ -299,11 +345,13 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val wasLost = before.trackingLost
             val lost = trackingWatch.update(now, landmarks, aspect)
             if (lost != wasLost) poseLog.addEvent(cameraMs(), if (lost) "TRACKING_LOST" else "TRACKING_FOUND")
-            val event = tracker.update(now, if (lost && before.phase == Phase.PLANKING) PoseReading.NO_BODY else grade.reading, holdOpen)
-            val auraNow = aura.update(now, grade == PlankGrade.PERFECT)
+            // posing, nothing is judged or timed: no tracker, aura or goal zone (the grade is still logged)
+            val event = if (freePose) null else tracker.update(now, if (lost && before.phase == Phase.PLANKING) PoseReading.NO_BODY else grade.reading, holdOpen)
+            val auraNow = if (freePose) 0f else aura.update(now, grade == PlankGrade.PERFECT)
 
             // The green goal zone follows you while you settle into position, then freezes once the timer runs.
-            if (landmarks != null && isPlank && !targetFrozen) {
+            if (freePose) target = null
+            else if (landmarks != null && isPlank && !targetFrozen) {
                 target = lockTarget(landmarks, aspect)
                 if (before.phase == Phase.PLANKING && target != null) targetFrozen = true
             } else if (!isPlank && !targetFrozen && tracker.smoothed < 0.3f) {
@@ -312,10 +360,10 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val hip = landmarks?.let { plankHip(it, side = target?.side) }
             val offset = if (target != null && hip != null) target!!.offset(hip, aspect) else null
 
-            poseLog.addFrame(cameraMs(), before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset)
+            poseLog.addFrame(cameraMs(), if (freePose && before.phase == Phase.PLANKING) "POSING" else before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset)
             lastAspect = aspect
             val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat() // flexion +, extension -
-            recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise
+            if (!freePose) recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise
             when (event) {
                 PlankTracker.Event.STARTED -> {
                     poseLog.addEvent(cameraMs(), "TRACKER_STARTED")
@@ -368,6 +416,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
                             hipInZone = if (target != null && hip != null) target!!.contains(hip, aspect) else null,
                             headOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && headOutOfFrame(landmarks),
                             feetOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && plankMetrics(landmarks, aspect)?.lower.let { it != null && it != 'A' },
+                            freePose = freePose,
                         ),
                         trackingLost = lost,
                     )

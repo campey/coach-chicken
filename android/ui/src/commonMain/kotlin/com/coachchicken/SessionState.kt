@@ -41,6 +41,8 @@ data class PoseUi(
     val headOutOfFrame: Boolean = false,
     /** The ankles are not in the shot (the knees or only the hips were usable): the phone is too close for the person's length. */
     val feetOutOfFrame: Boolean = false,
+    /** Free posing (the Pose mode): the skeleton follows the player, ungraded, never seated on a plank's floor. */
+    val freePose: Boolean = false,
 )
 
 /** Everything one summary card needs: the logged session, and its replay if one was recorded. */
@@ -65,4 +67,8 @@ data class UiState(
     val card: CardData? = null,
     /** A past day opened from the calendar, or null. */
     val day: DayView? = null,
+    /** The session's mode, an exercise id (core's Exercises): "plank", or "pose" for a minute of free posing. */
+    val exercise: String = "plank",
+    /** In a debug build, whether the automatic screenshots and camera frames are taken (the button on the session's start screen). */
+    val debugCapture: Boolean = true,
 )

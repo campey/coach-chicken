@@ -104,13 +104,13 @@ fun HintPill(text: String, modifier: Modifier = Modifier) {
 
 /** The mode strip at the screen edge: the exercises, written upwards, with the current one bright and bold. */
 @Composable
-fun ModeStrip(names: List<String>, selected: Int, modifier: Modifier = Modifier) {
+fun ModeStrip(names: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit = {}) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         names.forEachIndexed { i, name ->
             Text(
                 name.uppercase(), color = if (i == selected) Color.White else Color.White.copy(alpha = 0.55f),
                 fontSize = 15.sp, fontWeight = if (i == selected) FontWeight.Black else FontWeight.Medium, letterSpacing = 1.sp,
-                modifier = Modifier.padding(vertical = 14.dp).vertical(),
+                modifier = Modifier.clickable { onSelect(i) }.padding(vertical = 14.dp).vertical(),
             )
         }
     }

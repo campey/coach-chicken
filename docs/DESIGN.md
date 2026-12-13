@@ -25,7 +25,11 @@ Principles, as they have shown up in decisions so far:
 2. **Getting ready.** The screen turns landscape. The camera shows as a viewfinder pinned to the left with a ghost skeleton of the target
    position (about 20% opacity electric blue), a dashed frame and crosshair while no one is found, and green corner marks on the camera
    frame's edges. Camera-app controls sit in the strip on the right: a red record button to start, flip camera, close, and a mode strip
-   (the exercise). The ghost fades once a plank is seen. Hints speak up when something is wrong (head out of frame, feet out of frame).
+   (the exercise: PLANK, or POSE, tapped to pick). The ghost fades once a plank is seen. Hints speak up when something is wrong (head
+   out of frame, feet out of frame). In POSE the red button starts a minute of free posing: the field comes in and the gold
+   skeleton follows whatever you do, with nothing judged, no goal zone and no plank floor; it ends by itself and nothing is saved or
+   counted for the streak. It is for trying moves out. A debug build adds a DBG button beside LOG that turns the automatic
+   screenshots and camera frames on and off.
 3. **The plank.** Hold a plank for about a second and the timer starts. The camera zooms away and fades, and you are left as a gold
    skeleton in a field, anchored to the ground and moving with the phone's orientation, in the middle of the screen. Only a red timer
    pill and a stop capsule stay on screen. The chicken clucks quietly throughout, loudly every 10 s, and squawks at 60 s. The timer then

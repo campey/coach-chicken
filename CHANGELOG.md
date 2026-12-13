@@ -25,6 +25,10 @@ What changed in each release, newest first. The full text of each release, as it
   the neck. The pose log now also records the face's 3D points.
 - **No more zooming out when a leg is lifted** (issue #26): the 3D camera backed off as far as it goes whenever the body
   overflowed the view in a certain way, which a lifted leg set off; it now backs off only as far as it needs to.
+- **A Pose mode next to Plank**: pick it in the mode strip (tap PLANK or POSE), tap the red button, and the 3D skeleton follows
+  you for a minute with nothing judged: no goal zone, no plank floor, nothing saved and no streak. For trying out moves.
+- **A debug button (DBG)** on the session's start screen in debug builds turns the automatic screenshots and camera frames on and
+  off.
 - **Debug builds save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank), and save both into
   Downloads/Aura Farm beside the pose logs instead of Pictures, out of the gallery.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and

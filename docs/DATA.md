@@ -107,7 +107,7 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 
 | Column | Meaning |
 |---|---|
-| `t_ms`, `phase` | Milliseconds since the camera opened (the on-screen `t=` clock shows the same number, so a screen recording lines up), and `READY` or `PLANKING`. |
+| `t_ms`, `phase` | Milliseconds since the camera opened (the on-screen `t=` clock shows the same number, so a screen recording lines up), and `READY`, `PLANKING`, or `POSING` (a minute in the Pose mode). |
 | `grade` | `NO_BODY`, `NOT_PLANK`, `OK` or `PERFECT`. |
 | `plank_s` | The tracker's filtered plank signal, 0..1. The plank starts above 0.7 and a lapse begins below 0.45. |
 | `aura`, `tgt_off` | The glow; and the hip's distance from the green zone (1 = the zone's edge). |
@@ -127,7 +127,7 @@ whatever replays the log, under the rules it is testing. Logged ones went stale 
 `knee_deg` (later `thigh_flex`), `elbow_drop`, `elbow_off`, `min_vis` and `min_pres`, and no `_p` columns. Readers look columns up
 by name, so both versions replay.
 
-Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's

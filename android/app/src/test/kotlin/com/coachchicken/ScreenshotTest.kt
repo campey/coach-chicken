@@ -263,6 +263,21 @@ class StartSequenceScreenshotTest {
         }
     }
 
+    /** The start screen in the Pose mode (picked in the strip), with a debug build's DBG button on and off; and posing. */
+    @Test fun hudPose() {
+        for ((name, posing, debug) in listOf(Triple("hudPoseReady", false, true), Triple("hudPoseReadyDebugOff", false, false), Triple("hudPosing", true, true))) {
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
+                    PoseOverlay(null, mirror = true, modifier = Modifier.fillMaxSize(), avatar = if (posing) 1f else 0f)
+                    SideHud(
+                        posing, false, statusText(UiState(phase = if (posing) Phase.PLANKING else Phase.READY, cameraOn = true, exercise = "pose"), false), 0f, "0:42",
+                        {}, {}, {}, {}, {}, listOf("Plank", "Pose"), 240.dp, selected = 1, debugOn = debug,
+                    )
+                }
+            }
+        }
+    }
+
     @Test fun sequence() {
         val p = pose()
         for (progress in listOf(0f, 0.08f, 0.2f, 0.3f, 0.38f, 0.5f, 1f)) {

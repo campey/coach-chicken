@@ -179,4 +179,4 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
 }
 
 @Composable
-actual fun rememberDebugScreenshot(): (label: String) -> Unit = remember { { _: String -> } } // not on iOS yet: the Metal view needs its own capture
+actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? = null // not on iOS yet: the Metal view needs its own capture
