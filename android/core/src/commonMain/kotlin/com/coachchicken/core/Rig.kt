@@ -120,10 +120,26 @@ enum class HumanJoint {
 }
 
 /**
- * The furthest the head turns from the chest, degrees, whatever the face reads: a person's neck turns about 70 and nods about 50
- * either way. On the 26.8 build a face reading folded the head chin to chest all plank (11 Dec screenshots).
+ * The furthest the head turns from the chest, degrees, whatever the face reads: a person's neck turns about 70 either way. On the
+ * 26.8 build a face reading folded the head chin to chest all plank (11 Dec screenshots); 50 at first, then 70 when a turn was
+ * read larger ([HEAD_TURN_GAIN]).
  */
-const val HEAD_TURN_LIMIT_DEG = 50.0
+const val HEAD_TURN_LIMIT_DEG = 70.0
+
+/**
+ * How many times over the head's turn about the neck is read: the detector's face points read a turn at a fraction of its size.
+ * On the 13 Dec log (26.9) each look over the left shoulder at the phone read +20 to +29 degrees against -5 face down, while the
+ * picture showed the face square to the camera then (eyes 0.03-0.04 of the picture apart, ears 0.05-0.07) and in profile face
+ * down (0.01, 0.02): a real turn of 70 or more. Nod and tilt are read as they are.
+ */
+const val HEAD_TURN_GAIN = 2.5
+
+/**
+ * How far below the ear line the nose tip lies on a head looking straight ahead, degrees (seen from the side, ears to nose). The
+ * 13 Dec log (26.9) read a relaxed plank's head at a median 10 below in its first 15 s, and anatomy puts it near 15; taken as
+ * level, it drew every relaxed head tucked chin to chest.
+ */
+const val NEUTRAL_NOSE_DROP_DEG = 12.0
 
 /** The joints that only turn the head: the nose and the ears. */
 val FACE_JOINTS: Set<HumanJoint> = setOf(HumanJoint.NOSE, HumanJoint.L_EAR, HumanJoint.R_EAR)
@@ -201,12 +217,34 @@ fun headFromFace(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): 
     val ls = rest[HumanJoint.L_SHOULDER] ?: return null; val rs = rest[HumanJoint.R_SHOULDER] ?: return null
     val hips = rest[HumanJoint.HIPS] ?: return null; val chest = rest[HumanJoint.CHEST] ?: return null
     val restSide = ls - rs
-    val restForward = restSide cross (chest - hips)
+    val restUp = (chest - hips).normalized()
+    // the nose's direction from the ears on a head looking straight ahead: forward, and a little down ([NEUTRAL_NOSE_DROP_DEG])
+    val drop = NEUTRAL_NOSE_DROP_DEG * kotlin.math.PI / 180
+    val restForward = (restSide cross restUp).normalized().let { f -> f * kotlin.math.cos(drop) - restUp * kotlin.math.sin(drop) }
     val side = le - re
     if (side.length < 1e-6 || restForward.length < 1e-9) return null
-    val forward = (nose - Vec3.midpoint(le, re)).perpendicularTo(side.normalized())
+    var forward = (nose - Vec3.midpoint(le, re)).perpendicularTo(side.normalized())
     if (forward.length < 1e-6) return null
-    return Quat.fromToWithTwist(restForward, restSide, forward, side)
+    var ears = side
+    // the turn about the neck read [HEAD_TURN_GAIN] times over: the face's heading round the body's own up (its spine), from the
+    // body's forward, turned on by the rest of the gain, nose and ears together
+    val mls = measured[HumanJoint.L_SHOULDER]; val mrs = measured[HumanJoint.R_SHOULDER]
+    val mlh = measured[HumanJoint.L_HIP]; val mrh = measured[HumanJoint.R_HIP]
+    if (mls != null && mrs != null && mlh != null && mrh != null) {
+        val up = Vec3.midpoint(mls, mrs) - Vec3.midpoint(mlh, mrh)
+        val bodySide = mls - mrs
+        if (up.length > 1e-6 && bodySide.length > 1e-6) {
+            val u = up.normalized()
+            val bodyForward = (bodySide cross u).normalized()
+            val h = forward.perpendicularTo(u)
+            if (h.length > 1e-6) {
+                val yaw = kotlin.math.atan2((bodyForward cross h) dot u, bodyForward dot h)
+                val more = Quat.axisAngle(u, yaw * (HEAD_TURN_GAIN - 1))
+                forward = more.rotate(forward); ears = more.rotate(ears)
+            }
+        }
+    }
+    return Quat.fromToWithTwist(restForward, restSide, forward, ears)
 }
 
 /**

@@ -82,9 +82,13 @@ bundling or installing the app without them fails with a pointer to this page; t
    MediaPipe's landmarks, and the face's points (nose, ears: `FACE_JOINTS`), which no bone runs to.
 2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk gets its twist from the hip and shoulder
    lines; limbs carry their parent's twist. The head is turned as the face is (`headFromFace`): the ear-to-ear line gives its turn
-   and tilt, the nose its nod, against a rest head facing the way the body does. Without the nose and both ears it points along the
-   neck (chest to between the ears) with the shoulders' twist, as it did before; the detector's face points are rough, so big turns
-   show and fine ones may not.
+   and tilt, the nose its nod, against a rest head facing the way the body does with the nose tip 12° below the ear line
+   (`NEUTRAL_NOSE_DROP_DEG`: taken as level, a relaxed head was drawn tucked chin to chest). The detector reads a turn of the head
+   at a fraction of its size (13 Dec log: looks over the shoulder at the phone read +20 to +29°, face down −5°, while the picture
+   showed the face square to the camera, then in profile), so the turn about the spine is read 2.5 times over (`HEAD_TURN_GAIN`);
+   nod and tilt as they are. The head turns at most 70° from the chest (`HEAD_TURN_LIMIT_DEG`), whatever the face reads. Replayed,
+   the looks at the phone draw the head 45-68° round, face down it nods 20-30°. Without the nose and both ears it points along the
+   neck (chest to between the ears) with the shoulders' twist, as it did before.
 3. `BoneMap`: canonical bones to the rig's names (`CC_BASE` for Reallusion CC/AccuRig rigs, as the Stylized Skeleton; the packs
    get their own maps).
 3b. `levelToGravity`: the pose turned about the hips so the phone's gravity is straight down (a propped phone tilts the camera, so

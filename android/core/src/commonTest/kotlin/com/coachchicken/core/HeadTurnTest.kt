@@ -17,27 +17,38 @@ class HeadTurnTest {
         HumanJoint.L_HIP to Vec3(0.10, 0.92, 0.0), HumanJoint.R_HIP to Vec3(-0.10, 0.92, 0.0),
     )
     private val head = rest.getValue(HumanJoint.HEAD)
-    // the face looking straight ahead: the ears either side of the head, the nose in front
+    // the face looking straight ahead: the ears either side of the head, the nose in front and below the ear line (by
+    // [NEUTRAL_NOSE_DROP_DEG], as the detector reads a relaxed head)
+    private val drop = NEUTRAL_NOSE_DROP_DEG * PI / 180
     private fun face(turn: Quat) = mapOf(
         HumanJoint.L_EAR to head + turn.rotate(Vec3(0.07, 0.0, 0.0)),
         HumanJoint.R_EAR to head + turn.rotate(Vec3(-0.07, 0.0, 0.0)),
-        HumanJoint.NOSE to head + turn.rotate(Vec3(0.0, -0.01, 0.10)),
+        HumanJoint.NOSE to head + turn.rotate(Vec3(0.0, -0.10 * kotlin.math.sin(drop), 0.10 * kotlin.math.cos(drop))),
     )
 
     private fun headDelta(turn: Quat) = retarget(rest, rest + face(turn)).getValue(HumanBone.HEAD)
 
-    @Test fun lookingAheadTheHeadIsAtRest() = assertTrue(headDelta(Quat.IDENTITY).angleTo(Quat.IDENTITY) < 0.1, "${headDelta(Quat.IDENTITY)}")
+    /**
+     * The nose tip sits below the ear line, so a relaxed head is not a nod: on the 26.9 build (13 Dec log) reading the nose level
+     * with the ears drew a relaxed plank's head tucked chin to chest.
+     */
+    @Test fun lookingAheadTheHeadIsAtRest() = assertTrue(headDelta(Quat.IDENTITY).angleTo(Quat.IDENTITY) < 1e-6, "${headDelta(Quat.IDENTITY)}")
 
-    @Test fun theHeadTurnsTiltsAndNodsWithTheFace() {
+    @Test fun theHeadTiltsAndNodsWithTheFace() {
         for (q in listOf(
-            Quat.axisAngle(Vec3(0.0, 1.0, 0.0), 40 * PI / 180), // turned to its left
-            Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 20 * PI / 180), // tilted
+            Quat.axisAngle(Vec3(0.0, -kotlin.math.sin(drop), kotlin.math.cos(drop)), 20 * PI / 180), // tilted, about the face's own forward line
             Quat.axisAngle(Vec3(1.0, 0.0, 0.0), 30 * PI / 180), // nodding down
-        )) {
-            val d = headDelta(q)
-            val rest0 = headDelta(Quat.IDENTITY)
-            assertEquals(0.0, (d * rest0.conjugate()).angleTo(q), 0.02, "the head follows the face: $q")
-        }
+        )) assertEquals(0.0, headDelta(q).angleTo(q), 0.02, "the head follows the face: $q")
+    }
+
+    /**
+     * The detector's face points read a turn of the head at a fraction of its size: on the 13 Dec log (26.9), each look over the
+     * left shoulder at the phone (the face square to the camera in the picture) read +20 to +29 degrees, against -5 face down, for
+     * a real turn of 70 or more. So the turn about the neck is read [HEAD_TURN_GAIN] times over.
+     */
+    @Test fun aTurnIsReadLarger() {
+        val d = headDelta(Quat.axisAngle(Vec3(0.0, 1.0, 0.0), 20 * PI / 180)) // turned 20 to its left, as the detector reads it
+        assertEquals(0.0, d.angleTo(Quat.axisAngle(Vec3(0.0, 1.0, 0.0), HEAD_TURN_GAIN * 20 * PI / 180)), 0.02, "turned ${d.angleTo(Quat.IDENTITY) * 180 / PI}")
     }
 
     /**
