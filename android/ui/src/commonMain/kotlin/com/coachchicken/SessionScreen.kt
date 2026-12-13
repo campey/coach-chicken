@@ -116,7 +116,12 @@ fun SessionScreen(
         if (state.debugCapture) debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot?.invoke("${state.exercise}-${it}s") }
         shotsUpTo[0] = state.elapsedMs
     }
-    // ...and the moment a plank pauses (the form lost for the grace), to see what the grading saw
+    // ...and the moment a plank is warned (the form lost for a second: most lapses end there, recovered) and the moment it pauses
+    // (lost for the grace), to see what the grading saw
+    val warned = state.phase == Phase.PLANKING && state.pose?.endsInMs != null
+    LaunchedEffect(warned) {
+        if (warned && state.debugCapture) debugShot?.invoke("${state.exercise}-warn-${state.elapsedMs / 1000}s")
+    }
     val paused = state.phase == Phase.PLANKING && state.pose?.resumeInMs != null
     LaunchedEffect(paused) {
         if (paused && state.debugCapture) debugShot?.invoke("${state.exercise}-pause-${state.elapsedMs / 1000}s")

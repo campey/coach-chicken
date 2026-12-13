@@ -29,8 +29,8 @@ What changed in each release, newest first. The full text of each release, as it
   you for a minute with nothing judged: no goal zone, no plank floor, nothing saved and no streak. For trying out moves.
 - **A debug button (DBG)** on the session's start screen in debug builds turns the automatic screenshots and camera frames on and
   off.
-- **Debug builds save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moment a plank
-  pauses), and save both into
+- **Debug builds save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moments a plank
+  is warned and pauses), and save both into
   Downloads/Aura Farm beside the pose logs instead of Pictures, out of the gallery.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
   what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
