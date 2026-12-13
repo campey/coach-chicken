@@ -104,22 +104,45 @@ actual fun rememberDebugScreenshot(): (label: String) -> Unit {
                 // PixelCopy reads what the screen shows, the 3D TextureView included (drawing the view tree wouldn't)
                 val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
                 android.view.PixelCopy.request(window, bitmap, { result ->
-                    if (result == android.view.PixelCopy.SUCCESS) Thread { saveDebugShot(context, bitmap, label) }.start()
+                    if (result == android.view.PixelCopy.SUCCESS) Thread { saveDebugImage(context, bitmap, "aura-farm-$label-screen") }.start()
                 }, android.os.Handler(android.os.Looper.getMainLooper()))
+                DebugCamera.request(context, label) // and what the camera saw at the same moment
             }
         }
     }
 }
 
-/** Into Pictures/Aura Farm debug, through MediaStore (no permission needed from Android 10), so it shows in the gallery. */
-private fun saveDebugShot(context: Context, bitmap: Bitmap, label: String) {
+/**
+ * A debug image into Downloads/Aura Farm beside the pose logs, through MediaStore (no permission needed from Android 10): PNG,
+ * or JPEG when [jpeg] (a camera frame). Downloads, not Pictures: four of each per plank filled the owner's gallery.
+ */
+fun saveDebugImage(context: Context, bitmap: Bitmap, name: String, jpeg: Boolean = false) {
+    if (android.os.Build.VERSION.SDK_INT < 29) return
     runCatching {
         val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "aura-farm-$label-${System.currentTimeMillis()}.png")
-            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aura Farm debug")
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "$name-${System.currentTimeMillis()}.${if (jpeg) "jpg" else "png"}")
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, if (jpeg) "image/jpeg" else "image/png")
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Aura Farm")
         }
-        val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
-        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }.onFailure { android.util.Log.w("AuraFarm", "debug screenshot not saved", it) }
+        val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, if (jpeg) 90 else 100, it) }
+    }.onFailure { android.util.Log.w("AuraFarm", "debug image not saved", it) }
+}
+
+/**
+ * The camera's own frame at each debug screenshot (debug builds only): the screen grab asks ([request]) and the camera's analyser
+ * saves its next frame ([take]), upright and as the camera saw it (not mirrored), so the person can be compared with the skeleton.
+ * It is a photo of the player: it stays on the phone, beside the screenshots.
+ */
+object DebugCamera {
+    private val pending = java.util.concurrent.atomic.AtomicReference<Pair<Context, String>?>(null)
+
+    fun request(context: Context, label: String) { pending.set(context.applicationContext to label) }
+
+    /** Called with each upright camera frame; saves it if a debug screenshot asked for it. */
+    fun take(frame: Bitmap) {
+        val (context, label) = pending.getAndSet(null) ?: return
+        val copy = frame.copy(Bitmap.Config.ARGB_8888, false) ?: return
+        Thread { saveDebugImage(context, copy, "aura-farm-$label-camera", jpeg = true) }.start()
+    }
 }

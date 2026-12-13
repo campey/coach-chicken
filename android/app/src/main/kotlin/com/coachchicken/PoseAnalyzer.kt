@@ -47,6 +47,7 @@ class PoseAnalyzer(
             val upright = if (rotation == 0) raw else
                 Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
 
+            DebugCamera.take(upright) // only when a debug screenshot asked for it
             val result = lm.detectForVideo(BitmapImageBuilder(upright).build(), ts)
             val world = result.worldLandmarks().firstOrNull() // 3D, metres, for the rigged character
             val points = result.landmarks().firstOrNull()?.mapIndexed { i, it ->
