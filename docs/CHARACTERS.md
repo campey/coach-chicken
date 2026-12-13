@@ -88,7 +88,11 @@ bundling or installing the app without them fails with a pointer to this page; t
    showed the face square to the camera, then in profile), so the turn about the spine is read 2.5 times over (`HEAD_TURN_GAIN`);
    nod and tilt as they are. The head turns at most 70° from the chest (`HEAD_TURN_LIMIT_DEG`), whatever the face reads. Replayed,
    the looks at the phone draw the head 45-68° round, face down it nods 20-30°. Without the nose and both ears it points along the
-   neck (chest to between the ears) with the shoulders' twist, as it did before.
+   neck (chest to between the ears) with the shoulders' twist, as it did before. The neck itself (`CC_Base_NeckTwist01`, an
+   optional bone: rigs without one still load) points from the chest to between the ears: undriven, the Stylized Skeleton's rest
+   neck leans about 40-55° forward, which in a plank points at the floor, so the skull hung by the fists while the player's head was
+   up level with the shoulders (13 Dec camera frames). Replaying that log, driving it brought the skull's base from 37° off the
+   measured head's direction to 17°, and from 10 cm below it to 5 (the ears sit a little above the skull's base).
 3. `BoneMap`: canonical bones to the rig's names (`CC_BASE` for Reallusion CC/AccuRig rigs, as the Stylized Skeleton; the packs
    get their own maps).
 3b. `levelToGravity`: the pose turned about the hips so the phone's gravity is straight down (a propped phone tilts the camera, so

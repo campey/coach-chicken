@@ -326,7 +326,11 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
             val o = bq.conjugate().rotate(r - bp)
             out[joint] = Vec3(w[0] * o.x + w[4] * o.y + w[8] * o.z + w[12], w[1] * o.x + w[5] * o.y + w[9] * o.z + w[13], w[2] * o.x + w[6] * o.y + w[10] * o.z + w[14])
         }
-        for (b in HumanBone.entries) map.names[b]?.let { carry(it, b.from) }
+        for (b in HumanBone.entries) {
+            // the head starts where the neck does (the chest): the neck carries that, as the head turns on its own with the face
+            if (b == HumanBone.HEAD && HumanBone.NECK in map.names) continue
+            map.names[b]?.let { carry(it, b.from) }
+        }
         map.names[HumanBone.HEAD]?.let { carry(it, HumanJoint.HEAD) } // the head's end, which no node starts at
         for (b in bones) {
             val m = Regex("_([LR])_(Hand|ToeBase)$").find(b.name) ?: continue
@@ -386,9 +390,10 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
             val missingJoints = HumanJoint.entries.filter { it !in rest && it !in FACE_JOINTS }
             require(missingJoints.isEmpty()) { "the rig has no rest position for $missingJoints" }
             val names = bones.map { it.name }.toSet()
-            val missingBones = map.names.values.filter { it !in names }
+            val missingBones = map.names.filter { (b, n) -> n !in names && b !in map.optional }.values
             require(missingBones.isEmpty()) { "the rig has none of the bones $missingBones" }
-            return CharacterRig(bones, rest, map)
+            // an optional bone the rig lacks is left out of the map: nothing drives or reads it
+            return CharacterRig(bones, rest, BoneMap(map.names.filter { (_, n) -> n in names }, map.optional))
         }
     }
 }

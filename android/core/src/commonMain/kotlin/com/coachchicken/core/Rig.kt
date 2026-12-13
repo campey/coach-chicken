@@ -158,7 +158,10 @@ enum class HumanBone(
 ) {
     HIPS(null, HumanJoint.HIPS, HumanJoint.CHEST, HumanJoint.R_HIP, HumanJoint.L_HIP),
     CHEST(HIPS, HumanJoint.HIPS, HumanJoint.CHEST, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
-    HEAD(CHEST, HumanJoint.CHEST, HumanJoint.HEAD, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
+    /** Chest to the head (between the ears): carries the head to where it is. Its rig bone is optional ([BoneMap.optional]). */
+    NECK(CHEST, HumanJoint.CHEST, HumanJoint.HEAD, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
+    /** The skull, turned as the face is ([headFromFace]); without the face, along the neck. */
+    HEAD(NECK, HumanJoint.CHEST, HumanJoint.HEAD, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
     L_UPPER_ARM(CHEST, HumanJoint.L_SHOULDER, HumanJoint.L_ELBOW),
     L_FOREARM(L_UPPER_ARM, HumanJoint.L_ELBOW, HumanJoint.L_WRIST),
     R_UPPER_ARM(CHEST, HumanJoint.R_SHOULDER, HumanJoint.R_ELBOW),
@@ -325,7 +328,11 @@ fun poseSkeleton(bones: List<RigBone>, deltas: Map<String, Quat>): Map<String, Q
 }
 
 /** Which bone of a particular rig each [HumanBone] drives. */
-class BoneMap(val names: Map<HumanBone, String>) {
+class BoneMap(
+    val names: Map<HumanBone, String>,
+    /** Bones a rig of this kind may lack: it still loads, and they are left at rest (they follow their parent). */
+    val optional: Set<HumanBone> = emptySet(),
+) {
     fun deltasByName(deltas: Map<HumanBone, Quat>): Map<String, Quat> =
         deltas.mapNotNull { (bone, q) -> names[bone]?.let { it to q } }.toMap()
 
@@ -338,6 +345,8 @@ class BoneMap(val names: Map<HumanBone, String>) {
             mapOf(
                 HumanBone.HIPS to "CC_Base_Hip",
                 HumanBone.CHEST to "CC_Base_Spine02",
+                // the neck: undriven, the Stylized Skeleton's rest neck leans 40 degrees forward, which in a plank points at the floor
+                HumanBone.NECK to "CC_Base_NeckTwist01",
                 HumanBone.HEAD to "CC_Base_Head",
                 HumanBone.L_UPPER_ARM to "CC_Base_L_Upperarm",
                 HumanBone.L_FOREARM to "CC_Base_L_Forearm",
@@ -350,6 +359,7 @@ class BoneMap(val names: Map<HumanBone, String>) {
                 HumanBone.R_CALF to "CC_Base_R_Calf",
                 HumanBone.R_FOOT to "CC_Base_R_Foot",
             ),
+            optional = setOf(HumanBone.NECK),
         )
     }
 }

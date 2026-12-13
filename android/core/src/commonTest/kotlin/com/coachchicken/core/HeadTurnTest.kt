@@ -61,6 +61,21 @@ class HeadTurnTest {
         assertTrue(off <= HEAD_TURN_LIMIT_DEG * PI / 180 + 1e-6, "head ${off * 180 / PI} degrees from the chest")
     }
 
+    /**
+     * The neck carries the head to where the ears are (chest to between them): undriven, the character's neck kept its rest lean
+     * (40 degrees forward on the Stylized Skeleton), which in a plank points at the floor, so the skull hung by the fists while the
+     * player's head was up level with the shoulders (13 Dec camera frames).
+     */
+    @Test fun theNeckPointsFromTheChestToTheHead() {
+        val up = rest + (HumanJoint.HEAD to Vec3(0.0, 1.62, 0.12)) // the head stretched forward
+        val d = retarget(rest, up).getValue(HumanBone.NECK)
+        val chest = rest.getValue(HumanJoint.CHEST)
+        val dir = d.rotate(head - chest).normalized()
+        assertTrue((dir - (up.getValue(HumanJoint.HEAD) - chest).normalized()).length < 1e-6)
+        assertEquals("CC_Base_NeckTwist01", BoneMap.CC_BASE.names[HumanBone.NECK])
+        assertTrue(HumanBone.NECK in BoneMap.CC_BASE.optional) // rigs without a neck bone still load
+    }
+
     @Test fun withoutTheFaceTheHeadFollowsTheNeckAsBefore() {
         val bent = rest + (HumanJoint.HEAD to Vec3(0.0, 1.58, 0.10))
         val d = retarget(rest, bent).getValue(HumanBone.HEAD)
