@@ -92,9 +92,9 @@ searched in part. (It was a share sheet first, but that only reaches the Claude 
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
-# Aura Farm pose log v2. Rows: t_ms,phase,grade,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
+# Aura Farm pose log v2. Rows: t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
 # camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
-11720,READY,PERFECT,0.17,0.02,0.35,1.333,0.209,0.452,0.909,0.584,...
+11720,READY,PERFECT,forearm,0.17,0.02,0.35,1.333,0.209,0.452,0.909,0.584,...
 # 13469 PLANK_START
 # 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
 ```
@@ -109,6 +109,7 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 |---|---|
 | `t_ms`, `phase` | Milliseconds since the camera opened (the on-screen `t=` clock shows the same number, so a screen recording lines up), and `READY`, `PLANKING`, or `POSING` (a minute in the Pose mode). |
 | `grade` | `NO_BODY`, `NOT_PLANK`, `OK` or `PERFECT`. |
+| `type` | The plank's type when the frame is one (`OK` or `PERFECT`): `forearm`, `high`, `knee` or `high-knee` (DESIGN.md, plank types); empty otherwise. Added after 0.8.0-26.17. |
 | `plank_s` | The tracker's filtered plank signal, 0..1. The plank starts above 0.7 and a lapse begins below 0.45. |
 | `aura`, `tgt_off` | The glow; and the hip's distance from the green zone (1 = the zone's edge). |
 | `aspect` | The picture's aspect ratio (width / height). |

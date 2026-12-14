@@ -99,6 +99,47 @@ data class PlankTolerances(
     // day, it also cut a real plank's start, and flipped near the limit while kneeling.
 )
 
+/**
+ * Which plank it is: all are planks (the owner, 14 Dec), told apart in the picture by the arms (straight: on the hands) and the knees
+ * (on the floor). [id] is what the pose log writes.
+ */
+enum class PlankType(val id: String) { FOREARM("forearm"), HIGH("high"), KNEE("knee"), HIGH_KNEE("high-knee") }
+
+/**
+ * The elbow's bend (shoulder-elbow-wrist in the picture) from which the arms are straight: a high plank. On the 14 Dec demonstration
+ * the forearm plank read 74-86 degrees, the high plank 152-167.
+ */
+const val HIGH_PLANK_ELBOW_DEG = 120.0
+
+/**
+ * The knee clearance ([PlankMetrics.kneeClearance]) under which the knees are down: a knee plank. Kneeling read 0.03-0.13 of the
+ * torso (14 Dec, both runs), full planks 0.15 and up (forearm 0.15-0.30, high 0.21-0.46, and the earlier landscape runs').
+ */
+const val KNEES_DOWN_CLEARANCE = 0.14
+
+/**
+ * ...and the knee bent more than this (hip-knee-ankle in the picture, degrees, 180 = straight): with the hips dropped in a full plank
+ * the knees come near the floor too, but the legs stay straight. Kneeling read a median 136-141 (9 in 10 frames under 143-151; 14
+ * Dec, both runs); hip drops 150-171 (7, 8 and 13 Dec).
+ */
+const val KNEE_BENT_DEG = 150.0
+
+/** Knees on the floor: near it in the picture and bent ([KNEES_DOWN_CLEARANCE], [KNEE_BENT_DEG]). */
+fun kneesDown(kneeClearance: Double?, kneeAngleDeg: Double?): Boolean =
+    kneeClearance != null && kneeClearance < KNEES_DOWN_CLEARANCE && kneeAngleDeg != null && kneeAngleDeg < KNEE_BENT_DEG
+
+/** The plank's type from its [PlankMetrics]: straight arms make it high, knees down a knee plank. */
+fun plankType(m: PlankMetrics): PlankType {
+    val hands = (m.elbowAngleDeg ?: 0.0) >= HIGH_PLANK_ELBOW_DEG
+    val knees = kneesDown(m.kneeClearance, m.kneeAngleDeg)
+    return when {
+        hands && knees -> PlankType.HIGH_KNEE
+        hands -> PlankType.HIGH
+        knees -> PlankType.KNEE
+        else -> PlankType.FOREARM
+    }
+}
+
 /** The numbers [gradePlank] decides on, so they can be logged and the thresholds tuned. */
 data class PlankMetrics(
     /** 'L' or 'R': the side of the body the camera sees best. */
@@ -141,6 +182,10 @@ data class PlankMetrics(
      * elbows, wrists and toes seen well enough. Near 0 on the knees; 0.15-0.3 in a plank. Null without a knee or a floor point.
      */
     val kneeClearance: Double? = null,
+    /** The elbow's bend in the picture, shoulder-elbow-wrist, degrees (180 = straight), on the judged side; null without a wrist. */
+    val elbowAngleDeg: Double? = null,
+    /** The knee's bend in the picture, hip-knee-ankle, degrees (180 = straight), on the judged side; null without knee and ankle. */
+    val kneeAngleDeg: Double? = null,
 )
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
@@ -201,10 +246,20 @@ fun plankMetrics(
     offFrameMargin: Float = 0.4f,
     body: LevelledBody? = null,
 ): PlankMetrics? {
-    val j = pickJoints(landmarks, minVisibility, offFrameMinVisibility, offFrameMargin) ?: return null
-    val s = j.shoulder; val e = j.elbow; val h = j.hip; val lowerPoint = j.lower
+    val picked = pickJoints(landmarks, minVisibility, offFrameMinVisibility, offFrameMargin) ?: return null
     fun px(l: Landmark) = l.x * aspect
-    val torso = hypot((px(s) - px(h)).toDouble(), (s.y - h.y).toDouble())
+    val torso = hypot((px(picked.shoulder) - px(picked.hip)).toDouble(), (picked.shoulder.y - picked.hip.y).toDouble())
+    val kneeClear = kneeClearance(landmarks, aspect, torso, minVisibility, offFrameMinVisibility, offFrameMargin)
+    val ankle = landmarks[if (picked.left) PoseIdx.L_ANKLE else PoseIdx.R_ANKLE]
+        .takeIf { (it.visibility >= minVisibility && it.inFrame()) || (it.visibility >= offFrameMinVisibility && it.within(offFrameMargin)) }
+    val kneeAngle = picked.knee?.let { k -> ankle?.let { a -> angleAt(px(k), k.y, px(picked.hip), picked.hip.y, px(a), a.y) } }
+    // knees down (a knee plank): the body line runs to the knee, its contact. To the lifted ankle the hips read sagging: 45 frames of
+    // the 14 Dec knee plank were NOT_PLANK for "extension" while the camera frames showed a straight line from shoulder to knee
+    val j = if (kneesDown(kneeClear, kneeAngle) && picked.knee != null) {
+        PlankJoints(picked.left, picked.shoulder, picked.elbow, picked.hip, 'K', picked.knee, picked.knee)
+    } else picked
+    val s = j.shoulder; val e = j.elbow; val h = j.hip; val lowerPoint = j.lower
+    val wrist = landmarks[if (j.left) PoseIdx.L_WRIST else PoseIdx.R_WRIST].takeIf { it.visibility >= minVisibility }
     val bodyAngle = atan2(abs(lowerPoint.y - s.y).toDouble(), abs(px(lowerPoint) - px(s)).toDouble()) * RAD_TO_DEG
     // the bend at the hip towards [end], from straight: flexion (the hip above the shoulder-to-end line; the picture's y points
     // down) positive, extension negative
@@ -225,7 +280,9 @@ fun plankMetrics(
         thighFlexionDeg = j.knee?.let { flexion(it) },
         minPresence = minOf(s.presence, e.presence, h.presence, if (j.lowerCode == 'H') 1f else lowerPoint.presence),
         hipHeight = body?.heightShare(HumanJoint.HIPS, of = HumanJoint.CHEST),
-        kneeClearance = kneeClearance(landmarks, aspect, torso, minVisibility, offFrameMinVisibility, offFrameMargin),
+        kneeClearance = kneeClear,
+        elbowAngleDeg = wrist?.let { angleAt(px(e), e.y, px(s), s.y, px(it), it.y) },
+        kneeAngleDeg = kneeAngle,
     )
 }
 

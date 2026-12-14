@@ -25,7 +25,7 @@ class PoseLogTest {
         val log = PoseLog()
         log.addFrame(1234, "RUNNING", pose(), 1f, PlankGrade.PERFECT)
         val row = rows(log).single()
-        assertTrue(row.startsWith("1234,RUNNING,PERFECT,0.00,0.00,,1.000,0.000,0.000,0.250,0.500,"), row) // then nose, left shoulder x,y
+        assertTrue(row.startsWith("1234,RUNNING,PERFECT,,0.00,0.00,,1.000,0.000,0.000,0.250,0.500,"), row) // then nose, left shoulder x,y
     }
 
     /** Raw input and decisions only: measures worked out from the joints go stale when a rule changes, so a replay works them out. */
@@ -36,6 +36,14 @@ class PoseLogTest {
         }
     }
 
+    /** The plank's type is a decision, like the grade: written next to it when the frame is a plank. */
+    @Test fun thePlanksTypeFollowsTheGrade() {
+        val log = PoseLog()
+        log.addFrame(0, "PLANKING", pose(), 1f, PlankGrade.PERFECT, type = PlankType.KNEE)
+        assertTrue(rows(log).single().startsWith("0,PLANKING,PERFECT,knee,"), rows(log).single())
+        assertEquals(3, log.render().lines().first { it.startsWith("t_ms,") }.split(',').indexOf("type"))
+    }
+
     @Test fun theFormatVersionIsInTheFirstLine() {
         assertTrue(PoseLog().render().lines().first().startsWith("# Aura Farm pose log v${PoseLog.VERSION}. Rows: t_ms,"))
         assertEquals(2, PoseLog.VERSION)
@@ -44,13 +52,13 @@ class PoseLogTest {
     @Test fun filterAndAuraAreLogged() {
         val log = PoseLog()
         log.addFrame(500, "PLANKING", pose(), 1f, PlankGrade.OK, smoothed = 0.83f, aura = 0.4f)
-        assertTrue(rows(log).single().startsWith("500,PLANKING,OK,0.83,0.40,,1.000,"), rows(log).single())
+        assertTrue(rows(log).single().startsWith("500,PLANKING,OK,,0.83,0.40,,1.000,"), rows(log).single())
     }
 
     @Test fun targetOffsetIsLogged() {
         val log = PoseLog()
         log.addFrame(500, "PLANKING", pose(), 1f, PlankGrade.OK, targetOffset = 0.42f)
-        assertTrue(rows(log).single().startsWith("500,PLANKING,OK,0.00,0.00,0.42,1.000,"), rows(log).single())
+        assertTrue(rows(log).single().startsWith("500,PLANKING,OK,,0.00,0.00,0.42,1.000,"), rows(log).single())
     }
 
     @Test fun eachJointsPresenceComesLast() {
@@ -99,7 +107,7 @@ class PoseLogTest {
         val row = rows(log).single()
         val header = log.render().lines().first { it.startsWith("t_ms,") }
         assertEquals(header.split(',').size, row.split(',').size)
-        assertTrue(row.startsWith("0,IDLE,NO_BODY,0.00,0.00,,0.750,"), row)
+        assertTrue(row.startsWith("0,IDLE,NO_BODY,,0.00,0.00,,0.750,"), row)
     }
 
     @Test fun eventsAreInterleavedAsComments() {

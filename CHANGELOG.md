@@ -8,7 +8,7 @@ What changed in each release, newest first. The full text of each release, as it
 
 ### Changed
 - **Hips on the floor no longer count** (issue #26): the hips may extend (sag) at most 16° from straight (15° for a perfect
-  plank). Flexion (a pike) stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank still counts when the lifted shins aren't in view.
+  plank). Flexion (a pike) stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank counts too (see plank types).
 - **The hips must stay up off the floor** (issue #26): once the hold starts, the body is also measured in 3D, the right way up
   from the phone's gravity, and hips lower than 0.62 of the shoulders' height end the plank. It catches shallow drops the angle
   lets through and works with the legs out of the picture.
@@ -31,6 +31,9 @@ What changed in each release, newest first. The full text of each release, as it
 - **Debug builds save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moments a plank
   is warned and pauses), and save both into
   Downloads/Aura Farm beside the pose logs instead of Pictures, out of the gallery.
+- **Plank types** (issue #26): forearm, high (arms straight) and knee planks are all planks, told apart from the picture and
+  written to the pose log's new `type` column. A knee plank's body line now runs to the knee, so lifted shins no longer read as
+  sagging hips.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
   what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
   `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule

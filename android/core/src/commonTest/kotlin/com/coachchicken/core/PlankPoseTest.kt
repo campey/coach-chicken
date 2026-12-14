@@ -291,11 +291,12 @@ class AllFoursTest {
     @Test fun allFoursWithoutTheAnkleIsNotAPlank() =
         assertEquals(PoseReading.NOT_PLANK, readPlank(poseWithKnee(0.30f to 0.50f, 0.30f to 0.64f, 0.60f to 0.50f, 0.60f to 0.76f, null)))
 
-    @Test fun aKneePlankCountsWhenTheShinsAreNotSeen() {
+    @Test fun aKneePlankCountsWithItsShinsInViewOrNot() {
         // knees down, the shoulder, hip and knee in one line: a knee plank is a plank (the owner, 14 Dec). With the lifted shins in
-        // view the line runs to the ankle in the air and the hips sit well below it, which the extension limit reads as hips dropped
+        // view the line used to run to the ankle in the air, where the hips read dropped; with the knees down it runs to the knee
         val kneePlank = poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, 0.78f to 0.52f)
-        assertEquals(PoseReading.NOT_PLANK, readPlank(kneePlank))
+        assertEquals(PoseReading.PLANK, readPlank(kneePlank))
+        assertEquals(PlankType.KNEE, plankType(plankMetrics(kneePlank)!!))
         assertEquals(PoseReading.PLANK, readPlank(poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, null)))
     }
 

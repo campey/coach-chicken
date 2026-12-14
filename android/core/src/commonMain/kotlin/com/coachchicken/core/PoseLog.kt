@@ -34,6 +34,8 @@ class PoseLog(
         smoothed: Float = 0f,
         aura: Float = 0f,
         targetOffset: Float? = null,
+        /** The plank's type when it is one (forearm, high, knee, high-knee: [PlankType]), else null (written empty). */
+        type: PlankType? = null,
     ) {
         if (lastFrameMs != Long.MIN_VALUE && tMs - lastFrameMs < minIntervalMs) return
         lastFrameMs = tMs
@@ -51,7 +53,7 @@ class PoseLog(
         }
         val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
         val pres = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.presence.toDouble(), 2) } ?: "" }
-        push("$tMs,$phase,$grade,${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres")
+        push("$tMs,$phase,$grade,${type?.id ?: ""},${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres")
     }
 
     fun render(): String = buildString {
@@ -92,7 +94,7 @@ class PoseLog(
         private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX, 0, 2, 5, 9, 10)
         private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot",
             "nose", "leye", "reye", "lmou", "rmou")
-        private val HEADER = "t_ms,phase,grade,plank_s,aura,tgt_off,aspect," +
+        private val HEADER = "t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect," +
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
             WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
             (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" } + "," +
