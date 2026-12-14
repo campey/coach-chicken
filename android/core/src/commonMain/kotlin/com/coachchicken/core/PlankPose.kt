@@ -93,6 +93,14 @@ data class PlankTolerances(
     // where the angle is measured to the hip itself and can't see one. Its one cost there: a single frame (8 Dec 54.3 s) while
     // shifting, where the app warned anyway.
     val okHipHeight: Double = 0.62,
+    // The lower knee's height above the floor in the picture (the lowest of the elbows, wrists and toes), as a share of the torso's
+    // length ([PlankMetrics.kneeClearance]); lower is kneeling, not a plank. Knee planks counted until the owner asked otherwise
+    // (14 Dec, issue #26): with the hips in line nothing else tells them apart (the thigh carries on from the torso; the detector's
+    // 3D knees didn't come down to the floor). That run read 0.05-0.13 kneeling (80% under 0.10) and 0.15-0.32 planking; the 7, 8,
+    // 9 and 13 Dec planks fell under 0.10 in at most 0.3% of frames, but for the last 1-2 s of one (9 Dec, 71-78 s) and the first
+    // 2 s of another (13 Dec, 44-46 s), perhaps kneeling. 0.10 also caught the last 1-2 s of a 9 Dec plank (71-78 s, 0.09-0.10),
+    // so 0.09 (72% of the kneeling frames). Under trial: to be tuned on a recording that switches plank / knees / plank on cue.
+    val okKneeClearance: Double = 0.09,
 )
 
 /** The numbers [gradePlank] decides on, so they can be logged and the thresholds tuned. */
@@ -132,6 +140,11 @@ data class PlankMetrics(
      * 3D points.
      */
     val hipHeight: Double? = null,
+    /**
+     * The lower knee's height above the floor in the picture, as a share of the torso's length: the floor is the lowest of the
+     * elbows, wrists and toes seen well enough. Near 0 on the knees; 0.15-0.3 in a plank. Null without a knee or a floor point.
+     */
+    val kneeClearance: Double? = null,
 )
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
@@ -216,7 +229,26 @@ fun plankMetrics(
         thighFlexionDeg = j.knee?.let { flexion(it) },
         minPresence = minOf(s.presence, e.presence, h.presence, if (j.lowerCode == 'H') 1f else lowerPoint.presence),
         hipHeight = body?.heightShare(HumanJoint.HIPS, of = HumanJoint.CHEST),
+        kneeClearance = kneeClearance(landmarks, aspect, torso, minVisibility, offFrameMinVisibility, offFrameMargin),
     )
+}
+
+/**
+ * [PlankMetrics.kneeClearance]: the lower usable knee's height over the lowest usable elbow, wrist or toe, over [torso]. Landscape
+ * pictures only (every session is filmed in landscape since the camera session turns the screen): perspective lowers whatever is
+ * nearer the camera, and a portrait run filmed from the feet (0.5.17) had a plank's knee below its elbows. Measured from the toes
+ * alone, or from a line through forearm and toe, it was worse on the 8 and 9 Dec runs (the feet far from a phone by the head
+ * read higher); from the lowest point it held on every landscape run.
+ */
+private fun kneeClearance(
+    landmarks: List<Landmark>, aspect: Float, torso: Double, minVisibility: Float, offFrameMinVisibility: Float, offFrameMargin: Float,
+): Double? {
+    if (torso < 1e-6 || aspect < 1f) return null
+    fun usable(l: Landmark) = (l.visibility >= minVisibility && l.inFrame()) || (l.visibility >= offFrameMinVisibility && l.within(offFrameMargin))
+    val knee = listOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE).map { landmarks[it] }.filter(::usable).maxOfOrNull { it.y } ?: return null
+    val floor = listOf(PoseIdx.L_ELBOW, PoseIdx.R_ELBOW, PoseIdx.L_WRIST, PoseIdx.R_WRIST, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        .map { landmarks[it] }.filter(::usable).maxOfOrNull { it.y } ?: return null
+    return (floor - knee) / torso
 }
 
 /**
@@ -230,7 +262,8 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
         (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.okThighFlexionDeg) &&
         m.elbowDropRatio >= tol.okElbowDrop &&
         m.elbowOffsetRatio <= tol.okElbowOffset &&
-        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight)
+        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight) &&
+        (m.kneeClearance == null || m.kneeClearance >= tol.okKneeClearance)
     if (!ok) return PlankGrade.NOT_PLANK
     val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&
         -m.hipFlexionDeg <= tol.perfectExtensionDeg &&

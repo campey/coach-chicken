@@ -291,13 +291,12 @@ class AllFoursTest {
     @Test fun allFoursWithoutTheAnkleIsNotAPlank() =
         assertEquals(PoseReading.NOT_PLANK, readPlank(poseWithKnee(0.30f to 0.50f, 0.30f to 0.64f, 0.60f to 0.50f, 0.60f to 0.76f, null)))
 
-    @Test fun aKneePlankCountsWhenTheShinsAreNotSeen() {
-        // knees down, the shoulder, hip and knee in one line. With the lifted shins in view the line runs to the ankle in the
-        // air, and the hips sit well below it: since the extension limit (issue #26) that reads as hips dropped, so a knee plank only
-        // counts when the ankle isn't seen (an open question in issue #26)
+    @Test fun aKneePlankIsNotAPlank() {
+        // knees down, the shoulder, hip and knee in one line: the knee is on the floor, level with the elbows (issue #26: knee planks
+        // counted until 14 Dec; the owner asked for them not to). With the lifted shins in view or not
         val kneePlank = poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, 0.78f to 0.52f)
         assertEquals(PoseReading.NOT_PLANK, readPlank(kneePlank))
-        assertEquals(PoseReading.PLANK, readPlank(poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, null)))
+        assertEquals(PoseReading.NOT_PLANK, readPlank(poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, null)))
     }
 
     @Test fun aFullPlankWithAKneeOnTheLineStillCounts() {
@@ -385,5 +384,53 @@ class HipsOnTheFloorTest {
     @Test fun hipsOnTheFloorAreNotAPlank() = hipsDown.forEach {
         assertTrue(plankMetrics(it, aspect)!!.hipFlexionDeg < -16.0) // more than 16 of extension
         assertEquals(PlankGrade.NOT_PLANK, gradePlank(it, aspect))
+    }
+}
+
+/**
+ * Knees on the floor, hips in line (14 Dec log, 0.8.0-26.16): the thigh carries on from the torso, so only where the knee is
+ * gives it away. In the picture the lower knee comes down to the floor (the lowest of the elbows, wrists and toes): kneeling read
+ * 0.05-0.13 of the torso's length above it, planks 0.15-0.32 that run. Each joint: picture x y visibility.
+ */
+class KneesDownTest {
+    private val aspect = 4f / 3f
+    private val index = mapOf(
+        "lsho" to PoseIdx.L_SHOULDER, "rsho" to PoseIdx.R_SHOULDER, "lelb" to PoseIdx.L_ELBOW, "relb" to PoseIdx.R_ELBOW,
+        "lwri" to PoseIdx.L_WRIST, "rwri" to PoseIdx.R_WRIST, "lhip" to PoseIdx.L_HIP, "rhip" to PoseIdx.R_HIP,
+        "lkne" to PoseIdx.L_KNEE, "rkne" to PoseIdx.R_KNEE, "lank" to PoseIdx.L_ANKLE, "rank" to PoseIdx.R_ANKLE,
+        "lfoot" to PoseIdx.L_FOOT_INDEX, "rfoot" to PoseIdx.R_FOOT_INDEX,
+    )
+    private fun row(vararg joints: String): List<Landmark> {
+        val l = MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }
+        for (j in joints) { val p = j.split(' '); l[index.getValue(p[0])] = Landmark(p[1].toFloat(), p[2].toFloat(), p[3].toFloat()) }
+        return l
+    }
+
+    private val kneesDown = listOf(
+        // 14 Dec t=155985: kneesDown
+        row("lsho 0.248 0.366 1.00", "rsho 0.246 0.384 1.00", "lelb 0.265 0.590 0.99", "relb 0.285 0.579 0.28", "lwri 0.144 0.593 0.95", "rwri 0.238 0.581 0.39", "lhip 0.574 0.437 1.00", "rhip 0.566 0.428 1.00", "lkne 0.785 0.568 0.96", "rkne 0.789 0.497 0.42", "lank 0.990 0.499 0.95", "rank 0.959 0.498 0.47", "lfoot 1.072 0.591 0.93", "rfoot 0.998 0.576 0.56"),
+        // 14 Dec t=158426: kneesDown
+        row("lsho 0.244 0.352 1.00", "rsho 0.248 0.392 1.00", "lelb 0.260 0.588 0.98", "relb 0.276 0.583 0.25", "lwri 0.143 0.597 0.94", "rwri 0.200 0.583 0.36", "lhip 0.578 0.447 1.00", "rhip 0.576 0.443 1.00", "lkne 0.807 0.556 0.95", "rkne 0.783 0.512 0.56", "lank 1.004 0.493 0.94", "rank 0.983 0.485 0.58", "lfoot 1.098 0.584 0.90", "rfoot 1.027 0.573 0.59"),
+    )
+    private val planks = listOf(
+        // 14 Dec t=129192: plank
+        row("lsho 0.236 0.393 1.00", "rsho 0.271 0.251 1.00", "lelb 0.246 0.629 0.99", "relb 0.335 0.401 0.31", "lwri 0.114 0.595 0.95", "rwri 0.292 0.511 0.31", "lhip 0.585 0.392 1.00", "rhip 0.605 0.300 0.99", "lkne 0.804 0.528 0.95", "rkne 0.827 0.409 0.32", "lank 1.107 0.500 0.95", "rank 1.005 0.468 0.35", "lfoot 1.122 0.623 0.94", "rfoot 1.068 0.577 0.48"),
+        // 14 Dec t=165104: plank
+        row("lsho 0.241 0.352 1.00", "rsho 0.241 0.391 1.00", "lelb 0.270 0.576 0.97", "relb 0.279 0.573 0.20", "lwri 0.151 0.596 0.91", "rwri 0.190 0.575 0.30", "lhip 0.553 0.406 1.00", "rhip 0.551 0.421 1.00", "lkne 0.793 0.481 0.94", "rkne 0.779 0.480 0.49", "lank 0.993 0.489 0.94", "rank 0.966 0.484 0.51", "lfoot 1.052 0.596 0.92", "rfoot 0.986 0.576 0.58"),
+    )
+
+    @Test fun kneelingIsNotAPlank() = kneesDown.forEach {
+        assertTrue(plankMetrics(it, aspect)!!.kneeClearance!! < PlankTolerances().okKneeClearance)
+        assertEquals(PlankGrade.NOT_PLANK, gradePlank(it, aspect))
+    }
+
+    @Test fun planksKeepTheirKneesUp() = planks.forEach {
+        assertTrue(plankMetrics(it, aspect)!!.kneeClearance!! > PlankTolerances().okKneeClearance)
+        assertEquals(PlankGrade.PERFECT, gradePlank(it, aspect))
+    }
+
+    @Test fun withoutAKneeThereIsNoClearance() {
+        val noKnees = planks[0].mapIndexed { i, l -> if (i == PoseIdx.L_KNEE || i == PoseIdx.R_KNEE) l.copy(visibility = 0f) else l }
+        assertNull(plankMetrics(noKnees, aspect)!!.kneeClearance)
     }
 }
