@@ -291,12 +291,12 @@ class AllFoursTest {
     @Test fun allFoursWithoutTheAnkleIsNotAPlank() =
         assertEquals(PoseReading.NOT_PLANK, readPlank(poseWithKnee(0.30f to 0.50f, 0.30f to 0.64f, 0.60f to 0.50f, 0.60f to 0.76f, null)))
 
-    @Test fun aKneePlankIsNotAPlank() {
-        // knees down, the shoulder, hip and knee in one line: the knee is on the floor, level with the elbows (issue #26: knee planks
-        // counted until 14 Dec; the owner asked for them not to). With the lifted shins in view or not
+    @Test fun aKneePlankCountsWhenTheShinsAreNotSeen() {
+        // knees down, the shoulder, hip and knee in one line: a knee plank is a plank (the owner, 14 Dec). With the lifted shins in
+        // view the line runs to the ankle in the air and the hips sit well below it, which the extension limit reads as hips dropped
         val kneePlank = poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, 0.78f to 0.52f)
         assertEquals(PoseReading.NOT_PLANK, readPlank(kneePlank))
-        assertEquals(PoseReading.NOT_PLANK, readPlank(poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, null)))
+        assertEquals(PoseReading.PLANK, readPlank(poseWithKnee(0.25f to 0.50f, 0.25f to 0.62f, 0.50f to 0.56f, 0.68f to 0.62f, null)))
     }
 
     @Test fun aFullPlankWithAKneeOnTheLineStillCounts() {
@@ -388,9 +388,10 @@ class HipsOnTheFloorTest {
 }
 
 /**
- * Knees on the floor, hips in line (14 Dec log, 0.8.0-26.16): the thigh carries on from the torso, so only where the knee is
- * gives it away. In the picture the lower knee comes down to the floor (the lowest of the elbows, wrists and toes): kneeling read
- * 0.05-0.13 of the torso's length above it, planks 0.15-0.32 that run. Each joint: picture x y visibility.
+ * Knees on the floor, hips in line (14 Dec log, 0.8.0-26.16): a knee plank, which counts. The thigh carries on from the torso, so
+ * only where the knee is tells it from a full plank: in the picture the lower knee comes down to the floor (the lowest of the
+ * elbows, wrists and toes): kneeling read 0.05-0.13 of the torso's length above it, planks 0.15-0.32 that run. Measured, for telling
+ * the plank's type, not judged. Each joint: picture x y visibility.
  */
 class KneesDownTest {
     private val aspect = 4f / 3f
@@ -419,13 +420,13 @@ class KneesDownTest {
         row("lsho 0.241 0.352 1.00", "rsho 0.241 0.391 1.00", "lelb 0.270 0.576 0.97", "relb 0.279 0.573 0.20", "lwri 0.151 0.596 0.91", "rwri 0.190 0.575 0.30", "lhip 0.553 0.406 1.00", "rhip 0.551 0.421 1.00", "lkne 0.793 0.481 0.94", "rkne 0.779 0.480 0.49", "lank 0.993 0.489 0.94", "rank 0.966 0.484 0.51", "lfoot 1.052 0.596 0.92", "rfoot 0.986 0.576 0.58"),
     )
 
-    @Test fun kneelingIsNotAPlank() = kneesDown.forEach {
-        assertTrue(plankMetrics(it, aspect)!!.kneeClearance!! < PlankTolerances().okKneeClearance)
-        assertEquals(PlankGrade.NOT_PLANK, gradePlank(it, aspect))
+    @Test fun aKneePlankCountsWithItsKneesOnTheFloor() = kneesDown.forEach {
+        assertTrue(plankMetrics(it, aspect)!!.kneeClearance!! < 0.09)
+        assertEquals(PoseReading.PLANK, gradePlank(it, aspect).reading)
     }
 
-    @Test fun planksKeepTheirKneesUp() = planks.forEach {
-        assertTrue(plankMetrics(it, aspect)!!.kneeClearance!! > PlankTolerances().okKneeClearance)
+    @Test fun aFullPlankKeepsItsKneesUp() = planks.forEach {
+        assertTrue(plankMetrics(it, aspect)!!.kneeClearance!! > 0.13)
         assertEquals(PlankGrade.PERFECT, gradePlank(it, aspect))
     }
 

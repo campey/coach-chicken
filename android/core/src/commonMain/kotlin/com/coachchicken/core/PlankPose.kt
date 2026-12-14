@@ -93,14 +93,10 @@ data class PlankTolerances(
     // where the angle is measured to the hip itself and can't see one. Its one cost there: a single frame (8 Dec 54.3 s) while
     // shifting, where the app warned anyway.
     val okHipHeight: Double = 0.62,
-    // The lower knee's height above the floor in the picture (the lowest of the elbows, wrists and toes), as a share of the torso's
-    // length ([PlankMetrics.kneeClearance]); lower is kneeling, not a plank. Knee planks counted until the owner asked otherwise
-    // (14 Dec, issue #26): with the hips in line nothing else tells them apart (the thigh carries on from the torso; the detector's
-    // 3D knees didn't come down to the floor). That run read 0.05-0.13 kneeling (80% under 0.10) and 0.15-0.32 planking; the 7, 8,
-    // 9 and 13 Dec planks fell under 0.10 in at most 0.3% of frames, but for the last 1-2 s of one (9 Dec, 71-78 s) and the first
-    // 2 s of another (13 Dec, 44-46 s), perhaps kneeling. 0.10 also caught the last 1-2 s of a 9 Dec plank (71-78 s, 0.09-0.10),
-    // so 0.09 (72% of the kneeling frames). Under trial: to be tuned on a recording that switches plank / knees / plank on cue.
-    val okKneeClearance: Double = 0.09,
+    // The lower knee's height above the floor in the picture ([PlankMetrics.kneeClearance]) is measured but not judged: a knee
+    // plank is a plank (the owner, 14 Dec: forearm, high and knee planks are all planks, of different types). Kneeling read
+    // 0.05-0.13 of the torso, planks 0.15-0.32 (14 Dec log), which is what will tell the knee plank apart. Judged at 0.09 for a
+    // day, it also cut a real plank's start, and flipped near the limit while kneeling.
 )
 
 /** The numbers [gradePlank] decides on, so they can be logged and the thresholds tuned. */
@@ -262,8 +258,7 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
         (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.okThighFlexionDeg) &&
         m.elbowDropRatio >= tol.okElbowDrop &&
         m.elbowOffsetRatio <= tol.okElbowOffset &&
-        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight) &&
-        (m.kneeClearance == null || m.kneeClearance >= tol.okKneeClearance)
+        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight)
     if (!ok) return PlankGrade.NOT_PLANK
     val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&
         -m.hipFlexionDeg <= tol.perfectExtensionDeg &&

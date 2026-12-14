@@ -26,7 +26,7 @@ Record what you tested on at the bottom.
 ## 3. Planking
 
 - [ ] A **forearm plank** (feet on the floor): the form dots (shoulder, hip, knee) are **green**, the skeleton goes **gold**, a glow builds.
-- [ ] A **knee plank** (knees down, hips in line) does *not* count (since issue #26), nor **all fours** or **knees on the floor with hips up**: dots go orange, the skeleton goes grey. Note the plank seconds you kneel and come back up, and send the log.
+- [ ] A **forearm plank**, a **high plank** (arms straight) and a **knee plank** (knees down, hips in line) all count. **All fours** and **knees on the floor with hips up** do *not*: dots go orange, the skeleton goes grey.
 - [ ] Holding a plank about **1 s** starts the timer by itself. The red record button also starts it.
 - [ ] The camera **zooms away smoothly** into the field and the player ends up **centred**, with the green marks around them.
 - [ ] Sounds: a quiet cluck loop throughout, a **louder cluck every 10 s**, a **squawk at 60 s**; then the timer counts up in gold.
