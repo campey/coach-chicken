@@ -557,6 +557,16 @@ const val PLANK_ELBOW_HEIGHT = 0.02
 const val PLANK_WRIST_HEIGHT = 0.06
 
 /**
+ * What a plank rests on at the front: the forearms (the elbows a forearm's thickness over the floor, the fists propping the wrists)
+ * or the hands (a high plank: the arms straight, the wrists over flat hands). [left] and [right] are the contacts, [height] how far
+ * their joints sit over the floor.
+ */
+enum class Prop(val left: HumanJoint, val right: HumanJoint, val height: Double) {
+    FOREARMS(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW, PLANK_ELBOW_HEIGHT),
+    HANDS(HumanJoint.L_WRIST, HumanJoint.R_WRIST, PLANK_WRIST_HEIGHT),
+}
+
+/**
  * A forearm plank's floor found from the body itself, for when gravity can't be trusted: the detector's 3D points don't follow the
  * phone's tilt closely, and a camera low and close (the front camera by the head) tilts the body in the picture by perspective
  * (18 degrees on the first 3D log), so levelling by the phone's gravity left one elbow in the air. Instead:
@@ -571,7 +581,9 @@ const val PLANK_WRIST_HEIGHT = 0.06
  *
  * Returns the joints and the turn applied (for the camera, as levelling's), or null when the arms or hips aren't there.
  */
-fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>): Pair<Map<HumanJoint, Vec3>, Quat>? {
+fun groundPlank(
+    joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS,
+): Pair<Map<HumanJoint, Vec3>, Quat>? {
     val m = LinkedHashMap(joints)
     fun need(k: HumanJoint) = m[k]
     val ls = need(HumanJoint.L_SHOULDER) ?: return null; val rs = need(HumanJoint.R_SHOULDER) ?: return null
@@ -586,7 +598,9 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
     // 1. the legs, rebuilt where the picture lost them
     rebuildPlankLegs(m, unreliable, rest)
     val la = m.getValue(HumanJoint.L_ANKLE); val ra = m.getValue(HumanJoint.R_ANKLE)
-    val elbowMid = Vec3.midpoint(le, re); val ankleMid = Vec3.midpoint(la, ra)
+    // the front contacts: the elbows, or in a high plank the wrists ([prop])
+    val lc = m[prop.left] ?: return null; val rc = m[prop.right] ?: return null
+    val elbowMid = Vec3.midpoint(lc, rc); val ankleMid = Vec3.midpoint(la, ra)
 
     // 2. the floor through the elbows and the balls of the feet, holding the shoulder line; found in two passes, since the balls
     //    sit below the ankles along the floor's normal
@@ -596,14 +610,14 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
         return if (n.dot(chest - elbowMid) >= 0) n else n * -1.0
     }
     var n = normalFor(ankleMid, elbowMid)
-    repeat(2) { n = normalFor(ankleMid - n * ankleHeight, elbowMid - n * (PLANK_ELBOW_HEIGHT * scale)) }
+    repeat(2) { n = normalFor(ankleMid - n * ankleHeight, elbowMid - n * (prop.height * scale)) }
 
     // the balls of the feet: seen toes are kept; lost ones sit an ankle's height below the ankle
     for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
         if (m[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) m[toeJ] = m.getValue(ankleJ) - n * ankleHeight
     }
-    // 3. forearms flat on the floor
-    for ((elbowJ, wristJ) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST)) {
+    // 3. forearms flat on the floor (in a forearm plank)
+    if (prop == Prop.FOREARMS) for ((elbowJ, wristJ) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST)) {
         val w = m[wristJ] ?: continue
         val e = m.getValue(elbowJ)
         m[wristJ] = w - n * ((w - e) dot n)
@@ -645,11 +659,13 @@ fun rebuildPlankLegs(m: MutableMap<HumanJoint, Vec3>, unreliable: Set<HumanJoint
  * feet an ankle's height under the ankle, the forearms laid on the floor ([layForearms]), and every limb the detector saw left where
  * it saw it, so a foot lifted a few centimetres is drawn lifted. Null without shoulders and hips.
  */
-fun heldPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, turn: Quat): Map<HumanJoint, Vec3>? {
+fun heldPlank(
+    joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, turn: Quat, prop: Prop = Prop.FOREARMS,
+): Map<HumanJoint, Vec3>? {
     val m = LinkedHashMap(joints)
     val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
     val lh = m[HumanJoint.L_HIP] ?: return null; val rh = m[HumanJoint.R_HIP] ?: return null
-    if (m[HumanJoint.L_ELBOW] == null || m[HumanJoint.R_ELBOW] == null) return null
+    if (m[HumanJoint.L_ELBOW] == null || m[HumanJoint.R_ELBOW] == null || m[prop.left] == null || m[prop.right] == null) return null
     rebuildPlankLegs(m, unreliable, rest)
     val scale = (Vec3.midpoint(ls, rs) - Vec3.midpoint(lh, rh)).length / (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
     val ankleHeight = (rest.getValue(HumanJoint.L_ANKLE).y - rest.getValue(HumanJoint.L_TOE).y) * scale
@@ -657,7 +673,7 @@ fun heldPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: 
     for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
         if (turned[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) turned[toeJ] = turned.getValue(ankleJ) - Vec3(0.0, ankleHeight, 0.0)
     }
-    return layForearms(turned)
+    return if (prop == Prop.FOREARMS) layForearms(turned) else turned
 }
 
 /**
@@ -687,10 +703,11 @@ fun plankGroundTurn(seen: Map<HumanJoint, Vec3>, seated: Map<HumanJoint, Vec3>):
  * [measured] (a plank) tipped by [angle] about the shoulder line through the elbows (the axis [plankTipAxis] gives), the forearms
  * then laid on the floor: each wrist [PLANK_WRIST_HEIGHT] - [PLANK_ELBOW_HEIGHT] above its elbow, propped by the fist.
  */
-fun tipPlank(measured: Map<HumanJoint, Vec3>, angle: Double): Map<HumanJoint, Vec3> {
-    val (axis, pivot) = plankTipAxis(measured) ?: return measured
+fun tipPlank(measured: Map<HumanJoint, Vec3>, angle: Double, prop: Prop = Prop.FOREARMS): Map<HumanJoint, Vec3> {
+    val (axis, pivot) = plankTipAxis(measured, prop) ?: return measured
     val q = Quat.axisAngle(axis, angle)
-    return layForearms(measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) })
+    val tipped = measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) }
+    return if (prop == Prop.FOREARMS) layForearms(tipped) else tipped
 }
 
 /** Each wrist at its elbow's height plus the fist's prop ([PLANK_WRIST_HEIGHT] - [PLANK_ELBOW_HEIGHT]): the forearm on the floor. */
@@ -703,10 +720,10 @@ fun layForearms(m: Map<HumanJoint, Vec3>): Map<HumanJoint, Vec3> {
     return out
 }
 
-/** The shoulder line, level, and the point between the elbows: what a plank tips about. Null without shoulders and elbows. */
-fun plankTipAxis(measured: Map<HumanJoint, Vec3>): Pair<Vec3, Vec3>? {
+/** The shoulder line, level, and the point between the front contacts ([prop]): what a plank tips about. Null without them. */
+fun plankTipAxis(measured: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS): Pair<Vec3, Vec3>? {
     val ls = measured[HumanJoint.L_SHOULDER] ?: return null; val rs = measured[HumanJoint.R_SHOULDER] ?: return null
-    val le = measured[HumanJoint.L_ELBOW] ?: return null; val re = measured[HumanJoint.R_ELBOW] ?: return null
+    val le = measured[prop.left] ?: return null; val re = measured[prop.right] ?: return null
     val axis = (ls - rs).perpendicularTo(Vec3(0.0, 1.0, 0.0)).takeIf { it.length > 1e-9 }?.normalized() ?: return null
     return axis to Vec3.midpoint(le, re)
 }
@@ -718,17 +735,19 @@ fun contactClearance(joint: HumanJoint, ballHeight: Double): Double = when (join
     else -> ballHeight
 }
 
-fun seatPlank(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>, stretch: Map<HumanBone, Double>): Pair<Map<HumanJoint, Vec3>, Quat> {
-    val axis = plankTipAxis(measured)?.first ?: return measured to Quat.IDENTITY
-    fun tipped(angle: Double): Map<HumanJoint, Vec3> = tipPlank(measured, angle)
+fun seatPlank(
+    rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>, stretch: Map<HumanBone, Double>, prop: Prop = Prop.FOREARMS,
+): Pair<Map<HumanJoint, Vec3>, Quat> {
+    val axis = plankTipAxis(measured, prop)?.first ?: return measured to Quat.IDENTITY
+    fun tipped(angle: Double): Map<HumanJoint, Vec3> = tipPlank(measured, angle, prop)
     // the ball of the foot's joint sits this far above the floor in the rest pose (the rig's floor is its lowest joint's level,
     // [groundOffset], and the rest pose stands on the floor at y = 0)
     val ballHeight = listOfNotNull(rest[HumanJoint.L_TOE], rest[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: 0.0
     fun gap(angle: Double): Double? {
         val p = posedJoints(rest, retarget(rest, tipped(angle)), stretch)
-        val e = listOfNotNull(p[HumanJoint.L_ELBOW], p[HumanJoint.R_ELBOW]).minOfOrNull { it.y } ?: return null
+        val e = listOfNotNull(p[prop.left], p[prop.right]).minOfOrNull { it.y } ?: return null
         val t = listOfNotNull(p[HumanJoint.L_TOE], p[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: return null
-        return (e - PLANK_ELBOW_HEIGHT) - (t - ballHeight) // both contacts' floor levels: under the forearm and under the foot
+        return (e - prop.height) - (t - ballHeight) // both contacts' floor levels: under the forearm and under the foot
     }
     val limit = 30 * kotlin.math.PI / 180
     var lo = -limit; var hi = limit

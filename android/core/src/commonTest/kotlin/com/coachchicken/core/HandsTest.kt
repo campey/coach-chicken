@@ -173,6 +173,39 @@ class HandsTest {
         assertEquals(j.getValue(HumanJoint.L_TOE).y, j.getValue(HumanJoint.R_TOE).y, CONTACT_TOLERANCE + 1e-6, "both feet down")
     }
 
+    /** A high plank: the [forearmPlank]'s body with the arms straight down from the shoulders, the hands under them. */
+    private fun highPlank(): Map<HumanJoint, Vec3> {
+        val p = forearmPlank().toMutableMap()
+        for (s in listOf("L", "R")) {
+            val sh = p.getValue(HumanJoint.valueOf("${s}_SHOULDER"))
+            p[HumanJoint.valueOf("${s}_ELBOW")] = Vec3(sh.x + 0.02, sh.y - 0.27, sh.z)
+            p[HumanJoint.valueOf("${s}_WRIST")] = Vec3(sh.x + 0.04, sh.y - 0.52, sh.z)
+        }
+        return p
+    }
+
+    /**
+     * A high plank (the arms straight: the picture's elbow at least [HIGH_PLANK_ELBOW_DEG]) rests on its hands, not its forearms: the
+     * seating laid every plank's forearms on the floor and pinned the elbows to it (14 Dec demonstration, the high plank at 32-45 s).
+     */
+    @Test fun aHighPlankRestsOnItsHands() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val lms = asLandmarks(highPlank(), tilt)
+        assertEquals(PlankType.HIGH, plankType(plankMetrics(lms, 1f)!!))
+        val driver = CharacterDriver(rig, LimbFit.OWN)
+        var pose: CharacterPose? = null
+        repeat(PLANK_SEAT_FRAMES + PROP_SWITCH_FRAMES + 4) { pose = driver.pose(asLandmarks(highPlank(), tilt), null, front = false, planking = true, aspect = 1f) }
+        val j = pose!!.joints
+        val floor = floorUnder(j, rig.floorHeight)!!
+        for (w in listOf(HumanJoint.L_WRIST, HumanJoint.R_WRIST)) assertEquals(floor, j.getValue(w).y - PLANK_WRIST_HEIGHT, 0.03, "$w: the hand on the floor")
+        for (e in listOf(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW)) assertTrue(j.getValue(e).y - floor > 0.15, "$e up off the floor: ${j.getValue(e).y - floor}")
+        for (s in listOf("L", "R")) {
+            val sh = j.getValue(HumanJoint.valueOf("${s}_SHOULDER")); val el = j.getValue(HumanJoint.valueOf("${s}_ELBOW")); val wr = j.getValue(HumanJoint.valueOf("${s}_WRIST"))
+            val bend = kotlin.math.acos(((sh - el).normalized() dot (wr - el).normalized()).coerceIn(-1.0, 1.0)) * 180 / PI
+            assertTrue(bend > 150, "$s arm straight: $bend")
+        }
+    }
+
     @Test fun aPlankSettlesTheDrawnSkeletonOntoItsContacts() {
         // seated on the approximation the drawn skeleton's feet floated and its back elbow stood up (6 Dec log): the drawn one is
         // what must touch. A badly seen left leg, raised, and the forearms on the floor

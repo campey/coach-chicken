@@ -195,6 +195,14 @@ showed it levitating. Nobody planks levitating, so `CharacterRig.poseFrom` settl
   (`PLANK_ELBOW_HEIGHT`, the forearm under it), the wrist's 6 cm (`PLANK_WRIST_HEIGHT`, propped by the fist on its little-finger
   side), the ball of the foot its rest height. The floor under a body is under its lowest contact by its clearance (`floorUnder`).
 
+**Forearms or hands.** The seating above is written for a forearm plank; a high plank (arms straight, `plankType` HIGH or
+HIGH_KNEE in the picture) rests on its hands instead (`Prop`: the front contacts and how far their joints sit over the floor). Its
+floor runs through the wrists and the balls of the feet, it tips and rolls until the wrists (6 cm over flat hands) and the feet meet
+it, the forearms aren't laid down, and the hands are open, not fists. `CharacterDriver` switches after 6 fresh frames of the other
+type (`PROP_SWITCH_FRAMES`) and finds the ground again. Replayed on the 14 Dec demonstration's high plank: the hands 6-9 cm over
+the floor, the elbows 29-34 cm up, the arms 143-153 degrees straight, the shoulders 0.61-0.64 m up (0.34-0.41 on the forearms);
+about a second to switch each way.
+
 **Holding the ground once the plank has settled** (issue #26). Solved afresh every frame, the seating put the feet back on the floor
 whatever they did, so a lifted leg showed late and came in with a snap. So `CharacterDriver` solves it, as above, only on the
 plank's first 12 fresh detector frames (`PLANK_SEAT_FRAMES`, under a second), reads off the turn it found from the detector's axes

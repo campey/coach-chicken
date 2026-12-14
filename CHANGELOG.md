@@ -33,7 +33,7 @@ What changed in each release, newest first. The full text of each release, as it
   Downloads/Aura Farm beside the pose logs instead of Pictures, out of the gallery.
 - **Plank types** (issue #26): forearm, high (arms straight) and knee planks are all planks, told apart from the picture and
   written to the pose log's new `type` column. A knee plank's body line now runs to the knee, so lifted shins no longer read as
-  sagging hips.
+  sagging hips. In a high plank the 3D character rests on its hands, arms straight.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
   what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
   `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule
