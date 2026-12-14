@@ -86,8 +86,9 @@ for compression: ordinary deflated entries that any zip tool opens. It reads eve
 
 ## The pose log
 
-The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm and puts it on the
-clipboard too. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
+The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm (it no longer goes
+on the clipboard too). A debug build with DBG on also saves it by itself when a plank or pose session ends, zipped with that
+session's debug pictures (the screen and the camera's frame at each debug shot): `aura-farm-pose-log-<version>-<time>.zip`. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
 searched in part. (It was a share sheet first, but that only reaches the Claude app's chat, not Claude Code.) It is how the form checks are tuned from real planks, and how most bugs on
 the phone are diagnosed. It holds the last 1000 lines.
 
@@ -128,7 +129,7 @@ whatever replays the log, under the rules it is testing. Logged ones went stale 
 `knee_deg` (later `thigh_flex`), `elbow_drop`, `elbow_off`, `min_vis` and `min_pres`, and no `_p` columns. Readers look columns up
 by name, so both versions replay.
 
-Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's

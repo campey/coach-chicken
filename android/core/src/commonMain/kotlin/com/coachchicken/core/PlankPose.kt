@@ -93,6 +93,10 @@ data class PlankTolerances(
     // where the angle is measured to the hip itself and can't see one. Its one cost there: a single frame (8 Dec 54.3 s) while
     // shifting, where the app warned anyway.
     val okHipHeight: Double = 0.62,
+    // The elbow must bend no tighter than this (shoulder-elbow-wrist in the picture, degrees): propped on the forearms it is near a
+    // right angle. Lying flat with the head on the hands (14 Dec, 0.8.0-26.19, 77-88 s) folds it to 33-54 and graded OK, the elbows
+    // below the shoulders, the body straight; every plank frame of the eight 3D runs read 55 or more (almost all 60 and up).
+    val minElbowBendDeg: Double = 57.0,
     // The lower knee's height above the floor in the picture ([PlankMetrics.kneeClearance]) is measured but not judged: a knee
     // plank is a plank (the owner, 14 Dec: forearm, high and knee planks are all planks, of different types). Kneeling read
     // 0.05-0.13 of the torso, planks 0.15-0.32 (14 Dec log), which is what will tell the knee plank apart. Judged at 0.09 for a
@@ -138,6 +142,31 @@ fun plankType(m: PlankMetrics): PlankType {
         knees -> PlankType.KNEE
         else -> PlankType.FOREARM
     }
+}
+
+/**
+ * The plank's type held steady: read frame by frame it flickers at its limits, so a new type takes over once it has been read for
+ * [holdMs] in a row ([update] says when). Frames that aren't a plank (null) leave it as it is.
+ */
+class PlankTypeFilter(private val holdMs: Long = 1000) {
+    /** The steady type, or null before the first plank frame. */
+    var type: PlankType? = null
+        private set
+    private var candidate: PlankType? = null
+    private var since = 0L
+
+    /** Takes this frame's type ([seen], null if not a plank) at [nowMs]; true when the steady type changes, the first one included. */
+    fun update(nowMs: Long, seen: PlankType?): Boolean {
+        if (seen == null) return false
+        if (type == null) { type = seen; candidate = null; return true }
+        if (seen == type) { candidate = null; return false }
+        if (seen != candidate) { candidate = seen; since = nowMs; return false }
+        if (nowMs - since < holdMs) return false
+        type = seen; candidate = null
+        return true
+    }
+
+    fun reset() { type = null; candidate = null }
 }
 
 /** The numbers [gradePlank] decides on, so they can be logged and the thresholds tuned. */
@@ -315,7 +344,10 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
         (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.okThighFlexionDeg) &&
         m.elbowDropRatio >= tol.okElbowDrop &&
         m.elbowOffsetRatio <= tol.okElbowOffset &&
-        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight)
+        // the hips' height is a full plank's check (hips on the floor): a knee plank's hips sit lower against its shoulders by nature
+        // (0.56 in a good knee plank, 14 Dec)
+        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight || kneesDown(m.kneeClearance, m.kneeAngleDeg)) &&
+        (m.elbowAngleDeg == null || m.elbowAngleDeg >= tol.minElbowBendDeg)
     if (!ok) return PlankGrade.NOT_PLANK
     val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&
         -m.hipFlexionDeg <= tol.perfectExtensionDeg &&

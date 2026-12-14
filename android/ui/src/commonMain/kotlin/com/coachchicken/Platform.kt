@@ -29,6 +29,14 @@ expect fun KeepScreenOn(on: Boolean)
 @Composable
 expect fun rememberDebugScreenshot(): ((label: String) -> Unit)?
 
+/**
+ * In a debug build, a function that saves the pose log ([log]) and every debug picture taken since the last call (the screen and
+ * the camera's frame at each debug shot) as one zip named [name] beside the pose logs, and returns where it went (null if it
+ * couldn't); null in a release build or where the pictures aren't taken (iOS).
+ */
+@Composable
+expect fun rememberDebugBundleSaver(): (suspend (name: String, log: String) -> String?)?
+
 /** A function that opens the share sheet with a picture of the card and a line of text. */
 @Composable
 expect fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit

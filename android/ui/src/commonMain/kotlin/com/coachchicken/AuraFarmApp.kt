@@ -15,9 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.SessionRecord
 import kotlinx.coroutines.launch
@@ -59,20 +57,30 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         Surface(Modifier.fillMaxSize()) {
             val state by coach.state.collectAsState()
-            val clipboard = LocalClipboardManager.current
             val uriHandler = LocalUriHandler.current
             val onStartSession = { host.requestCamera { granted -> coach.openSession(camera = granted) } }
             val saveText = rememberTextFileSaver()
             val shareScope = rememberCoroutineScope()
-            // the pose log is saved as a file to attach (a pasted log is hundreds of kilobytes of chat); the clipboard keeps a copy too
+            // the pose log is saved as a file to attach (a pasted log is hundreds of kilobytes of chat); no longer copied as well
             val copyLog: (() -> Unit)? = if (coach.hasPoseLog()) ({
                 val text = coach.poseLogText()
-                clipboard.setText(AnnotatedString(text))
                 shareScope.launch {
                     val at = saveText(coach.poseLogFileName(Clock.System.now().toString()), text)
-                    host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log; it's on the clipboard")
+                    host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log")
                 }
             }) else null
+            // a debug build (DBG on) saves the pose log and the session's debug pictures together, as one zip, when a plank or a
+            // pose session ends: nothing to remember to save, and one file to attach
+            val saveBundle = rememberDebugBundleSaver()
+            val wasActive = androidx.compose.runtime.remember { booleanArrayOf(false) }
+            LaunchedEffect(state.phase) {
+                val active = state.phase == Phase.PLANKING
+                if (wasActive[0] && !active && state.debugCapture && saveBundle != null) {
+                    val at = saveBundle(coach.poseLogFileName(Clock.System.now().toString()).removeSuffix(".txt"), coach.poseLogText())
+                    host.showMessage(if (at != null) "Debug log and pictures saved to $at" else "Couldn't save the debug log and pictures")
+                }
+                wasActive[0] = active
+            }
             var lore by rememberSaveable { mutableStateOf(false) }
             var showReminders by rememberSaveable { mutableStateOf(false) }
             val reminders = host.reminders

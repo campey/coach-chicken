@@ -2,6 +2,7 @@ package com.coachchicken.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The plank's type: forearm, high (arms straight) or knee (knees down), all planks (the owner, 14 Dec). Real rows from the 14 Dec
@@ -43,7 +44,28 @@ class PlankTypeTest {
         row("lsho 0.767 0.553 1.00", "rsho 0.776 0.593 1.00", "lelb 0.727 0.755 0.29", "relb 0.774 0.840 0.97", "lwri 0.842 0.768 0.36", "rwri 0.929 0.798 0.92", "lhip 0.416 0.636 1.00", "rhip 0.405 0.686 1.00", "lkne 0.175 0.757 0.58", "rkne 0.166 0.812 0.97", "lank -0.024 0.677 0.55", "rank -0.067 0.688 0.96", "lfoot -0.100 0.738 0.62", "rfoot -0.156 0.729 0.94"),
     )
 
+    // 14 Dec, 0.8.0-26.19, 77-88 s: lying flat on the floor, the head on the hands. Graded OK: the elbows were below the shoulders,
+    // the body straight, the hips at 0.67-0.75 of the shoulders' height. The arms gave it away: folded back under the head
+    private val lyingFlat = listOf(
+        // 14 Dec t=80074: lying flat, the head on the hands
+        row("lsho 0.862 0.563 1.00", "rsho 0.881 0.609 1.00", "lelb 0.751 0.647 0.23", "relb 0.760 0.726 0.86", "lwri 0.847 0.676 0.22", "rwri 0.879 0.743 0.70", "lhip 0.510 0.642 0.99", "rhip 0.508 0.688 1.00", "lkne 0.257 0.652 0.51", "rkne 0.241 0.710 0.88", "lank 0.072 0.625 0.52", "rank 0.018 0.650 0.92", "lfoot 0.007 0.690 0.61", "rfoot -0.072 0.695 0.89"),
+        // 14 Dec t=84979: lying flat, the head on the hands
+        row("lsho 0.859 0.562 1.00", "rsho 0.867 0.622 1.00", "lelb 0.750 0.651 0.14", "relb 0.762 0.730 0.94", "lwri 0.877 0.679 0.16", "rwri 0.913 0.728 0.78", "lhip 0.507 0.645 0.99", "rhip 0.503 0.699 1.00", "lkne 0.242 0.664 0.45", "rkne 0.228 0.717 0.91", "lank 0.040 0.622 0.48", "rank 0.002 0.642 0.95", "lfoot -0.035 0.682 0.59", "rfoot -0.085 0.680 0.92"),
+    )
+
     private fun typeOf(l: List<Landmark>) = plankType(plankMetrics(l, aspect)!!)
+
+    /** Lying flat with the head on the hands is no plank: the elbow folds to 33-54 degrees, where every plank read 55 or more. */
+    @Test fun lyingFlatOnFoldedArmsIsNotAPlank() = lyingFlat.forEach {
+        assertTrue(plankMetrics(it, aspect)!!.elbowAngleDeg!! < PlankTolerances().minElbowBendDeg)
+        assertEquals(PlankGrade.NOT_PLANK, gradePlank(it, aspect))
+    }
+
+    /** A knee plank's hips sit low against its shoulders (0.56 at 73 s): the hip-height check is for a full plank's hips on the floor. */
+    @Test fun aKneePlanksLowHipsStillCount() = knee.forEach {
+        val m = plankMetrics(it, aspect)!!.copy(hipHeight = 0.56)
+        assertEquals(PoseReading.PLANK, gradeMetrics(m).reading)
+    }
 
     @Test fun aForearmPlank() = forearm.forEach { assertEquals(PlankType.FOREARM, typeOf(it)) }
 
@@ -55,4 +77,18 @@ class PlankTypeTest {
     @Test fun allThreeArePlanks() = (forearm + high + knee).forEach { assertEquals(PoseReading.PLANK, gradePlank(it, aspect).reading) }
 
     @Test fun aKneePlanksLineRunsToTheKnee() = knee.forEach { assertEquals('K', plankMetrics(it, aspect)!!.lower) }
+
+    /** The type held steady: a second of the new one before it takes over; a flicker, or frames that aren't a plank, don't count. */
+    @Test fun theSteadyTypeTakesASecondToChange() {
+        val f = PlankTypeFilter(holdMs = 1000)
+        assertTrue(f.update(0, PlankType.FOREARM))
+        assertEquals(false, f.update(100, PlankType.HIGH)) // a flicker...
+        assertEquals(false, f.update(200, PlankType.FOREARM)) // ...gone
+        assertEquals(false, f.update(300, PlankType.HIGH))
+        assertEquals(false, f.update(800, null)) // not a plank frame: no change either way
+        assertEquals(false, f.update(1200, PlankType.HIGH))
+        assertEquals(PlankType.FOREARM, f.type)
+        assertTrue(f.update(1300, PlankType.HIGH)) // a second of it
+        assertEquals(PlankType.HIGH, f.type)
+    }
 }

@@ -30,6 +30,7 @@ import com.coachchicken.core.lockTarget
 import com.coachchicken.core.plankHip
 import com.coachchicken.core.plankMetrics
 import com.coachchicken.core.plankType
+import com.coachchicken.core.PlankTypeFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -159,7 +160,11 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     /** A debug build's automatic screenshots and camera frames, on or off (the button on the session's start screen). */
     fun toggleDebugCapture() = _state.update { it.copy(debugCapture = !it.debugCapture) }
 
+    /** The plank's type held steady ([PlankTypeFilter]): when it changes mid-plank the green zone moves with it. */
+    private val typeFilter = PlankTypeFilter()
+
     private fun resetGoal() {
+        typeFilter.reset()
         aura.reset()
         target = null
         targetFrozen = false
@@ -351,6 +356,14 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val auraNow = if (freePose) 0f else aura.update(now, grade == PlankGrade.PERFECT)
 
             // The green goal zone follows you while you settle into position, then freezes once the timer runs.
+            val type = if (!freePose && isPlank) landmarks?.let { plankMetrics(it, aspect, body = body) }?.let(::plankType) else null
+            // the green zone is where this type of plank holds its hips: up on the hands they sit higher than on the forearms, and the
+            // 14 Dec high plank never got gold, its hips 1.3-2.1 zones above a zone locked in the forearm plank. So once the steady
+            // type changes mid-plank, the zone is found again where the hips now are
+            if (!freePose && typeFilter.update(now, type) && before.phase == Phase.PLANKING && landmarks != null && isPlank) {
+                poseLog.addEvent(cameraMs(), "PLANK_TYPE ${typeFilter.type?.id}")
+                lockTarget(landmarks, aspect)?.let { target = it }
+            }
             if (freePose) target = null
             else if (landmarks != null && isPlank && !targetFrozen) {
                 target = lockTarget(landmarks, aspect)
@@ -361,7 +374,6 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val hip = landmarks?.let { plankHip(it, side = target?.side) }
             val offset = if (target != null && hip != null) target!!.offset(hip, aspect) else null
 
-            val type = if (!freePose && isPlank) landmarks?.let { plankMetrics(it, aspect, body = body) }?.let(::plankType) else null
             poseLog.addFrame(cameraMs(), if (freePose && before.phase == Phase.PLANKING) "POSING" else before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset, type)
             lastAspect = aspect
             val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat() // flexion +, extension -

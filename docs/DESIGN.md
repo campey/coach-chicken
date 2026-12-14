@@ -74,6 +74,7 @@ body the camera sees best. Bends at the hip are given as a clinician would: 0° 
 |---|---|---|---|
 | **Hip flexion** (the bend at the hip, shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged): 0° straight, flexion (hips up, a pike) +, extension (hips down, a sag) − | flexion up to +50°, extension down to −16° | +20° to −15° | Flexion: a real phone recording wobbled around +25° with dips to +50°. Extension: two planks filmed from low by the head let the hips down to the floor and carried on; on the forearms the shoulders are low, so hips on the floor read only −16° to −24°, while the good holds stayed within −15°. A tutorial video's plank reads +15° to +17° (a slight pike) and still counts: the same bend the other way, which an unsigned angle couldn't tell apart. More extension ends the plank as getting up does (issue #26). |
 | **Thigh flexion** (shoulder-hip-**knee**: the thigh against the torso, the hip's own flexion) | within 30° either way | within 30° | The line to the ankle hid all fours and knees-down: the shin trails out behind, so that line stays long. A good plank reads 0-30° in three real runs; knees-down frames read 36-72°; all fours about +90°. A knee plank where the thigh continues the torso passes this check, and counts (see the plank types below). |
+| **Arms propping** (the elbow's bend, shoulder-elbow-wrist in the picture) | at least 57° | at least 57° | Lying flat with the head on the hands (14 Dec, 77-88 s) graded OK: the elbows below the shoulders, the body straight, the hips 0.67-0.75 of the shoulders' height. The folded arms gave it away: 33-54°, where every plank frame of the eight 3D runs read 55 or more (almost all 60 and up). |
 | **Knee clearance** (landscape pictures: the lower knee's height above the lowest elbow, wrist or toe, as a share of the torso's length) | measured, not judged | | Tells a knee plank apart (below). Landscape only: perspective lowers whatever is nearer the camera, and a portrait run filmed from the feet had a plank's knee below its elbows. Judged at 0.09 for a day, it cut a real plank's start and flipped near the limit while kneeling. |
 
 **Plank types.** Forearm, high (arms straight, on the hands) and knee planks are all planks (issue #26), told apart in the picture
@@ -86,6 +87,11 @@ body the camera sees best. Bends at the hip are given as a clinician would: 0° 
   hip drop, whose knees come near the floor too, keeps the legs straight at 150-171). A knee plank's body line runs to the knee, its
   contact: to the lifted ankle its hips read sagging (45 frames of the demonstration's knee plank were NOT_PLANK that way).
 - Both make **high-knee**; neither, **forearm**.
+- The hip-height check (hips on the floor) is a full plank's: a knee plank's hips sit lower against its shoulders by nature (0.56
+  in a good knee plank, 14 Dec), so it doesn't apply with the knees down.
+- The type is held steady for the session (`PlankTypeFilter`: a new type takes over after a second of it). When it changes
+  mid-plank the green zone is found again where the hips now are: the 14 Dec high plank never got gold, its hips 1.3-2.1 zones
+  above a zone locked in the forearm plank before it. The pose log marks it (`PLANK_TYPE high`).
 
 The checks are the same for all of them. Replayed, the demonstration's knee plank no longer warns, and every earlier hip drop is
 still caught. The 3D character rests on its forearms or, in a high plank, on its hands (docs/CHARACTERS.md).

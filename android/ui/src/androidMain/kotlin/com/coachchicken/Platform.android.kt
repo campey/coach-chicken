@@ -114,20 +114,50 @@ actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? {
 }
 
 /**
- * A debug image into Downloads/Aura Farm beside the pose logs, through MediaStore (no permission needed from Android 10): PNG,
- * or JPEG when [jpeg] (a camera frame). Downloads, not Pictures: four of each per plank filled the owner's gallery.
+ * A debug picture, kept in memory as a JPEG until the session's bundle is saved ([rememberDebugBundleSaver]): saved one by one into
+ * Downloads they were a dozen files a plank to pick out (and in Pictures they filled the owner's gallery).
  */
 fun saveDebugImage(context: Context, bitmap: Bitmap, name: String, jpeg: Boolean = false) {
-    if (android.os.Build.VERSION.SDK_INT < 29) return
+    runCatching {
+        val out = java.io.ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        DebugBundle.add("$name-${System.currentTimeMillis()}.jpg", out.toByteArray())
+    }.onFailure { android.util.Log.w("AuraFarm", "debug image not kept", it) }
+}
+
+/** The session's debug pictures, waiting to be saved with the pose log as one zip. */
+object DebugBundle {
+    private val files = ArrayList<Pair<String, ByteArray>>()
+    @Synchronized fun add(name: String, bytes: ByteArray) { files += name to bytes }
+    @Synchronized fun take(): List<Pair<String, ByteArray>> = files.toList().also { files.clear() }
+}
+
+@Composable
+actual fun rememberDebugBundleSaver(): (suspend (name: String, log: String) -> String?)? {
+    val context = LocalContext.current
+    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    if (!debuggable || android.os.Build.VERSION.SDK_INT < 29) return null
+    return remember(context) { { name, log -> saveDebugBundle(context, name, log) } }
+}
+
+/** [log] and the pictures [DebugBundle] holds, as [name].zip in Downloads/Aura Farm (through MediaStore). */
+private suspend fun saveDebugBundle(context: Context, name: String, log: String): String? = withContext(Dispatchers.IO) {
+    val pictures = DebugBundle.take()
     runCatching {
         val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "$name-${System.currentTimeMillis()}.${if (jpeg) "jpg" else "png"}")
-            put(android.provider.MediaStore.Downloads.MIME_TYPE, if (jpeg) "image/jpeg" else "image/png")
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "$name.zip")
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
             put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Aura Farm")
         }
-        val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
-        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, if (jpeg) 90 else 100, it) }
-    }.onFailure { android.util.Log.w("AuraFarm", "debug image not saved", it) }
+        val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+        context.contentResolver.openOutputStream(uri)?.use { raw ->
+            java.util.zip.ZipOutputStream(raw).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("$name.txt")); zip.write(log.toByteArray()); zip.closeEntry()
+                for ((file, bytes) in pictures) { zip.putNextEntry(java.util.zip.ZipEntry(file)); zip.write(bytes); zip.closeEntry() }
+            }
+        } ?: return@runCatching null
+        "Downloads/Aura Farm/$name.zip"
+    }.onFailure { android.util.Log.w("AuraFarm", "debug bundle not saved", it) }.getOrNull()
 }
 
 /**
@@ -144,6 +174,6 @@ object DebugCamera {
     fun take(frame: Bitmap) {
         val (context, label) = pending.getAndSet(null) ?: return
         val copy = frame.copy(Bitmap.Config.ARGB_8888, false) ?: return
-        Thread { saveDebugImage(context, copy, "aura-farm-$label-camera", jpeg = true) }.start()
+        Thread { saveDebugImage(context, copy, "aura-farm-$label-camera") }.start()
     }
 }

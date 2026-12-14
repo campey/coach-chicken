@@ -29,8 +29,10 @@ What changed in each release, newest first. The full text of each release, as it
 - **A debug button (DBG)** on the session's start screen in debug builds turns the automatic screenshots and camera frames on and
   off.
 - **Debug builds save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moments a plank
-  is warned and pauses), and save both into
-  Downloads/Aura Farm beside the pose logs instead of Pictures, out of the gallery.
+  is warned and pauses), and when the plank or pose session ends save them all with the pose log as one zip in Downloads/Aura
+  Farm, out of the gallery. **Save log** now only saves the file (no clipboard copy).
+- **Lying flat no longer counts** (folded arms under the head), and a knee plank's naturally lower hips no longer warn. When the
+  plank type changes mid-plank, the green zone moves to where the hips now are.
 - **Plank types** (issue #26): forearm, high (arms straight) and knee planks are all planks, told apart from the picture and
   written to the pose log's new `type` column. A knee plank's body line now runs to the knee, so lifted shins no longer read as
   sagging hips. In a high plank the 3D character rests on its hands, arms straight.

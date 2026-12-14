@@ -180,3 +180,6 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
 
 @Composable
 actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? = null // not on iOS yet: the Metal view needs its own capture
+
+@Composable
+actual fun rememberDebugBundleSaver(): (suspend (name: String, log: String) -> String?)? = null // no debug pictures on iOS yet
