@@ -140,7 +140,9 @@ private fun CameraPreview(front: Boolean, analyzer: ImageAnalysis.Analyzer, exec
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE // a texture view, so it can scale and fade
         }
     }
-    DisposableEffect(front, rotation) {
+    // bound again with a new analyser too (a debug build's model change): bound only on the camera and rotation, the camera kept
+    // feeding the old one, closed with its thread, and no frame was analysed again (15 Dec, 26.22)
+    DisposableEffect(front, rotation, analyzer, executor) {
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             val provider = future.get()

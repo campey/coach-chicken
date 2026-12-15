@@ -132,7 +132,8 @@ the meta line names the detector's model (`detector=lite|full|heavy`); v2 is the
 by name, so both versions replay.
 
 Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `DETECTOR lite|full|heavy` (a debug build's model
-picked before the start), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+picked before the start), `DETECTOR_LOADED <model> ms=…` (the model loaded, and how long it took), `DETECTOR_FAILED <model> <error>`
+(it couldn't: no frame is analysed after it), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's

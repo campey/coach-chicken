@@ -25,17 +25,25 @@ class PoseAnalyzer(
     private val onResult: (landmarks: List<Landmark>?, aspect: Float) -> Unit,
 ) : ImageAnalysis.Analyzer, AutoCloseable {
 
-    private val landmarker: PoseLandmarker? = runCatching {
-        val base = BaseOptions.builder().setModelAssetPath("pose_landmarker_$model.task").build()
-        PoseLandmarker.createFromOptions(
-            context,
-            PoseLandmarker.PoseLandmarkerOptions.builder()
-                .setBaseOptions(base)
-                .setRunningMode(RunningMode.VIDEO)
-                .setNumPoses(1)
-                .build(),
-        )
-    }.onFailure { Log.e(TAG, "Could not load pose model", it) }.getOrNull()
+    private val landmarker: PoseLandmarker? = run {
+        val started = android.os.SystemClock.elapsedRealtime()
+        runCatching {
+            val base = BaseOptions.builder().setModelAssetPath("pose_landmarker_$model.task").build()
+            PoseLandmarker.createFromOptions(
+                context,
+                PoseLandmarker.PoseLandmarkerOptions.builder()
+                    .setBaseOptions(base)
+                    .setRunningMode(RunningMode.VIDEO)
+                    .setNumPoses(1)
+                    .build(),
+            )
+        }.onSuccess {
+            SessionDebug.sink?.invoke("DETECTOR_LOADED $model ms=${android.os.SystemClock.elapsedRealtime() - started}")
+        }.onFailure {
+            Log.e(TAG, "Could not load pose model $model", it)
+            SessionDebug.sink?.invoke("DETECTOR_FAILED $model ${it.javaClass.simpleName}") // in the pose log: no frame will be analysed
+        }.getOrNull()
+    }
 
     private var lastTimestampMs = -1L
 
