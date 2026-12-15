@@ -555,6 +555,11 @@ const val PLANK_ELBOW_HEIGHT = 0.02
  * 9 cm it floated 4.5 cm). The forearm rises gently from the elbow to it.
  */
 const val PLANK_WRIST_HEIGHT = 0.06
+/**
+ * How far above the floor a knee's joint sits in a knee plank, metres: the kneecap and the top of the shin under it. An adult's
+ * knee is about 10 cm deep front to back, so about half of that; not yet measured on the Stylized Skeleton's mesh.
+ */
+const val PLANK_KNEE_HEIGHT = 0.05
 
 /**
  * What a plank rests on at the front: the forearms (the elbows a forearm's thickness over the floor, the fists propping the wrists)
@@ -564,6 +569,55 @@ const val PLANK_WRIST_HEIGHT = 0.06
 enum class Prop(val left: HumanJoint, val right: HumanJoint, val height: Double) {
     FOREARMS(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW, PLANK_ELBOW_HEIGHT),
     HANDS(HumanJoint.L_WRIST, HumanJoint.R_WRIST, PLANK_WRIST_HEIGHT),
+}
+
+/**
+ * What a plank rests on at the back: the balls of the feet, or the knees in a knee plank (the picture's type: [PlankType.KNEE],
+ * [PlankType.HIGH_KNEE]). [left] and [right] are the contacts.
+ */
+enum class Base(val left: HumanJoint, val right: HumanJoint) {
+    FEET(HumanJoint.L_TOE, HumanJoint.R_TOE),
+    KNEES(HumanJoint.L_KNEE, HumanJoint.R_KNEE);
+
+    companion object {
+        /** What a plank of [type] rests on at the front and at the back. */
+        fun of(type: PlankType): Pair<Prop, Base> = when (type) {
+            PlankType.FOREARM -> Prop.FOREARMS to FEET
+            PlankType.HIGH -> Prop.HANDS to FEET
+            PlankType.KNEE -> Prop.FOREARMS to KNEES
+            PlankType.HIGH_KNEE -> Prop.HANDS to KNEES
+        }
+    }
+}
+
+/**
+ * The turn, about [root], that brings [contact] to height [targetY] in the vertical plane through them (keeping its heading
+ * along the floor), or null when it is already within [tolerance]. Out of reach, it goes as near as the limb allows.
+ */
+fun swingTo(root: Vec3, contact: Vec3, targetY: Double, tolerance: Double = 0.0): Quat? {
+    if (abs(contact.y - targetY) <= tolerance) return null
+    val v = contact - root
+    val up = Vec3(0.0, 1.0, 0.0)
+    val h = v.perpendicularTo(up).takeIf { it.length > 1e-6 }?.normalized() ?: return null
+    val sinNew = ((targetY - root.y) / v.length).coerceIn(-1.0, 1.0)
+    return Quat.fromTo(v, (h * sqrt(1 - sinNew * sinNew) + up * sinNew) * v.length)
+}
+
+/**
+ * Kneeling ([m], levelled, changed in place): a shin whose ball of the foot would sink under the floor (a kneecap,
+ * [PLANK_KNEE_HEIGHT], under the lower knee) swings up about its knee until it is [ballHeight] over it. The detector's depth keeps
+ * a kneeler's legs near straight (14 Dec 26.20 run), so set on its knees the feet would go through the floor.
+ */
+fun liftShins(m: MutableMap<HumanJoint, Vec3>, ballHeight: Double) {
+    val floor = listOfNotNull(m[HumanJoint.L_KNEE], m[HumanJoint.R_KNEE]).minOfOrNull { it.y }?.minus(PLANK_KNEE_HEIGHT) ?: return
+    for ((knee, ankle, toe) in listOf(
+        Triple(HumanJoint.L_KNEE, HumanJoint.L_ANKLE, HumanJoint.L_TOE), Triple(HumanJoint.R_KNEE, HumanJoint.R_ANKLE, HumanJoint.R_TOE),
+    )) {
+        val k = m[knee] ?: continue; val t = m[toe] ?: m[ankle] ?: continue
+        if (t.y >= floor + ballHeight) continue
+        val q = swingTo(k, t, floor + ballHeight) ?: continue
+        for (j in listOf(ankle, toe)) m[j]?.let { m[j] = k + q.rotate(it - k) }
+    }
 }
 
 /**
@@ -582,7 +636,7 @@ enum class Prop(val left: HumanJoint, val right: HumanJoint, val height: Double)
  * Returns the joints and the turn applied (for the camera, as levelling's), or null when the arms or hips aren't there.
  */
 fun groundPlank(
-    joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS,
+    joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS, base: Base = Base.FEET,
 ): Pair<Map<HumanJoint, Vec3>, Quat>? {
     val m = LinkedHashMap(joints)
     fun need(k: HumanJoint) = m[k]
@@ -609,8 +663,11 @@ fun groundPlank(
         val n = (side cross along).normalized()
         return if (n.dot(chest - elbowMid) >= 0) n else n * -1.0
     }
-    var n = normalFor(ankleMid, elbowMid)
-    repeat(2) { n = normalFor(ankleMid - n * ankleHeight, elbowMid - n * (prop.height * scale)) }
+    // (kneeling, through the elbows and the knees, a kneecap under them)
+    val backMid = if (base == Base.KNEES) Vec3.midpoint(m.getValue(HumanJoint.L_KNEE), m.getValue(HumanJoint.R_KNEE)) else ankleMid
+    val backHeight = if (base == Base.KNEES) PLANK_KNEE_HEIGHT * scale else ankleHeight
+    var n = normalFor(backMid, elbowMid)
+    repeat(2) { n = normalFor(backMid - n * backHeight, elbowMid - n * (prop.height * scale)) }
 
     // the balls of the feet: seen toes are kept; lost ones sit an ankle's height below the ankle
     for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
@@ -624,7 +681,9 @@ fun groundPlank(
     }
     // 4. level the floor, about the elbows
     val turn = Quat.fromTo(n, Vec3(0.0, 1.0, 0.0))
-    return m.mapValues { (_, v) -> elbowMid + turn.rotate(v - elbowMid) } to turn
+    val levelled = LinkedHashMap(m.mapValues { (_, v) -> elbowMid + turn.rotate(v - elbowMid) })
+    if (base == Base.KNEES) liftShins(levelled, ankleHeight)
+    return levelled to turn
 }
 
 /**
@@ -661,6 +720,7 @@ fun rebuildPlankLegs(m: MutableMap<HumanJoint, Vec3>, unreliable: Set<HumanJoint
  */
 fun heldPlank(
     joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, turn: Quat, prop: Prop = Prop.FOREARMS,
+    base: Base = Base.FEET,
 ): Map<HumanJoint, Vec3>? {
     val m = LinkedHashMap(joints)
     val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
@@ -673,6 +733,7 @@ fun heldPlank(
     for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
         if (turned[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) turned[toeJ] = turned.getValue(ankleJ) - Vec3(0.0, ankleHeight, 0.0)
     }
+    if (base == Base.KNEES) liftShins(turned, ankleHeight)
     return if (prop == Prop.FOREARMS) layForearms(turned) else turned
 }
 
@@ -703,10 +764,11 @@ fun plankGroundTurn(seen: Map<HumanJoint, Vec3>, seated: Map<HumanJoint, Vec3>):
  * [measured] (a plank) tipped by [angle] about the shoulder line through the elbows (the axis [plankTipAxis] gives), the forearms
  * then laid on the floor: each wrist [PLANK_WRIST_HEIGHT] - [PLANK_ELBOW_HEIGHT] above its elbow, propped by the fist.
  */
-fun tipPlank(measured: Map<HumanJoint, Vec3>, angle: Double, prop: Prop = Prop.FOREARMS): Map<HumanJoint, Vec3> {
+fun tipPlank(measured: Map<HumanJoint, Vec3>, angle: Double, prop: Prop = Prop.FOREARMS, base: Base = Base.FEET, ballHeight: Double = 0.0): Map<HumanJoint, Vec3> {
     val (axis, pivot) = plankTipAxis(measured, prop) ?: return measured
     val q = Quat.axisAngle(axis, angle)
-    val tipped = measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) }
+    val tipped = LinkedHashMap(measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) })
+    if (base == Base.KNEES) liftShins(tipped, ballHeight)
     return if (prop == Prop.FOREARMS) layForearms(tipped) else tipped
 }
 
@@ -728,26 +790,29 @@ fun plankTipAxis(measured: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS): P
     return axis to Vec3.midpoint(le, re)
 }
 
-/** How far above the floor each joint sits when it is a contact: forearms and fists in a plank, the ball of the foot otherwise. */
+/** How far above the floor each joint sits when it is a contact: forearms, fists and knees in a plank, the ball of the foot otherwise. */
 fun contactClearance(joint: HumanJoint, ballHeight: Double): Double = when (joint) {
     HumanJoint.L_ELBOW, HumanJoint.R_ELBOW -> PLANK_ELBOW_HEIGHT
     HumanJoint.L_WRIST, HumanJoint.R_WRIST -> PLANK_WRIST_HEIGHT
+    HumanJoint.L_KNEE, HumanJoint.R_KNEE -> PLANK_KNEE_HEIGHT
     else -> ballHeight
 }
 
 fun seatPlank(
     rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>, stretch: Map<HumanBone, Double>, prop: Prop = Prop.FOREARMS,
+    base: Base = Base.FEET,
 ): Pair<Map<HumanJoint, Vec3>, Quat> {
     val axis = plankTipAxis(measured, prop)?.first ?: return measured to Quat.IDENTITY
-    fun tipped(angle: Double): Map<HumanJoint, Vec3> = tipPlank(measured, angle, prop)
     // the ball of the foot's joint sits this far above the floor in the rest pose (the rig's floor is its lowest joint's level,
     // [groundOffset], and the rest pose stands on the floor at y = 0)
     val ballHeight = listOfNotNull(rest[HumanJoint.L_TOE], rest[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: 0.0
+    fun tipped(angle: Double): Map<HumanJoint, Vec3> = tipPlank(measured, angle, prop, base, ballHeight)
+    val backHeight = if (base == Base.KNEES) PLANK_KNEE_HEIGHT else ballHeight
     fun gap(angle: Double): Double? {
         val p = posedJoints(rest, retarget(rest, tipped(angle)), stretch)
         val e = listOfNotNull(p[prop.left], p[prop.right]).minOfOrNull { it.y } ?: return null
-        val t = listOfNotNull(p[HumanJoint.L_TOE], p[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: return null
-        return (e - prop.height) - (t - ballHeight) // both contacts' floor levels: under the forearm and under the foot
+        val t = listOfNotNull(p[base.left], p[base.right]).minOfOrNull { it.y } ?: return null
+        return (e - prop.height) - (t - backHeight) // both contacts' floor levels: under the forearm and under the foot (or knee)
     }
     val limit = 30 * kotlin.math.PI / 180
     var lo = -limit; var hi = limit

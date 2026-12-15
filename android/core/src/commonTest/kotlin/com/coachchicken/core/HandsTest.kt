@@ -206,6 +206,60 @@ class HandsTest {
         }
     }
 
+    /**
+     * A knee plank: the [forearmPlank]'s arms and torso, each knee a kneecap ([PLANK_KNEE_HEIGHT]) over the forearms' floor, the
+     * shins raised behind (the picture's knee about 100 degrees, as at 68-90 s on the 14 Dec 26.20 run).
+     */
+    private fun kneePlank(): Map<HumanJoint, Vec3> {
+        val p = forearmPlank().toMutableMap()
+        val floor = p.getValue(HumanJoint.L_ELBOW).y - PLANK_ELBOW_HEIGHT
+        for (s in listOf("L", "R")) {
+            val hip = p.getValue(HumanJoint.valueOf("${s}_HIP"))
+            val thigh = (rig.rest.getValue(HumanJoint.L_KNEE) - rig.rest.getValue(HumanJoint.L_HIP)).length
+            val ky = floor + PLANK_KNEE_HEIGHT
+            val knee = Vec3(hip.x - kotlin.math.sqrt(thigh * thigh - (hip.y - ky) * (hip.y - ky)), ky, hip.z)
+            val shin = Vec3(-kotlin.math.cos(40 * PI / 180), kotlin.math.sin(40 * PI / 180), 0.0) * 0.4
+            p[HumanJoint.valueOf("${s}_KNEE")] = knee
+            p[HumanJoint.valueOf("${s}_ANKLE")] = knee + shin
+            p[HumanJoint.valueOf("${s}_TOE")] = knee + shin * 1.3
+        }
+        return p
+    }
+
+    private fun assertKneels(j: Map<HumanJoint, Vec3>) {
+        val floor = floorUnder(j, rig.floorHeight)!!
+        for (k in listOf(HumanJoint.L_KNEE, HumanJoint.R_KNEE)) assertEquals(floor, j.getValue(k).y - PLANK_KNEE_HEIGHT, 0.03, "$k on the floor")
+        for (e in listOf(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW)) assertEquals(floor, j.getValue(e).y - PLANK_ELBOW_HEIGHT, 0.03, "$e on the floor")
+        for (t in listOf(HumanJoint.L_TOE, HumanJoint.R_TOE)) assertTrue(j.getValue(t).y - rig.floorHeight >= floor - 0.01, "$t not under the floor")
+    }
+
+    /**
+     * A knee plank rests on its forearms and its knees, not its toes: the seating put every plank's toes on the floor, so a knee plank
+     * was drawn as a full one (14 Dec 26.20 run, 68-90 s: typed knee, the drawn knees 20-25 cm up, the toes down).
+     */
+    @Test fun aKneePlankRestsOnItsKnees() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        assertEquals(PlankType.KNEE, plankType(plankMetrics(asLandmarks(kneePlank(), tilt), 1f)!!))
+        val driver = CharacterDriver(rig, LimbFit.OWN)
+        var pose: CharacterPose? = null
+        repeat(PLANK_SEAT_FRAMES + PROP_SWITCH_FRAMES + 4) { pose = driver.pose(asLandmarks(kneePlank(), tilt), null, front = false, planking = true, aspect = 1f) }
+        assertKneels(pose!!.joints)
+    }
+
+    /**
+     * The detector's depth doesn't see the knees come down: on the 26.20 run its 3D knees stayed where a full plank's are while the
+     * picture showed them on the rug. The picture's type decides: the body comes down onto the knees, the shins swing up off the floor.
+     */
+    @Test fun aKneePlankTheDetectorSeesStraightStillKneels() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val picture = asLandmarks(kneePlank(), tilt)
+        fun lms() = asLandmarks(forearmPlank(), tilt).mapIndexed { i, l -> l.copy(x = picture[i].x, y = picture[i].y) } // 3D straight, the picture kneeling
+        val driver = CharacterDriver(rig, LimbFit.OWN)
+        var pose: CharacterPose? = null
+        repeat(PLANK_SEAT_FRAMES + PROP_SWITCH_FRAMES + 4) { pose = driver.pose(lms(), null, front = false, planking = true, aspect = 1f) }
+        assertKneels(pose!!.joints)
+    }
+
     @Test fun aPlankSettlesTheDrawnSkeletonOntoItsContacts() {
         // seated on the approximation the drawn skeleton's feet floated and its back elbow stood up (6 Dec log): the drawn one is
         // what must touch. A badly seen left leg, raised, and the forearms on the floor

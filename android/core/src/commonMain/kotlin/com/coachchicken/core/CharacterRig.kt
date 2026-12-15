@@ -24,11 +24,11 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
      * rebuilt along the legs) instead of the phone's gravity, which on the first 3D log left one elbow in the air.
      */
     fun measure(
-        landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false, prop: Prop = Prop.FOREARMS,
+        landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false, prop: Prop = Prop.FOREARMS, base: Base = Base.FEET,
     ): Pair<Map<HumanJoint, Vec3>, Quat>? {
         if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
         val seen = jointsFromWorldLandmarks(landmarks)
-        if (planking) groundPlank(seen, unreliableJoints(landmarks), rest, prop)?.let { return it }
+        if (planking) groundPlank(seen, unreliableJoints(landmarks), rest, prop, base)?.let { return it }
         val up = screenUp?.let { cameraUpInModel(it, front) }?.takeIf { it.length > 1e-9 }
         val turn = up?.let { Quat.fromTo(it, Vec3(0.0, 1.0, 0.0)) } ?: Quat.IDENTITY
         return (if (up != null) levelToGravity(seen, up) else seen) to turn
@@ -59,9 +59,11 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         plantFeet: Boolean = false,
         /** What a plank rests on at the front: the forearms, or the hands in a high plank. */
         prop: Prop = Prop.FOREARMS,
+        /** What it rests on at the back: the balls of the feet, or the knees in a knee plank. */
+        base: Base = Base.FEET,
     ): CharacterPose {
         // in a plank, tip the body until the character's own front contacts and toes meet the floor ([seatPlank])
-        val (joints, tip) = if (planking && seat) seatPlank(rest, measured, stretch, prop) else measured to Quat.IDENTITY
+        val (joints, tip) = if (planking && seat) seatPlank(rest, measured, stretch, prop, base) else measured to Quat.IDENTITY
         var cur = joints
         var pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking)
         if (!planking) return pose
@@ -71,13 +73,13 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         var angle = 0.0
         repeat(2) { // tip and roll in turn: each disturbs the other a little
         if (seat) repeat(3) {
-            val g0 = contactGap(pose.joints, prop) ?: return@repeat
+            val g0 = contactGap(pose.joints, prop, base) ?: return@repeat
             if (abs(g0) < CONTACT_TOLERANCE) return@repeat
             val step = 0.03
-            val g1 = contactGap(poseSeated(tipPlank(cur, step, prop), tip * turn, stretch, hands, fingerLength, planking).joints, prop) ?: return@repeat
+            val g1 = contactGap(poseSeated(tipPlank(cur, step, prop, base, floorHeight), tip * turn, stretch, hands, fingerLength, planking).joints, prop, base) ?: return@repeat
             if (abs(g1 - g0) < 1e-9) return@repeat
             val d = (-g0 * step / (g1 - g0)).coerceIn(-0.3, 0.3)
-            cur = tipPlank(cur, d, prop); angle += d
+            cur = tipPlank(cur, d, prop, base, floorHeight); angle += d
             pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking)
         }
         // ...then roll it about its length (elbows to feet) until both drawn elbows are down (the back one stood 2 cm up on that log,
@@ -86,9 +88,9 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
             val g0 = elbowGap(pose.joints, prop) ?: return@repeat
             if (abs(g0) < CONTACT_TOLERANCE / 2) return@repeat
             val step = 0.03
-            val g1 = elbowGap(poseSeated(rollPlank(cur, step, prop), tip * turn, stretch, hands, fingerLength, planking).joints, prop) ?: return@repeat
+            val g1 = elbowGap(poseSeated(rollPlank(cur, step, prop, base), tip * turn, stretch, hands, fingerLength, planking).joints, prop) ?: return@repeat
             if (abs(g1 - g0) < 1e-9) return@repeat
-            cur = rollPlank(cur, (-g0 * step / (g1 - g0)).coerceIn(-0.3, 0.3), prop)
+            cur = rollPlank(cur, (-g0 * step / (g1 - g0)).coerceIn(-0.3, 0.3), prop, base)
             pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking)
         }
         }
@@ -96,9 +98,11 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         // not a foot lifted on purpose ([LIFTED_FOOT]), and each wrist as high over its drawn elbow as the fist props it; twice, as
         // the drawn limbs only follow the measured ones
         repeat(2) {
-            val feet = if (seat || plantFeet) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT) else cur
+            val feet = if (base == Base.KNEES) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_KNEE, HumanJoint.R_KNEE, maxGap = LIFTED_FOOT)
+                else if (seat || plantFeet) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT) else cur
             val arms = lowerHigher(feet, pose.joints, HumanJoint.L_SHOULDER, HumanJoint.R_SHOULDER, listOf("ELBOW", "WRIST"), prop.left, prop.right)
-            val lowered = if (prop == Prop.FOREARMS) settleWrists(arms, pose.joints) else arms
+            val wrists = if (prop == Prop.FOREARMS) settleWrists(arms, pose.joints) else arms
+            val lowered = if (base == Base.KNEES) liftDrawnShins(wrists, pose.joints) else wrists
             if (lowered != cur) { cur = lowered; pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking) }
         }
         val tipped = plankTipAxis(joints, prop)?.let { Quat.axisAngle(it.first, angle) } ?: Quat.IDENTITY
@@ -121,27 +125,44 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         return out
     }
 
+    /**
+     * Kneeling: [measured] with each shin whose drawn ball of the foot ([posed]) sinks under the floor (a kneecap under the lower
+     * drawn knee) swung up about its knee, by the angle that lifts the drawn one onto it ([liftShins], on the drawn skeleton).
+     */
+    private fun liftDrawnShins(measured: Map<HumanJoint, Vec3>, posed: Map<HumanJoint, Vec3>): Map<HumanJoint, Vec3> {
+        val floor = listOfNotNull(posed[HumanJoint.L_KNEE], posed[HumanJoint.R_KNEE]).minOfOrNull { it.y }?.minus(PLANK_KNEE_HEIGHT) ?: return measured
+        val out = LinkedHashMap(measured)
+        for (s in listOf("L_", "R_")) {
+            val k = HumanJoint.valueOf(s + "KNEE"); val t = HumanJoint.valueOf(s + "TOE")
+            val pk = posed[k] ?: continue; val pt = posed[t] ?: continue; val mk = out[k] ?: continue
+            if (pt.y >= floor + floorHeight - CONTACT_TOLERANCE / 2) continue
+            val q = swingTo(pk, pt, floor + floorHeight) ?: continue
+            for (j in listOf(HumanJoint.valueOf(s + "ANKLE"), t)) out[j]?.let { out[j] = mk + q.rotate(it - mk) }
+        }
+        return out
+    }
+
     /** The left drawn front contact's height over the right's ([prop]: elbows, or wrists in a high plank). */
     private fun elbowGap(j: Map<HumanJoint, Vec3>, prop: Prop): Double? {
         val l = j[prop.left] ?: return null; val r = j[prop.right] ?: return null
         return l.y - r.y
     }
 
-    /** [measured] rolled by [angle] about its length, the line from between the front contacts to between the balls of the feet. */
-    private fun rollPlank(measured: Map<HumanJoint, Vec3>, angle: Double, prop: Prop): Map<HumanJoint, Vec3> {
+    /** [measured] rolled by [angle] about its length, the line from between the front contacts to between the back ones ([base]). */
+    private fun rollPlank(measured: Map<HumanJoint, Vec3>, angle: Double, prop: Prop, base: Base): Map<HumanJoint, Vec3> {
         val le = measured[prop.left] ?: return measured; val re = measured[prop.right] ?: return measured
-        val lt = measured[HumanJoint.L_TOE] ?: return measured; val rt = measured[HumanJoint.R_TOE] ?: return measured
+        val lt = measured[base.left] ?: return measured; val rt = measured[base.right] ?: return measured
         val a = Vec3.midpoint(le, re); val axis = (Vec3.midpoint(lt, rt) - a).takeIf { it.length > 1e-6 }?.normalized() ?: return measured
         val q = Quat.axisAngle(axis, angle)
         val rolled = measured.mapValues { (_, v) -> a + q.rotate(v - a) }
         return if (prop == Prop.FOREARMS) layForearms(rolled) else rolled
     }
 
-    /** The gap between the floor under the drawn front contacts ([prop]) and the floor under the drawn balls of the feet. */
-    private fun contactGap(j: Map<HumanJoint, Vec3>, prop: Prop): Double? {
+    /** The gap between the floor under the drawn front contacts ([prop]) and the floor under the drawn back ones ([base]). */
+    private fun contactGap(j: Map<HumanJoint, Vec3>, prop: Prop, base: Base): Double? {
         val e = listOfNotNull(j[prop.left], j[prop.right]).minOfOrNull { it.y } ?: return null
-        val t = listOfNotNull(j[HumanJoint.L_TOE], j[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: return null
-        return (e - prop.height) - (t - floorHeight)
+        val t = listOfNotNull(j[base.left], j[base.right]).minOfOrNull { it.y } ?: return null
+        return (e - prop.height) - (t - if (base == Base.KNEES) PLANK_KNEE_HEIGHT else floorHeight)
     }
 
     /**
@@ -160,14 +181,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         val root = if (left) lr else rr
         val side = if (left) "L_" else "R_"
         val hip = posed[root] ?: return measured
-        val contact = if (left) l else r
-        val target = if (left) r.y else l.y
-        val v = contact - hip
-        val up = Vec3(0.0, 1.0, 0.0)
-        val h = v.perpendicularTo(up).takeIf { it.length > 1e-6 }?.normalized() ?: return measured
-        val sinNew = ((target - hip.y) / v.length).coerceIn(-1.0, 1.0)
-        val goal = (h * kotlin.math.sqrt(1 - sinNew * sinNew) + up * sinNew) * v.length
-        val q = Quat.fromTo(v, goal)
+        val q = swingTo(hip, if (left) l else r, if (left) r.y else l.y) ?: return measured
         val mRoot = measured[root] ?: return measured
         return measured.toMutableMap().also { m ->
             parts.map { HumanJoint.valueOf(side + it) }.forEach { j -> m[j]?.let { m[j] = mRoot + q.rotate(it - mRoot) } }
@@ -681,6 +695,8 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
     private var offPlank = 0
     // what the plank rests on at the front, from its type in the picture; switched after [PROP_SWITCH_FRAMES] fresh frames agree
     private var prop = Prop.FOREARMS
+    // and at the back: the feet, or the knees in a knee plank; switched with [prop]
+    private var base = Base.FEET
     private var propVotes = 0
 
     /**
@@ -703,28 +719,28 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
             if (fresh && ++offPlank >= PLANK_SEAT_RESET_FRAMES) { heldGround = null; seatSum = null; seatFrames = 0 }
         } else if (fresh) offPlank = 0
         if (planking && fresh) {
-            val seen = plankMetrics(landmarks, aspect)?.let { if (plankType(it) == PlankType.HIGH || plankType(it) == PlankType.HIGH_KNEE) Prop.HANDS else Prop.FOREARMS }
-            if (seen != null && seen != prop) {
-                // up onto the hands or down onto the forearms: the contacts change, so the ground is found again
-                if (++propVotes >= PROP_SWITCH_FRAMES) { prop = seen; propVotes = 0; heldGround = null; seatSum = null; seatFrames = 0 }
+            val seen = plankMetrics(landmarks, aspect)?.let { Base.of(plankType(it)) }
+            if (seen != null && seen != prop to base) {
+                // up onto the hands or down onto the forearms, onto the knees or the toes: the contacts change, so the ground is found again
+                if (++propVotes >= PROP_SWITCH_FRAMES) { prop = seen.first; base = seen.second; propVotes = 0; heldGround = null; seatSum = null; seatFrames = 0 }
             } else propVotes = 0
         }
         val hands = if (prop == Prop.HANDS) Hands.OPEN else Hands.FIST
         if (planking) heldGround?.let { turn ->
             if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
             val seen = jointsFromWorldLandmarks(landmarks)
-            val held = heldPlank(seen, unreliableJoints(landmarks), rig.rest, turn, prop) ?: return null
-            val pose = rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, plantFeet = feetDownInPicture(landmarks, aspect) == true, prop = prop)
+            val held = heldPlank(seen, unreliableJoints(landmarks), rig.rest, turn, prop, base) ?: return null
+            val pose = rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, plantFeet = feetDownInPicture(landmarks, aspect) == true, prop = prop, base = base)
             // the held ground drifts from the body over a minute (9 Dec log: the far elbow 1 cm up at first, 11-14 by the end), so it
             // follows the ground found afresh, slowly, on frames where both feet are down (not while one is lifted)
             if (fresh && feetLevel(pose.joints)) {
-                val solved = rig.measure(landmarks, screenUp, front, true, prop)?.let { (m, t) -> rig.poseFrom(m, t, stretch, hands = hands, planking = true, prop = prop) }
+                val solved = rig.measure(landmarks, screenUp, front, true, prop, base)?.let { (m, t) -> rig.poseFrom(m, t, stretch, hands = hands, planking = true, prop = prop, base = base) }
                 solved?.let { plankGroundTurn(seen, it.joints) }?.let { g -> heldGround = turn.slerp(g, PLANK_SEAT_FOLLOW).normalized() }
             }
             return pose
         }
-        val (measured, turn) = rig.measure(landmarks, screenUp, front, planking, prop) ?: return null
-        val pose = rig.poseFrom(measured, turn, stretch, hands = if (planking) hands else Hands.FIST, planking = planking, prop = prop)
+        val (measured, turn) = rig.measure(landmarks, screenUp, front, planking, prop, base) ?: return null
+        val pose = rig.poseFrom(measured, turn, stretch, hands = if (planking) hands else Hands.FIST, planking = planking, prop = prop, base = base)
         if (planking && fresh) plankGroundTurn(jointsFromWorldLandmarks(landmarks), pose.joints)?.let { g ->
             val sum = seatSum
             // averaged, each turned to the same side of the sphere as the first
@@ -737,8 +753,9 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
         return pose
     }
 
+    /** Both back contacts down: the balls of the feet, or the knees in a knee plank, within [FEET_LEVEL] of each other's height. */
     private fun feetLevel(j: Map<HumanJoint, Vec3>): Boolean {
-        val l = j[HumanJoint.L_TOE] ?: return false; val r = j[HumanJoint.R_TOE] ?: return false
+        val l = j[base.left] ?: return false; val r = j[base.right] ?: return false
         return abs(l.y - r.y) < FEET_LEVEL
     }
 }

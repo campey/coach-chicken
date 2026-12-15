@@ -94,7 +94,7 @@ body the camera sees best. Bends at the hip are given as a clinician would: 0° 
   above a zone locked in the forearm plank before it. The pose log marks it (`PLANK_TYPE high`).
 
 The checks are the same for all of them. Replayed, the demonstration's knee plank no longer warns, and every earlier hip drop is
-still caught. The 3D character rests on its forearms or, in a high plank, on its hands (docs/CHARACTERS.md).
+still caught. The 3D character rests on its forearms or, in a high plank, on its hands, and in a knee plank on its knees (docs/CHARACTERS.md).
 | **Hip height** (in 3D: the hips' height above the floor as a share of the shoulders', the body levelled by the phone's gravity) | at least 0.62 | at least 0.62 | Only judged once the hold has started (that is when the phone's gravity is read) and when the detector gives 3D points. Replaying the two planks with the hips let down: hips on the floor read 0.50-0.62 in their first drops, good holds 0.67 and up. Later drops in one run read 0.64-0.69, which only the extension limit catches, so this adds to the angle checks rather than replacing them: it catches drops with only 15° of extension, and a sag with the legs out of the picture, which no angle can see (issue #26). |
 | **Body slope** (shoulder to lowest point, against the camera) | at most 28° | not used | It is measured against the camera's horizon, so a phone propped at a tilt reads a straight plank as 12-17°. Perfect is about shape, not tilt. |
 | **Forearm propped** (elbow below the shoulder) | at least 0.10 of the torso | at least 0.20 | Tells a plank from lying flat (about 0.0). 0.30 was too strict: a moving sleeve dipped single frames to 0.20-0.29. |

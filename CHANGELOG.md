@@ -35,7 +35,7 @@ What changed in each release, newest first. The full text of each release, as it
   plank type changes mid-plank, the green zone moves to where the hips now are.
 - **Plank types** (issue #26): forearm, high (arms straight) and knee planks are all planks, told apart from the picture and
   written to the pose log's new `type` column. A knee plank's body line now runs to the knee, so lifted shins no longer read as
-  sagging hips. In a high plank the 3D character rests on its hands, arms straight.
+  sagging hips. In a high plank the 3D character rests on its hands, arms straight; in a knee plank, on its knees.
 - **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
   what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
   `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule

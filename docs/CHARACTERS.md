@@ -203,6 +203,15 @@ type (`PROP_SWITCH_FRAMES`) and finds the ground again. Replayed on the 14 Dec d
 the floor, the elbows 29-34 cm up, the arms 143-153 degrees straight, the shoulders 0.61-0.64 m up (0.34-0.41 on the forearms);
 about a second to switch each way.
 
+**Knees or feet.** A knee plank (`plankType` KNEE or HIGH_KNEE) rests on its knees at the back instead of the balls of its feet
+(`Base`): the floor runs through the front contacts and the knees, a kneecap (`PLANK_KNEE_HEIGHT`, 5 cm, an estimate not yet
+measured on the mesh) under the knee joints, and a shin whose foot would go through that floor swings up about its knee
+(`liftShins`). The detector's depth never brings a kneeler's knees down: on the 14 Dec 26.20 run its knees stayed 20-25 cm up, as in
+a full plank, with the toes on the floor, while the picture showed them on the rug. So the picture's type decides, switched with the
+front contacts. Replayed on that run's knee plank (68-90 s): the drawn knees 1-7 cm off the lowest point, the hips 12-19 cm (23-31
+before). A knee plank with the shins flat on the floor still reads as a forearm plank in the picture (its knee opens to 153-169
+degrees, like a hip drop's) and is drawn on its toes.
+
 **Holding the ground once the plank has settled** (issue #26). Solved afresh every frame, the seating put the feet back on the floor
 whatever they did, so a lifted leg showed late and came in with a snap. So `CharacterDriver` solves it, as above, only on the
 plank's first 12 fresh detector frames (`PLANK_SEAT_FRAMES`, under a second), reads off the turn it found from the detector's axes
