@@ -36,6 +36,8 @@ class PoseLog(
         targetOffset: Float? = null,
         /** The plank's type when it is one (forearm, high, knee, high-knee: [PlankType]), else null (written empty). */
         type: PlankType? = null,
+        /** How long the pose detector took on this frame, ms (the platform's measure; null when it doesn't give one). */
+        detectMs: Long? = null,
     ) {
         if (lastFrameMs != Long.MIN_VALUE && tMs - lastFrameMs < minIntervalMs) return
         lastFrameMs = tMs
@@ -53,7 +55,7 @@ class PoseLog(
         }
         val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
         val pres = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.presence.toDouble(), 2) } ?: "" }
-        push("$tMs,$phase,$grade,${type?.id ?: ""},${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres")
+        push("$tMs,$phase,$grade,${type?.id ?: ""},${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres,${detectMs ?: ""}")
     }
 
     fun render(): String = buildString {
@@ -76,9 +78,10 @@ class PoseLog(
     companion object {
         /**
          * The row format. 2: raw input and decisions only (the derived measures side..min_pres dropped; each joint's presence added
-         * after its visibility). Logs before it carry no number (call them 1).
+         * after its visibility). 3: the detector's time on the frame (`det_ms`) at the end of the row. Logs before 2 carry no number
+         * (call them 1).
          */
-        const val VERSION = 2
+        const val VERSION = 3
         /** Nose, shoulders, elbows, wrists, hips, knees, ankles, then the rest of the head: eyes, ears, mouth corners. */
         val LOGGED = listOf(0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 2, 5, 7, 8, 9, 10)
         private val NAMES = listOf(
@@ -98,6 +101,6 @@ class PoseLog(
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
             WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
             (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" } + "," +
-            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_p" }
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_p" } + ",det_ms"
     }
 }

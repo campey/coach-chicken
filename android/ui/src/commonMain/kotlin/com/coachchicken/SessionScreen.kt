@@ -3,6 +3,7 @@ package com.coachchicken
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import com.coachchicken.core.Vec3
 import com.coachchicken.core.debugShotsDue
+import com.coachchicken.core.debugFramesDue
 import com.coachchicken.core.formatFixed
 import com.coachchicken.core.Exercise
 import com.coachchicken.core.Exercises
@@ -87,6 +88,9 @@ fun SessionScreen(
     onSelectExercise: (String) -> Unit = {},
     /** Turns a debug build's automatic screenshots and camera frames on or off. */
     onToggleDebug: () -> Unit = {},
+    /** The pose detector's models to pick from (more than one only in a debug build), and picking one. */
+    poseModels: List<String> = listOf("lite"),
+    onSelectPoseModel: (String) -> Unit = {},
     /** The platform's camera: shows the preview in [modifier] and reports each frame's pose (landmarks, picture aspect). */
     camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit,
 ) {
@@ -115,6 +119,16 @@ fun SessionScreen(
         if (state.phase != Phase.PLANKING) { shotsUpTo[0] = 0L; return@LaunchedEffect }
         if (state.debugCapture) debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot?.invoke("${state.exercise}-${it}s") }
         shotsUpTo[0] = state.elapsedMs
+    }
+    // ...and, with them on, the camera's frame every [DEBUG_FRAME_EVERY_MS], named by the pose log's clock, to test detectors on
+    val debugFrame = rememberDebugCameraFrame()
+    val framesUpTo = remember { longArrayOf(0L) }
+    LaunchedEffect(state.phase, state.elapsedMs) {
+        if (state.phase != Phase.PLANKING) { framesUpTo[0] = 0L; return@LaunchedEffect }
+        if (state.debugCapture && debugFramesDue(framesUpTo[0], state.elapsedMs) > 0) state.pose?.let {
+            debugFrame?.invoke("${state.exercise}-t${formatFixed(it.logMs / 1000.0, 1)}s")
+        }
+        framesUpTo[0] = state.elapsedMs
     }
     // ...and the moment a plank is warned (the form lost for a second: most lapses end there, recovered) and the moment it pauses
     // (lost for the grace), to see what the grading saw
@@ -163,6 +177,7 @@ fun SessionScreen(
             // the other mode, to switch to (Plank / Pose)
             if (state.phase == Phase.READY) modes.firstOrNull { it.id != exercise.id }?.let { other -> add(other.name to { onSelectExercise(other.id) }) }
             if (state.phase == Phase.READY && debugShot != null) add((if (state.debugCapture) "Debug on" else "Debug off") to onToggleDebug)
+            if (state.phase == Phase.READY && poseModels.size > 1) add("Model ${state.poseModel}" to { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) })
             if (onCam) add((if (state.frontCamera) "Rear cam" else "Front cam") to onFlip)
             if (onCam && onCopyLog != null && !planking) add("Save log" to onCopyLog)
         }
@@ -178,6 +193,7 @@ fun SessionScreen(
                 planking, reached, status, hold, timerText, onStartPlank, onEnd, onFlip, onClose, onCopyLog, modes.map { it.name }, panelW,
                 selected = modes.indexOf(exercise), onSelect = { onSelectExercise(modes[it].id) },
                 debugOn = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
+                poseModel = state.poseModel.takeIf { poseModels.size > 1 }, onNextPoseModel = { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) },
             )
         } else
         Column(
@@ -239,3 +255,6 @@ private fun CameraLayer(
     )
 }
 
+
+/** The model after [current] in [models], round to the first: the debug button steps through them. */
+fun nextPoseModel(models: List<String>, current: String): String = models[(models.indexOf(current) + 1) % models.size]

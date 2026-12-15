@@ -49,6 +49,8 @@ interface AppHost {
     val reminders: ReminderHost
     /** The camera preview and pose detection for the session screen. */
     val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit
+    /** The pose detector's models this build carries (a debug build: lite, full and heavy, to compare); the camera uses the state's. */
+    val poseModels: List<String> get() = listOf("lite")
 }
 
 /** The whole app: theme, the first-launch reminder question, and which screen shows. Shared by Android and iOS. */
@@ -130,6 +132,8 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     onGravity = coach::useGravity,
                     onSelectExercise = coach::selectExercise,
                     onToggleDebug = coach::toggleDebugCapture,
+                    poseModels = host.poseModels,
+                    onSelectPoseModel = coach::selectPoseModel,
                     camera = host.camera,
                 )
                 Phase.HOME -> HomeScreen(

@@ -71,4 +71,6 @@ data class UiState(
     val exercise: String = "plank",
     /** In a debug build, whether the automatic screenshots and camera frames are taken (the button on the session's start screen). */
     val debugCapture: Boolean = true,
+    /** The pose detector's model ("lite", "full" or "heavy": MediaPipe's sizes); only a debug build can pick another than lite. */
+    val poseModel: String = "lite",
 )

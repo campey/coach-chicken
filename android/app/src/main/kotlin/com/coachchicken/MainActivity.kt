@@ -82,6 +82,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -156,7 +157,14 @@ class MainActivity : ComponentActivity() {
                         override fun scheduleTest() = Reminders.scheduleTest(context)
                     }
                     override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
-                        { front, m, onPose -> AndroidCamera(front, m, onPose) }
+                        { front, m, onPose ->
+                            val model by coach.state.collectAsState()
+                            AndroidCamera(front, m, onPose, model = model.poseModel, onTime = coach::onDetectorTime)
+                        }
+                    // the models this build carries: a debug build downloads full and heavy beside lite (app/build.gradle.kts)
+                    override val poseModels: List<String> = listOf("lite", "full", "heavy").filter { m ->
+                        runCatching { context.assets.open("pose_landmarker_$m.task").close(); true }.getOrDefault(false)
+                    }
                 }
             }
             AuraFarmApp(coach, host)

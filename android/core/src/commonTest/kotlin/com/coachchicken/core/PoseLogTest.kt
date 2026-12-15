@@ -46,7 +46,18 @@ class PoseLogTest {
 
     @Test fun theFormatVersionIsInTheFirstLine() {
         assertTrue(PoseLog().render().lines().first().startsWith("# Aura Farm pose log v${PoseLog.VERSION}. Rows: t_ms,"))
-        assertEquals(2, PoseLog.VERSION)
+        assertEquals(3, PoseLog.VERSION)
+    }
+
+    /** How long the detector took on the frame (ms): the row's last column, to compare models' cost on the phone; empty if unknown. */
+    @Test fun theDetectorsTimeEndsTheRow() {
+        val log = PoseLog()
+        log.addFrame(0, "READY", pose(), 1f, PlankGrade.OK, detectMs = 23)
+        log.addFrame(1000, "READY", pose(), 1f, PlankGrade.OK)
+        val header = log.render().lines().first { it.startsWith("t_ms,") }.split(',')
+        assertEquals("det_ms", header.last())
+        assertEquals(listOf("23", ""), rows(log).map { it.split(',').last() })
+        assertEquals(header.size, rows(log).first().split(',').size)
     }
 
     @Test fun filterAndAuraAreLogged() {
@@ -70,7 +81,7 @@ class PoseLogTest {
         assertEquals("0.90", row[header.indexOf("lhip_v")])
         assertEquals("0.37", row[header.indexOf("lhip_p")], rows(log).single())
         assertTrue(header.indexOf("rfoot_v") < header.indexOf("nose_p"))
-        assertEquals(header.size - 1, header.indexOf("rfoot_p"))
+        assertEquals(header.size - 2, header.indexOf("rfoot_p")) // then only the detector's time (v3)
     }
 
     @Test fun theDetectorsWorldPositionsAndTheToesComeAtTheEndOfARow() {

@@ -93,8 +93,8 @@ searched in part. (It was a share sheet first, but that only reaches the Claude 
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
-# Aura Farm pose log v2. Rows: t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
-# camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
+# Aura Farm pose log v3. Rows: t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
+# camera=front on=true detector=lite app=0.8.1 (t_ms is the on-screen t= clock)
 11720,READY,PERFECT,forearm,0.17,0.02,0.35,1.333,0.209,0.452,0.909,0.584,...
 # 13469 PLANK_START
 # 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
@@ -119,17 +119,20 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 | `lsho_wx … rmou_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes; then of the rest of the face (`nose`, `leye`, `reye`, `lmou`, `rmou`), which turns its head. Empty when the detector gave none. Added with issue #14; the face's added after 0.8.0-26.7, absent from older logs. |
 | `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
 | `nose_p … rfoot_p` | Each joint's MediaPipe *presence* (0..1), in the same order: evidence for telling "something is in the way" from "you got up", not used to judge anything yet. Added in v2. |
+| `det_ms` | How long the pose detector took on that frame, milliseconds (Android: MediaPipe's call alone, not the camera or the drawing), to compare models' cost on the phone. Empty where the platform doesn't time it (iOS for now). Added in v3, last in the row. |
 
 A row is **raw input and what the app decided**, nothing worked out from the joints: the measures the form checks use (hip flexion,
 thigh flexion, the hip's height in 3D and the rest, see [DESIGN.md](DESIGN.md#what-counts-as-a-plank)) are worked out again by
 whatever replays the log, under the rules it is testing. Logged ones went stale whenever a rule changed.
 
-**Versions.** The first line names the format: `# Aura Farm pose log v2. Rows: …`. A log whose first line has no number is v1
+**Versions.** The first line names the format: `# Aura Farm pose log v3. Rows: …`. v3 adds `det_ms` at the end of the row, and
+the meta line names the detector's model (`detector=lite|full|heavy`); v2 is the same without them. A log whose first line has no number is v1
 (0.8.0 and before): after `aspect` it also had the derived columns `side`, `lower`, `body_deg`, `hip_deg` (later `hip_flex`),
 `knee_deg` (later `thigh_flex`), `elbow_drop`, `elbow_off`, `min_vis` and `min_pres`, and no `_p` columns. Readers look columns up
 by name, so both versions replay.
 
-Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `DETECTOR lite|full|heavy` (a debug build's model
+picked before the start), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's

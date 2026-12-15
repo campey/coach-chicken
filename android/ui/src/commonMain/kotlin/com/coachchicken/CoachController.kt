@@ -140,7 +140,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         resetGoal()
         recorder.clear()
         cameraStartedAt = platform.elapsedRealtimeMs()
-        poseLog.clear("camera=${if (_state.value.frontCamera) "front" else "back"} on=$camera app=${platform.appVersion} (t_ms is the on-screen t= clock)")
+        poseLog.clear("camera=${if (_state.value.frontCamera) "front" else "back"} on=$camera detector=${_state.value.poseModel} app=${platform.appVersion} (t_ms is the on-screen t= clock)")
         _state.update { it.copy(phase = Phase.READY, elapsedMs = 0, cameraOn = camera, pose = null, goalMs = goalFor(it.exercise)) }
     }
 
@@ -159,6 +159,20 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
 
     /** A debug build's automatic screenshots and camera frames, on or off (the button on the session's start screen). */
     fun toggleDebugCapture() = _state.update { it.copy(debugCapture = !it.debugCapture) }
+
+    /** How long the pose detector took on the frame about to arrive at [onPose], ms: written to its pose log row. */
+    @kotlin.concurrent.Volatile private var detectMs: Long? = null
+
+    /** The platform's timing of the detector on the next frame it reports ([onPose]), for the pose log: models differ in cost. */
+    fun onDetectorTime(ms: Long) { detectMs = ms }
+
+    /** A debug build's pose detector model ("lite", "full", "heavy"), picked before starting; logged, to compare them on one run. */
+    fun selectPoseModel(id: String) {
+        if (_state.value.phase != Phase.READY || _state.value.poseModel == id) return
+        poseLog.addEvent(cameraMs(), "DETECTOR $id")
+        tracker.reset()
+        _state.update { it.copy(poseModel = id, pose = null) }
+    }
 
     /** The plank's type held steady ([PlankTypeFilter]): when it changes mid-plank the green zone moves with it. */
     private val typeFilter = PlankTypeFilter()
@@ -374,7 +388,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val hip = landmarks?.let { plankHip(it, side = target?.side) }
             val offset = if (target != null && hip != null) target!!.offset(hip, aspect) else null
 
-            poseLog.addFrame(cameraMs(), if (freePose && before.phase == Phase.PLANKING) "POSING" else before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset, type)
+            poseLog.addFrame(cameraMs(), if (freePose && before.phase == Phase.PLANKING) "POSING" else before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset, type, detectMs)
             lastAspect = aspect
             val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat() // flexion +, extension -
             if (!freePose) recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise

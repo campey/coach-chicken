@@ -18,11 +18,15 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
  */
 class PoseAnalyzer(
     context: Context,
+    /** MediaPipe's model size: "lite" (the app's), or in a debug build "full" or "heavy" (assets/pose_landmarker_<model>.task). */
+    model: String = "lite",
+    /** How long the detector took on the frame, ms; called just before [onResult] for it. */
+    private val onTime: (Long) -> Unit = {},
     private val onResult: (landmarks: List<Landmark>?, aspect: Float) -> Unit,
 ) : ImageAnalysis.Analyzer, AutoCloseable {
 
     private val landmarker: PoseLandmarker? = runCatching {
-        val base = BaseOptions.builder().setModelAssetPath(MODEL).build()
+        val base = BaseOptions.builder().setModelAssetPath("pose_landmarker_$model.task").build()
         PoseLandmarker.createFromOptions(
             context,
             PoseLandmarker.PoseLandmarkerOptions.builder()
@@ -48,7 +52,9 @@ class PoseAnalyzer(
                 Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
 
             DebugCamera.take(upright) // only when a debug screenshot asked for it
+            val started = android.os.SystemClock.elapsedRealtimeNanos()
             val result = lm.detectForVideo(BitmapImageBuilder(upright).build(), ts)
+            onTime((android.os.SystemClock.elapsedRealtimeNanos() - started) / 1_000_000)
             val world = result.worldLandmarks().firstOrNull() // 3D, metres, for the rigged character
             val points = result.landmarks().firstOrNull()?.mapIndexed { i, it ->
                 Landmark(it.x(), it.y(), it.visibility().orElse(0f), it.presence().orElse(0f),
@@ -67,7 +73,6 @@ class PoseAnalyzer(
     }
 
     private companion object {
-        const val MODEL = "pose_landmarker_lite.task"
         const val TAG = "PoseAnalyzer"
     }
 }

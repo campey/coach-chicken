@@ -100,6 +100,8 @@ fun SideHud(
     selected: Int = 0, onSelect: (Int) -> Unit = {},
     /** A debug build's screenshots and camera frames: on, off, or null for no button (a release build). */
     debugOn: Boolean? = null, onToggleDebug: () -> Unit = {},
+    /** A debug build's pose detector model, stepped through by its button; null for no button. */
+    poseModel: String? = null, onNextPoseModel: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -128,6 +130,10 @@ fun SideHud(
                         if (debugOn != null) {
                             GapW(10.dp)
                             CameraRoundButton(onToggleDebug, size = 44.dp) { DebugLabel(debugOn) }
+                        }
+                        if (poseModel != null) {
+                            GapW(10.dp)
+                            CameraRoundButton(onNextPoseModel, size = 44.dp) { ModelLabel(poseModel) }
                         }
                     }
                 }
@@ -168,6 +174,12 @@ private fun poseStatusText(state: UiState): String = when {
     !state.cameraOn -> "Pose needs the camera."
     state.pose == null || state.pose.grade == PlankGrade.NO_BODY -> "Prop the phone so the camera sees you, then tap the red button."
     else -> "Tap the red button for a minute of posing: the skeleton follows you, nothing is judged."
+}
+
+/** The model button's face: the detector's size, LITE, FULL or HEAVY. */
+@Composable
+private fun ModelLabel(model: String) {
+    Text(model.uppercase(), color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
 }
 
 /** The debug button's face: DBG, bright when the screenshots and camera frames are on, dim and struck through when off. */

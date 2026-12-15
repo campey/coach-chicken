@@ -113,6 +113,14 @@ actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? {
     }
 }
 
+@Composable
+actual fun rememberDebugCameraFrame(): ((label: String) -> Unit)? {
+    val context = LocalContext.current
+    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    if (!debuggable || android.os.Build.VERSION.SDK_INT < 29) return null
+    return remember(context) { { label: String -> DebugCamera.request(context, label) } }
+}
+
 /**
  * A debug picture, kept in memory as a JPEG until the session's bundle is saved ([rememberDebugBundleSaver]): saved one by one into
  * Downloads they were a dozen files a plank to pick out (and in Pictures they filled the owner's gallery).
@@ -166,14 +174,16 @@ private suspend fun saveDebugBundle(context: Context, name: String, log: String)
  * It is a photo of the player: it stays on the phone, beside the screenshots.
  */
 object DebugCamera {
-    private val pending = java.util.concurrent.atomic.AtomicReference<Pair<Context, String>?>(null)
+    // asked for, not yet taken: a screenshot's and a timed frame's can fall on the same moment, so each is kept
+    private val pending = java.util.concurrent.ConcurrentLinkedQueue<Pair<Context, String>>()
 
-    fun request(context: Context, label: String) { pending.set(context.applicationContext to label) }
+    fun request(context: Context, label: String) { pending.add(context.applicationContext to label) }
 
-    /** Called with each upright camera frame; saves it if a debug screenshot asked for it. */
+    /** Called with each upright camera frame; saves it once for each request waiting. */
     fun take(frame: Bitmap) {
-        val (context, label) = pending.getAndSet(null) ?: return
+        if (pending.isEmpty()) return
+        val asked = generateSequence { pending.poll() }.toList()
         val copy = frame.copy(Bitmap.Config.ARGB_8888, false) ?: return
-        Thread { saveDebugImage(context, copy, "aura-farm-$label-camera") }.start()
+        Thread { asked.forEach { (context, label) -> saveDebugImage(context, copy, "aura-farm-$label-camera") } }.start()
     }
 }
