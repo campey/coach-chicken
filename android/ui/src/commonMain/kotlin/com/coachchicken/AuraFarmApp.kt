@@ -51,6 +51,8 @@ interface AppHost {
     val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit
     /** The pose detector's models this build carries (a debug build: lite, full and heavy, to compare); the camera uses the state's. */
     val poseModels: List<String> get() = listOf("lite")
+    /** Where the detector can run (a debug build on Android: the CPU or the GPU, to compare); the camera uses the state's. */
+    val poseDelegates: List<String> get() = listOf("cpu")
 }
 
 /** The whole app: theme, the first-launch reminder question, and which screen shows. Shared by Android and iOS. */
@@ -134,6 +136,8 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     onToggleDebug = coach::toggleDebugCapture,
                     poseModels = host.poseModels,
                     onSelectPoseModel = coach::selectPoseModel,
+                    poseDelegates = host.poseDelegates,
+                    onSelectPoseDelegate = coach::selectPoseDelegate,
                     camera = host.camera,
                 )
                 Phase.HOME -> HomeScreen(

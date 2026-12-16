@@ -73,4 +73,6 @@ data class UiState(
     val debugCapture: Boolean = true,
     /** The pose detector's model ("lite", "full" or "heavy": MediaPipe's sizes); only a debug build can pick another than lite. */
     val poseModel: String = "lite",
+    /** Where the detector runs: "cpu", or in a debug build "gpu" (the phone's graphics chip, falling back to the CPU if it can't). */
+    val poseDelegate: String = "cpu",
 )

@@ -273,6 +273,7 @@ class StartSequenceScreenshotTest {
                         posing, false, statusText(UiState(phase = if (posing) Phase.PLANKING else Phase.READY, cameraOn = true, exercise = "pose"), false), 0f, "0:42",
                         {}, {}, {}, {}, {}, listOf("Plank", "Pose"), 240.dp, selected = 1, debugOn = debug,
                         poseModel = if (debug) "heavy" else null, // a debug build's detector model button, beside DBG
+                        poseDelegate = if (debug) "gpu" else null, // and where it runs
                     )
                 }
             }

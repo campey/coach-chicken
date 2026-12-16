@@ -140,7 +140,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         resetGoal()
         recorder.clear()
         cameraStartedAt = platform.elapsedRealtimeMs()
-        poseLog.clear("camera=${if (_state.value.frontCamera) "front" else "back"} on=$camera detector=${_state.value.poseModel} app=${platform.appVersion} (t_ms is the on-screen t= clock)")
+        poseLog.clear("camera=${if (_state.value.frontCamera) "front" else "back"} on=$camera detector=${_state.value.poseModel} delegate=${_state.value.poseDelegate} app=${platform.appVersion} (t_ms is the on-screen t= clock)")
         _state.update { it.copy(phase = Phase.READY, elapsedMs = 0, cameraOn = camera, pose = null, goalMs = goalFor(it.exercise)) }
     }
 
@@ -159,6 +159,14 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
 
     /** A debug build's automatic screenshots and camera frames, on or off (the button on the session's start screen). */
     fun toggleDebugCapture() = _state.update { it.copy(debugCapture = !it.debugCapture) }
+
+    /** A debug build's choice of where the detector runs ("cpu", "gpu"), picked before starting; logged like the model. */
+    fun selectPoseDelegate(id: String) {
+        if (_state.value.phase != Phase.READY || _state.value.poseDelegate == id) return
+        poseLog.addEvent(cameraMs(), "DELEGATE $id")
+        tracker.reset()
+        _state.update { it.copy(poseDelegate = id, pose = null) }
+    }
 
     /** How long the pose detector took on the frame about to arrive at [onPose], ms: written to its pose log row. */
     @kotlin.concurrent.Volatile private var detectMs: Long? = null

@@ -9,7 +9,8 @@ What changed in each release, newest first. The full text of each release, as it
 ### Added
 - **Debug builds can pick the pose detector's model** (lite, the app's; full; heavy) with a button beside DBG, to compare them on
   the phone. The pose log (format v3) names the model and gives each frame the detector's time in ms (`det_ms`), and the debug zip
-  keeps a camera frame about every 2 s of a plank, named by the log's clock, to test detectors on afterwards. Release builds are unchanged.
+  keeps a camera frame about every 2 s of a plank, named by the log's clock, to test detectors on afterwards. A second button runs the
+  detector on the GPU instead of the CPU (falling back to the CPU if it can't), logged as `delegate=`. Release builds are unchanged.
 
 ### Changed
 - **Hips on the floor no longer count** (issue #26): the hips may extend (sag) at most 16° from straight (15° for a perfect

@@ -91,6 +91,9 @@ fun SessionScreen(
     /** The pose detector's models to pick from (more than one only in a debug build), and picking one. */
     poseModels: List<String> = listOf("lite"),
     onSelectPoseModel: (String) -> Unit = {},
+    /** Where the detector may run (more than one only in a debug build), and picking one. */
+    poseDelegates: List<String> = listOf("cpu"),
+    onSelectPoseDelegate: (String) -> Unit = {},
     /** The platform's camera: shows the preview in [modifier] and reports each frame's pose (landmarks, picture aspect). */
     camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit,
 ) {
@@ -178,6 +181,7 @@ fun SessionScreen(
             if (state.phase == Phase.READY) modes.firstOrNull { it.id != exercise.id }?.let { other -> add(other.name to { onSelectExercise(other.id) }) }
             if (state.phase == Phase.READY && debugShot != null) add((if (state.debugCapture) "Debug on" else "Debug off") to onToggleDebug)
             if (state.phase == Phase.READY && poseModels.size > 1) add("Model ${state.poseModel}" to { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) })
+            if (state.phase == Phase.READY && poseDelegates.size > 1) add("Run on ${state.poseDelegate}" to { onSelectPoseDelegate(nextPoseModel(poseDelegates, state.poseDelegate)) })
             if (onCam) add((if (state.frontCamera) "Rear cam" else "Front cam") to onFlip)
             if (onCam && onCopyLog != null && !planking) add("Save log" to onCopyLog)
         }
@@ -194,6 +198,7 @@ fun SessionScreen(
                 selected = modes.indexOf(exercise), onSelect = { onSelectExercise(modes[it].id) },
                 debugOn = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
                 poseModel = state.poseModel.takeIf { poseModels.size > 1 }, onNextPoseModel = { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) },
+                poseDelegate = state.poseDelegate.takeIf { poseDelegates.size > 1 }, onNextPoseDelegate = { onSelectPoseDelegate(nextPoseModel(poseDelegates, state.poseDelegate)) },
             )
         } else
         Column(
@@ -256,5 +261,5 @@ private fun CameraLayer(
 }
 
 
-/** The model after [current] in [models], round to the first: the debug button steps through them. */
+/** The model (or delegate) after [current] in [models], round to the first: the debug buttons step through them. */
 fun nextPoseModel(models: List<String>, current: String): String = models[(models.indexOf(current) + 1) % models.size]

@@ -102,6 +102,8 @@ fun SideHud(
     debugOn: Boolean? = null, onToggleDebug: () -> Unit = {},
     /** A debug build's pose detector model, stepped through by its button; null for no button. */
     poseModel: String? = null, onNextPoseModel: () -> Unit = {},
+    /** Where a debug build's detector runs (CPU or GPU), stepped by its button; null for no button. */
+    poseDelegate: String? = null, onNextPoseDelegate: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -125,15 +127,19 @@ fun SideHud(
                         CameraRoundButton(onFlip, size = 52.dp) { FlipIcon() }
                     }
                     ShutterButton(onStart)
-                    Row(Modifier.padding(bottom = 8.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (onCopyLog != null) LogButton(onCopyLog)
-                        if (debugOn != null) {
-                            GapW(10.dp)
-                            CameraRoundButton(onToggleDebug, size = 44.dp) { DebugLabel(debugOn) }
+                    Column(Modifier.padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // a debug build's detector: its model and where it runs, a row of their own (four in one row didn't fit)
+                        if (poseModel != null || poseDelegate != null) Row(Modifier.padding(bottom = 10.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (poseModel != null) CameraRoundButton(onNextPoseModel, size = 44.dp) { ModelLabel(poseModel) }
+                            if (poseModel != null && poseDelegate != null) GapW(10.dp)
+                            if (poseDelegate != null) CameraRoundButton(onNextPoseDelegate, size = 44.dp) { ModelLabel(poseDelegate) }
                         }
-                        if (poseModel != null) {
-                            GapW(10.dp)
-                            CameraRoundButton(onNextPoseModel, size = 44.dp) { ModelLabel(poseModel) }
+                        Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (onCopyLog != null) LogButton(onCopyLog)
+                            if (debugOn != null) {
+                                GapW(10.dp)
+                                CameraRoundButton(onToggleDebug, size = 44.dp) { DebugLabel(debugOn) }
+                            }
                         }
                     }
                 }
@@ -176,7 +182,7 @@ private fun poseStatusText(state: UiState): String = when {
     else -> "Tap the red button for a minute of posing: the skeleton follows you, nothing is judged."
 }
 
-/** The model button's face: the detector's size, LITE, FULL or HEAVY. */
+/** The model and delegate buttons' face: the detector's size (LITE, FULL, HEAVY) or where it runs (CPU, GPU). */
 @Composable
 private fun ModelLabel(model: String) {
     Text(model.uppercase(), color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)

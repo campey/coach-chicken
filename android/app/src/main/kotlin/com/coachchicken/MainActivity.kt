@@ -159,12 +159,14 @@ class MainActivity : ComponentActivity() {
                     override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
                         { front, m, onPose ->
                             val model by coach.state.collectAsState()
-                            AndroidCamera(front, m, onPose, model = model.poseModel, onTime = coach::onDetectorTime)
+                            AndroidCamera(front, m, onPose, model = model.poseModel, delegate = model.poseDelegate, onTime = coach::onDetectorTime)
                         }
                     // the models this build carries: a debug build downloads full and heavy beside lite (app/build.gradle.kts)
                     override val poseModels: List<String> = listOf("lite", "full", "heavy").filter { m ->
                         runCatching { context.assets.open("pose_landmarker_$m.task").close(); true }.getOrDefault(false)
                     }
+                    // a debug build (the one carrying more than lite) may run it on the GPU too, to compare
+                    override val poseDelegates: List<String> = if (poseModels.size > 1) listOf("cpu", "gpu") else listOf("cpu")
                 }
             }
             AuraFarmApp(coach, host)

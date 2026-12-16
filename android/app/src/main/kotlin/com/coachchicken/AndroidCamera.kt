@@ -95,15 +95,17 @@ fun AndroidCamera(
     front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit,
     /** MediaPipe's model size ([PoseAnalyzer]); changing it starts a new analyser. */
     model: String = "lite",
+    /** Where the detector runs, "cpu" or "gpu" ([PoseAnalyzer]); changing it starts a new analyser too. */
+    delegate: String = "cpu",
     /** The detector's time on each frame, ms, just before that frame's [onPose]. */
     onTime: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     val latestOnPose = rememberUpdatedState(onPose)
     val latestOnTime = rememberUpdatedState(onTime)
-    val analyzer = remember(model) { PoseAnalyzer(context, model, { latestOnTime.value(it) }) { lm, aspect -> latestOnPose.value(lm, aspect) } }
-    val executor = remember(model) { Executors.newSingleThreadExecutor() }
-    DisposableEffect(model) {
+    val analyzer = remember(model, delegate) { PoseAnalyzer(context, model, delegate, { latestOnTime.value(it) }) { lm, aspect -> latestOnPose.value(lm, aspect) } }
+    val executor = remember(model, delegate) { Executors.newSingleThreadExecutor() }
+    DisposableEffect(model, delegate) {
         onDispose {
             executor.shutdown()
             executor.awaitTermination(500, TimeUnit.MILLISECONDS)

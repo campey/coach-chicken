@@ -9,6 +9,7 @@ import androidx.camera.core.ImageProxy
 import com.coachchicken.core.Landmark
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 
@@ -20,29 +21,36 @@ class PoseAnalyzer(
     context: Context,
     /** MediaPipe's model size: "lite" (the app's), or in a debug build "full" or "heavy" (assets/pose_landmarker_<model>.task). */
     model: String = "lite",
+    /** Where it runs: "cpu", or "gpu" (the graphics chip; if it can't start there it falls back to the CPU, and the log says so). */
+    delegate: String = "cpu",
     /** How long the detector took on the frame, ms; called just before [onResult] for it. */
     private val onTime: (Long) -> Unit = {},
     private val onResult: (landmarks: List<Landmark>?, aspect: Float) -> Unit,
 ) : ImageAnalysis.Analyzer, AutoCloseable {
 
     private val landmarker: PoseLandmarker? = run {
-        val started = android.os.SystemClock.elapsedRealtime()
-        runCatching {
-            val base = BaseOptions.builder().setModelAssetPath("pose_landmarker_$model.task").build()
-            PoseLandmarker.createFromOptions(
-                context,
-                PoseLandmarker.PoseLandmarkerOptions.builder()
-                    .setBaseOptions(base)
-                    .setRunningMode(RunningMode.VIDEO)
-                    .setNumPoses(1)
-                    .build(),
-            )
-        }.onSuccess {
-            SessionDebug.sink?.invoke("DETECTOR_LOADED $model ms=${android.os.SystemClock.elapsedRealtime() - started}")
-        }.onFailure {
-            Log.e(TAG, "Could not load pose model $model", it)
-            SessionDebug.sink?.invoke("DETECTOR_FAILED $model ${it.javaClass.simpleName}") // in the pose log: no frame will be analysed
-        }.getOrNull()
+        fun load(on: String): PoseLandmarker? {
+            val started = android.os.SystemClock.elapsedRealtime()
+            return runCatching {
+                val base = BaseOptions.builder().setModelAssetPath("pose_landmarker_$model.task")
+                    .setDelegate(if (on == "gpu") Delegate.GPU else Delegate.CPU).build()
+                PoseLandmarker.createFromOptions(
+                    context,
+                    PoseLandmarker.PoseLandmarkerOptions.builder()
+                        .setBaseOptions(base)
+                        .setRunningMode(RunningMode.VIDEO)
+                        .setNumPoses(1)
+                        .build(),
+                )
+            }.onSuccess {
+                SessionDebug.sink?.invoke("DETECTOR_LOADED $model $on ms=${android.os.SystemClock.elapsedRealtime() - started}")
+            }.onFailure {
+                Log.e(TAG, "Could not load pose model $model on $on", it)
+                SessionDebug.sink?.invoke("DETECTOR_FAILED $model $on ${it.javaClass.simpleName}") // in the pose log
+            }.getOrNull()
+        }
+        // on the GPU if asked, else (or if it can't start there) on the CPU; with neither, no frame is analysed
+        (if (delegate == "gpu") load("gpu") else null) ?: load("cpu")
     }
 
     private var lastTimestampMs = -1L
