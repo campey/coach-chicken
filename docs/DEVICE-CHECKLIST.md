@@ -104,6 +104,10 @@ Install from TestFlight, then run sections 1 to 8 on the iPhone as well. In part
 - [ ] Reminders arrive at 6:00 and 13:00 without opening the app, and not once today's plank is done.
 - [ ] **Back up data** saves a zip through the Files sheet; **Restore data** reads one, including a backup made on Android.
 - [ ] Share opens the iOS share sheet with the card picture.
+- [ ] *(experimental)* The model button on the session's start screen switches LITE and VISION (Apple's body pose). On VISION the
+      skeleton follows you and planks grade; the log says `detector=vision` (or `DETECTOR vision`) and has `det_ms`. Without toes in
+      Vision's joints the feet are guessed; on iOS 17 and later the 3D skeleton comes from Vision's 3D joints (their axes are an
+      assumption until a log confirms them).
 
 ## Tested on
 

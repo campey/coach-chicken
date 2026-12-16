@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.interop.UIKitView
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
@@ -122,17 +123,23 @@ private class IosApp(private val cam: IosCamera?) {
 
         override val reminders: ReminderHost = this@IosApp.reminders
 
+        // MediaPipe's lite model, or (experimental, issue #16) Apple's own body pose, picked with the model button before a plank
+        override val poseModels: List<String> = listOf("lite", "vision")
+
         override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
             { front, modifier, onPose ->
                 val c = cam
                 if (c == null) Box(modifier.background(Color.Black))
-                else key(front) { // flipping the camera starts it afresh
+                else {
+                    val model = coach.state.collectAsState().value.poseModel
+                    key(front, model) { // flipping the camera, or changing the detector, starts it afresh
                     val latest = rememberUpdatedState(onPose)
                     UIKitView(
-                        factory = { c.start(front, PoseSink { lm, aspect -> latest.value(lm, aspect) }) },
+                        factory = { c.start(front, model, PoseSink({ lm, aspect -> latest.value(lm, aspect) }, { coach.onDetectorTime(it) })) },
                         modifier = modifier,
                         onRelease = { c.stop() },
                     )
+                    }
                 }
             }
     }

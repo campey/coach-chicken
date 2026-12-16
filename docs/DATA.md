@@ -126,7 +126,7 @@ thigh flexion, the hip's height in 3D and the rest, see [DESIGN.md](DESIGN.md#wh
 whatever replays the log, under the rules it is testing. Logged ones went stale whenever a rule changed.
 
 **Versions.** The first line names the format: `# Aura Farm pose log v3. Rows: …`. v3 adds `det_ms` at the end of the row, and
-the meta line names the detector's model (`detector=lite|full|heavy`) and where it runs (`delegate=cpu|gpu`, from 26.24); v2 is
+the meta line names the detector's model (`detector=lite|full|heavy`, or `vision` for Apple's on iOS) and where it runs (`delegate=cpu|gpu`, from 26.24); v2 is
 the same without them. A log whose first line has no number is v1
 (0.8.0 and before): after `aspect` it also had the derived columns `side`, `lower`, `body_deg`, `hip_deg` (later `hip_flex`),
 `knee_deg` (later `thigh_flex`), `elbow_drop`, `elbow_off`, `min_vis` and `min_pres`, and no `_p` columns. Readers look columns up

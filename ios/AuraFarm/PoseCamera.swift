@@ -1,7 +1,10 @@
 import AVFoundation
 import AuraFarmUI
 import MediaPipeTasksVision
+import QuartzCore
 import UIKit
+import Vision
+import simd
 
 /// The camera preview: a view whose layer is the capture session's preview.
 final class PreviewView: UIView {
@@ -22,18 +25,25 @@ final class PreviewView: UIView {
     }
 }
 
-/// The iOS camera and pose detector for the shared session (see IosCamera.kt). The same MediaPipe pose model as Android,
+/// The iOS camera and pose detector for the shared session (see IosCamera.kt). MediaPipe's lite pose model (Android's fallback),
 /// in video mode, fed upright, unmirrored frames, so the landmarks mean the same as Android's and the same thresholds apply.
+/// Experimental (issue #16): Apple's own body pose (Vision) instead, its joints put where MediaPipe's would be (see visionPose).
 final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "aurafarm.pose")
     private let output = AVCaptureVideoDataOutput()
     private var landmarker: PoseLandmarker?
+    private var model = "lite"
+    private let body2D = VNDetectHumanBodyPoseRequest()
+    private lazy var body3D: VNRequest? = {
+        if #available(iOS 17.0, *) { return VNDetectHumanBodyPose3DRequest() }
+        return nil
+    }()
     private var sink: PoseSink?
     private var lastTimestamp = -1
     private var interface: UIInterfaceOrientation = .landscapeRight
 
-    func start(front: Bool, sink: PoseSink) -> UIView {
+    func start(front: Bool, model: String, sink: PoseSink) -> UIView {
         let view = PreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspect
@@ -44,6 +54,7 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         view.onOrientation = { [weak self] orientation in self?.queue.async { self?.turn(to: orientation) } }
         queue.async {
             self.interface = now
+            self.model = model
             self.sink = sink
             self.configure(front: front)
             self.session.startRunning()
@@ -98,13 +109,24 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if model == "vision" {
+            guard let sink = sink, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+            let aspect = Float(CVPixelBufferGetWidth(pixels)) / Float(CVPixelBufferGetHeight(pixels))
+            let started = CACurrentMediaTime()
+            let landmarks = visionPose(pixels)
+            sink.time(ms: Int64((CACurrentMediaTime() - started) * 1000))
+            sink.deliver(landmarks: landmarks, aspect: aspect)
+            return
+        }
         guard let sink = sink, let landmarker = landmarker, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
               let image = try? MPImage(sampleBuffer: sampleBuffer) else { return }
         let timestamp = Int(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds * 1000)
         guard timestamp > lastTimestamp else { return } // video mode needs rising timestamps
         lastTimestamp = timestamp
         let aspect = Float(CVPixelBufferGetWidth(pixels)) / Float(CVPixelBufferGetHeight(pixels))
+        let started = CACurrentMediaTime()
         guard let result = try? landmarker.detect(videoFrame: image, timestampInMilliseconds: timestamp) else { return }
+        sink.time(ms: Int64((CACurrentMediaTime() - started) * 1000))
         // CoreLandmark is the shared Kotlin Landmark (core module); MediaPipe has its own Landmark type
         let world = result.worldLandmarks.first // 3D, metres, for the rigged character
         let landmarks: [CoreLandmark]? = result.landmarks.first.map { pose in
@@ -114,6 +136,62 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
             }
         }
         sink.deliver(landmarks: landmarks, aspect: aspect)
+    }
+
+    /// Vision's joints and MediaPipe's landmark numbers (the shared code reads MediaPipe's 33). Vision has no toes, heels or mouth
+    /// corners: those stay unseen (visibility 0), as a joint out of the picture is.
+    private static let joints2D: [(VNHumanBodyPoseObservation.JointName, Int)] = [
+        (.nose, 0), (.leftEye, 2), (.rightEye, 5), (.leftEar, 7), (.rightEar, 8),
+        (.leftShoulder, 11), (.rightShoulder, 12), (.leftElbow, 13), (.rightElbow, 14), (.leftWrist, 15), (.rightWrist, 16),
+        (.leftHip, 23), (.rightHip, 24), (.leftKnee, 25), (.rightKnee, 26), (.leftAnkle, 27), (.rightAnkle, 28),
+    ]
+
+    /**
+     * Apple's body pose on one upright frame, as MediaPipe's 33 landmarks: the picture's points (Vision's origin is bottom left,
+     * MediaPipe's top left) with Vision's confidence as visibility and presence, and on iOS 17 the 3D joints (see world3D).
+     */
+    private func visionPose(_ pixels: CVPixelBuffer) -> [CoreLandmark]? {
+        let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
+        var requests: [VNRequest] = [body2D]
+        if let r = body3D { requests.append(r) }
+        try? handler.perform(requests)
+        guard let observation = body2D.results?.first, let points = try? observation.recognizedPoints(.all) else { return nil }
+        let world = world3D()
+        var out = (0..<33).map { _ in CoreLandmark(x: 0, y: 0, visibility: 0, presence: 0, world: nil) }
+        for (name, i) in Self.joints2D {
+            guard let p = points[name], p.confidence > 0 else { continue }
+            out[i] = CoreLandmark(x: Float(p.location.x), y: Float(1 - p.location.y), visibility: p.confidence, presence: p.confidence, world: world[i])
+        }
+        return out
+    }
+
+    /**
+     * Vision's 3D joints (iOS 17) where MediaPipe puts its world points: metres from between the hips, x to the picture's right,
+     * y down, z away from the camera. Vision gives each joint in the body's own space (the root, between the hips, at the origin)
+     * and where the camera is in that space (cameraOriginMatrix); turned into the camera's space (x right, y up, z towards the
+     * viewer, as Apple's cameras are), then y and z flipped. An assumption until a log shows it: the skeleton will say.
+     */
+    private func world3D() -> [Int: CoreVec3] {
+        guard #available(iOS 17.0, *), let request = body3D as? VNDetectHumanBodyPose3DRequest,
+              let observation = request.results?.first else { return [:] }
+        let joints: [(VNHumanBodyPose3DObservation.JointName, Int)] = [
+            (.leftShoulder, 11), (.rightShoulder, 12), (.leftElbow, 13), (.rightElbow, 14), (.leftWrist, 15), (.rightWrist, 16),
+            (.leftHip, 23), (.rightHip, 24), (.leftKnee, 25), (.rightKnee, 26), (.leftAnkle, 27), (.rightAnkle, 28),
+        ]
+        let toCamera = observation.cameraOriginMatrix.inverse
+        func inCamera(_ m: simd_float4x4) -> SIMD3<Float> {
+            let p = toCamera * m.columns.3
+            return SIMD3(p.x, p.y, p.z)
+        }
+        guard let root = try? observation.recognizedPoint(.root) else { return [:] }
+        let origin = inCamera(root.position)
+        var out: [Int: CoreVec3] = [:]
+        for (name, i) in joints {
+            guard let point = try? observation.recognizedPoint(name) else { continue }
+            let p = inCamera(point.position) - origin
+            out[i] = CoreVec3(x: Double(p.x), y: Double(-p.y), z: Double(-p.z))
+        }
+        return out
     }
 }
 
