@@ -344,9 +344,10 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
         (m.thighFlexionDeg == null || abs(m.thighFlexionDeg) <= tol.okThighFlexionDeg) &&
         m.elbowDropRatio >= tol.okElbowDrop &&
         m.elbowOffsetRatio <= tol.okElbowOffset &&
-        // the hips' height is a full plank's check (hips on the floor): a knee plank's hips sit lower against its shoulders by nature
-        // (0.56 in a good knee plank, 14 Dec)
-        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight || kneesDown(m.kneeClearance, m.kneeAngleDeg)) &&
+        // the hips' height is a forearm plank's check (hips on the floor): a knee plank's hips sit lower against its shoulders by
+        // nature (0.56 in a good knee plank, 14 Dec), and so do a high plank's, up on straight arms (good ones read down to 0.45 over
+        // every log; a good one at 0.61 paused, 16 Dec 26.24; every high-plank drop under 0.45 the angle already caught)
+        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight || plankType(m) != PlankType.FOREARM) &&
         (m.elbowAngleDeg == null || m.elbowAngleDeg >= tol.minElbowBendDeg)
     if (!ok) return PlankGrade.NOT_PLANK
     val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&

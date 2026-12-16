@@ -132,6 +132,37 @@ class HipHeightTest {
         assertEquals(PlankGrade.PERFECT, gradePlank(it.landmarks, it.aspect, body = it.body))
     }
 
+    /**
+     * A high plank's hips sit lower against its shoulders by nature (up on straight arms): 16 Dec 26.24 t=48331, a good high plank
+     * (the camera frame at 47.9 s, the feet in the picture; 12 of extension), read 0.61 and paused at 49.7 s. Over every log, good
+     * high planks read down to 0.45, and every high-plank drop under that the angle already caught, so the height is a forearm
+     * plank's check.
+     */
+    @Test fun aHighPlanksHipsAreNotJudgedByHeight() {
+        val r = row(1.333f, Vec3(-0.06, 0.98, 0.17),
+            "lsho 0.801 0.261 1.00 0.449 -0.175 -0.028",
+            "rsho 0.792 0.212 1.00 0.464 -0.200 -0.230",
+            "lelb 0.769 0.471 0.16 0.423 0.044 0.016",
+            "relb 0.785 0.460 0.95 0.419 0.086 -0.318",
+            "lwri 0.790 0.666 0.15 0.433 0.283 0.043",
+            "rwri 0.821 0.697 0.79 0.476 0.277 -0.311",
+            "lhip 0.498 0.443 1.00 0.013 -0.003 0.111",
+            "rhip 0.476 0.426 1.00 -0.006 0.002 -0.110",
+            "lkne 0.303 0.535 0.11 -0.362 0.115 0.240",
+            "rkne 0.287 0.549 0.77 -0.301 0.144 0.025",
+            "lank 0.151 0.563 0.18 -0.650 0.175 0.421",
+            "rank 0.093 0.566 0.87 -0.696 0.160 0.200",
+            "lear 0.927 0.260 1.00 0.591 -0.181 -0.214",
+            "rear 0.911 0.178 1.00 0.500 -0.239 -0.319",
+            "lfoot 0.162 0.642 0.40 -0.643 0.228 0.468",
+            "rfoot 0.098 0.681 0.83 -0.651 0.249 0.138",
+        )
+        val m = plankMetrics(r.landmarks, r.aspect, body = r.body)!!
+        assertEquals(PlankType.HIGH, plankType(m))
+        assertTrue(m.hipHeight!! < PlankTolerances().okHipHeight, "it does read low: ${m.hipHeight}")
+        assertTrue(gradePlank(r.landmarks, r.aspect, body = r.body) != PlankGrade.NOT_PLANK)
+    }
+
     /** 8 Dec t=33790: the hips are down, but at 15 of extension the angle alone lets it through. */
     @Test fun theHeightCatchesADropTheAngleMisses() {
         val r = hipsDown[1]

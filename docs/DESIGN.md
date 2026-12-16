@@ -87,8 +87,10 @@ body the camera sees best. Bends at the hip are given as a clinician would: 0° 
   hip drop, whose knees come near the floor too, keeps the legs straight at 150-171). A knee plank's body line runs to the knee, its
   contact: to the lifted ankle its hips read sagging (45 frames of the demonstration's knee plank were NOT_PLANK that way).
 - Both make **high-knee**; neither, **forearm**.
-- The hip-height check (hips on the floor) is a full plank's: a knee plank's hips sit lower against its shoulders by nature (0.56
-  in a good knee plank, 14 Dec), so it doesn't apply with the knees down.
+- The hip-height check (hips on the floor) is a forearm plank's: a knee plank's hips sit lower against its shoulders by nature (0.56
+  in a good knee plank, 14 Dec), and so do a high plank's, up on straight arms. Good high planks read down to 0.45 over every log
+  (a good one at 0.61 paused, 16 Dec 26.24), and every high-plank drop under that the hip angle already caught, so it applies to
+  forearm planks only.
 - The type is held steady for the session (`PlankTypeFilter`: a new type takes over after a second of it). When it changes
   mid-plank the green zone is found again where the hips now are: the 14 Dec high plank never got gold, its hips 1.3-2.1 zones
   above a zone locked in the forearm plank before it. The pose log marks it (`PLANK_TYPE high`).
