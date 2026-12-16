@@ -59,6 +59,9 @@ interface CoachPlatform {
     val appVersion: String
     /** Takes down any reminder notification still showing (today's plank is in). */
     fun clearShownReminders()
+    /** The pose detector's model this platform starts with ([UiState.poseModel]) and where it runs ([UiState.poseDelegate]). */
+    val defaultPoseModel: String get() = "lite"
+    val defaultPoseDelegate: String get() = "cpu"
 }
 
 /** The chicken's sounds. See docs/DESIGN.md (the session). */
@@ -93,7 +96,8 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     private var targetFrozen = false
     private var cameraStartedAt = 0L
 
-    private val _state = MutableStateFlow(UiState(goalMs = timeline.durationMs, calendar = loadCalendar(), streak = loadStreak()))
+    private val _state = MutableStateFlow(UiState(goalMs = timeline.durationMs, calendar = loadCalendar(), streak = loadStreak(),
+        poseModel = platform.defaultPoseModel, poseDelegate = platform.defaultPoseDelegate))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var ticker: Job? = null

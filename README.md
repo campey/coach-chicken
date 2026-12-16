@@ -104,7 +104,7 @@ adding one is on the [roadmap](docs/ROADMAP.md).
 
 The rubber chicken is inspired by the one with a pulley in the middle from *The Secret of Monkey Island*. The sounds are
 synthesised placeholders (`tools/generate_sounds.py`). Pose detection is Google's
-[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (the lite model is bundled in the app).
+[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (the heavy model on the GPU on Android, the lite one on iPhone and as Android's fallback).
 The player is the [Free Stylized Dark Fantasy Skeleton](https://hotstrikestudio.itch.io/free-stylized-skeleton/) by Hotstrike
 Studio, and the farm is built from Quaternius's [Low Poly Farm Buildings](https://quaternius.itch.io/lowpoly-farm-buildings) and
 [Ultimate Nature Pack](https://quaternius.com/packs/ultimatenature.html) (CC0), drawn with Google's

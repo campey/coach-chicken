@@ -15,8 +15,8 @@ You need:
 cd android
 gradle :core:test                      # the unit tests (fast; no Android needed)
 gradle :core:test :app:assembleDebug   # also builds app/build/outputs/apk/debug/app-debug.apk
-                                       # (a debug build downloads MediaPipe's full and heavy pose models once, checksummed,
-                                       #  from storage.googleapis.com: the debug model button compares them with lite)
+                                       # (every build downloads MediaPipe's heavy pose model once, checksummed, from
+                                       #  storage.googleapis.com: the app's detector; a debug build full too, to compare)
 gradle :app:testDebugUnitTest --tests '*ScreenshotTest*'   # render the screens to PNGs, no phone or emulator
 ```
 

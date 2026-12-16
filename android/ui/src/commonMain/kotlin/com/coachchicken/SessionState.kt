@@ -71,8 +71,9 @@ data class UiState(
     val exercise: String = "plank",
     /** In a debug build, whether the automatic screenshots and camera frames are taken (the button on the session's start screen). */
     val debugCapture: Boolean = true,
-    /** The pose detector's model ("lite", "full" or "heavy": MediaPipe's sizes); only a debug build can pick another than lite. */
+    /** The pose detector's model ("lite", "full" or "heavy": MediaPipe's sizes; "vision": Apple's, on iOS), the platform's default
+     *  ([CoachPlatform.defaultPoseModel]) unless a debug build's button picked another. */
     val poseModel: String = "lite",
-    /** Where the detector runs: "cpu", or in a debug build "gpu" (the phone's graphics chip, falling back to the CPU if it can't). */
+    /** Where the detector runs: "cpu" or "gpu" (the phone's graphics chip; if it can't, lite on the CPU), the platform's default. */
     val poseDelegate: String = "cpu",
 )

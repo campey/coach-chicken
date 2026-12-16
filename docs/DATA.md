@@ -134,8 +134,9 @@ by name, so both versions replay.
 
 Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `DETECTOR lite|full|heavy` (a debug build's model
 picked before the start), `DELEGATE cpu|gpu` (where it runs, likewise), `DETECTOR_LOADED <model> <cpu|gpu> ms=…` (the model
-loaded there, and how long it took; before 26.24 without the delegate), `DETECTOR_FAILED <model> <cpu|gpu> <error>` (it couldn't: a
-GPU failure is followed by a load on the CPU; with neither, no frame is analysed), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+loaded there, and how long it took; before 26.24 without the delegate), `DETECTOR_FAILED <model> <cpu|gpu> <error>` (it couldn't:
+lite on the CPU is loaded instead; with neither, no frame is analysed), `DETECTOR_FAILING <error>: falling back to lite on the cpu` (it
+loaded but failed 5 frames in a row), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's

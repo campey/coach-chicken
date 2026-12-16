@@ -136,7 +136,9 @@ The rules (`ReminderSlot`, `shouldSend`, `nextSlot`, `ReminderCopy`) are in `cor
 
 `CAMERA` (refused is fine: the session works with the buttons), `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`. The app's own code makes no network
 requests and talks to no server, but **the built APK also declares `INTERNET` and `ACCESS_NETWORK_STATE`**, merged in from Google's DataTransport library
-via MediaPipe; see [DESIGN.md](DESIGN.md#privacy). The model file (`pose_landmarker_lite.task`) is bundled in `assets/`.
+via MediaPipe; see [DESIGN.md](DESIGN.md#privacy). On Android the model is MediaPipe's heavy one, run on the GPU (`pose_landmarker_heavy.task`,
+downloaded and checksummed by the build, not committed); the lite one (`pose_landmarker_lite.task`, committed in `assets/`) is its
+fallback on phones whose GPU can't run it, and iOS's model.
 
 ## Build facts worth knowing
 

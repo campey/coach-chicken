@@ -162,11 +162,12 @@ class MainActivity : ComponentActivity() {
                             AndroidCamera(front, m, onPose, model = model.poseModel, delegate = model.poseDelegate, onTime = coach::onDetectorTime)
                         }
                     // the models this build carries: a debug build downloads full and heavy beside lite (app/build.gradle.kts)
-                    override val poseModels: List<String> = listOf("lite", "full", "heavy").filter { m ->
+                    // a debug build may pick another model and run it on the CPU, to compare; a release build has heavy on the GPU only
+                    private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+                    override val poseModels: List<String> = if (!debuggable) listOf(coach.state.value.poseModel) else listOf("lite", "full", "heavy").filter { m ->
                         runCatching { context.assets.open("pose_landmarker_$m.task").close(); true }.getOrDefault(false)
                     }
-                    // a debug build (the one carrying more than lite) may run it on the GPU too, to compare
-                    override val poseDelegates: List<String> = if (poseModels.size > 1) listOf("cpu", "gpu") else listOf("cpu")
+                    override val poseDelegates: List<String> = if (debuggable) listOf("cpu", "gpu") else listOf(coach.state.value.poseDelegate)
                 }
             }
             AuraFarmApp(coach, host)
