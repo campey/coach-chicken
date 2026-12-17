@@ -101,7 +101,17 @@ data class PlankTolerances(
     // plank is a plank (the owner, 14 Dec: forearm, high and knee planks are all planks, of different types). Kneeling read
     // 0.05-0.13 of the torso, planks 0.15-0.32 (14 Dec log), which is what will tell the knee plank apart. Judged at 0.09 for a
     // day, it also cut a real plank's start, and flipped near the limit while kneeling.
-)
+    // A knee, ankle or toe in the picture counts from this confidence: [minVisibility] for lite. Heavy (Android's model since
+    // 26.26) rates legs lower for the same accuracy: on 119 camera frames its knees and ankles under 0.1 sat a median 0.07 of the
+    // torso from lite's sure ones, under 0.3 0.08, over 0.5 0.06; and with 0.3 it dropped the legs in 43% of a run with the whole
+    // body in the picture (16 Dec 26.24, a knee plank logged as a forearm one, its knee rated 0.12). See [forDetector].
+    val legMinVisibility: Float = minVisibility,
+) {
+    companion object {
+        /** The tolerances for the pose detector's [model] ("lite", "full", "heavy", "vision"): heavy's legs count from 0.1. */
+        fun forDetector(model: String): PlankTolerances = if (model == "heavy") PlankTolerances(legMinVisibility = 0.1f) else PlankTolerances()
+    }
+}
 
 /**
  * Which plank it is: all are planks (the owner, 14 Dec), told apart in the picture by the arms (straight: on the hands) and the knees
@@ -253,6 +263,8 @@ internal fun pickJoints(
     minVisibility: Float,
     offFrameMinVisibility: Float = 0.5f,
     offFrameMargin: Float = 0.4f,
+    /** The legs' own limit inside the picture ([PlankTolerances.legMinVisibility]). */
+    legMinVisibility: Float = minVisibility,
 ): PlankJoints? {
     if (landmarks.size < PoseIdx.COUNT) return null
     fun score(sho: Int, elb: Int, hip: Int, kne: Int, ank: Int) =
@@ -266,7 +278,7 @@ internal fun pickJoints(
     val knee = landmarks[if (useLeft) PoseIdx.L_KNEE else PoseIdx.R_KNEE]
     val ankle = landmarks[if (useLeft) PoseIdx.L_ANKLE else PoseIdx.R_ANKLE]
     fun usable(l: Landmark) =
-        (l.visibility >= minVisibility && l.inFrame()) ||
+        (l.visibility >= legMinVisibility && l.inFrame()) ||
             (l.visibility >= offFrameMinVisibility && l.within(offFrameMargin))
     val seenKnee = knee.takeIf { usable(it) }
     return when {
@@ -291,13 +303,15 @@ fun plankMetrics(
     body: LevelledBody? = null,
     /** Already in a knee plank (the steady type): the knee may open further before it counts as straight ([KNEE_STAYS_BENT_DEG]). */
     kneeling: Boolean = false,
+    /** How sure the detector must be of a knee, ankle or toe inside the picture ([PlankTolerances.legMinVisibility]). */
+    legMinVisibility: Float = minVisibility,
 ): PlankMetrics? {
-    val picked = pickJoints(landmarks, minVisibility, offFrameMinVisibility, offFrameMargin) ?: return null
+    val picked = pickJoints(landmarks, minVisibility, offFrameMinVisibility, offFrameMargin, legMinVisibility) ?: return null
     fun px(l: Landmark) = l.x * aspect
     val torso = hypot((px(picked.shoulder) - px(picked.hip)).toDouble(), (picked.shoulder.y - picked.hip.y).toDouble())
-    val kneeClear = kneeClearance(landmarks, aspect, torso, minVisibility, offFrameMinVisibility, offFrameMargin)
+    val kneeClear = kneeClearance(landmarks, aspect, torso, minVisibility, offFrameMinVisibility, offFrameMargin, legMinVisibility)
     val ankle = landmarks[if (picked.left) PoseIdx.L_ANKLE else PoseIdx.R_ANKLE]
-        .takeIf { (it.visibility >= minVisibility && it.inFrame()) || (it.visibility >= offFrameMinVisibility && it.within(offFrameMargin)) }
+        .takeIf { (it.visibility >= legMinVisibility && it.inFrame()) || (it.visibility >= offFrameMinVisibility && it.within(offFrameMargin)) }
     val kneeAngle = picked.knee?.let { k -> ankle?.let { a -> angleAt(px(k), k.y, px(picked.hip), picked.hip.y, px(a), a.y) } }
     // knees down (a knee plank): the body line runs to the knee, its contact. To the lifted ankle the hips read sagging: 45 frames of
     // the 14 Dec knee plank were NOT_PLANK for "extension" while the camera frames showed a straight line from shoulder to knee
@@ -322,7 +336,8 @@ fun plankMetrics(
         hipFlexionDeg = if (j.lowerCode == 'H') 0.0 else flexion(lowerPoint),
         elbowDropRatio = if (torso < 1e-6) 0.0 else (e.y - s.y) / torso,
         elbowOffsetRatio = if (torso < 1e-6) Double.MAX_VALUE else abs(px(e) - px(s)) / torso,
-        minVisibility = minOf(s.visibility, e.visibility, h.visibility, if (j.lowerCode == 'H') 1f else lowerPoint.visibility),
+        // the leg point was already found usable against its own limit ([legMinVisibility])
+        minVisibility = minOf(s.visibility, e.visibility, h.visibility, if (j.lowerCode == 'H' || lowerPoint.visibility >= legMinVisibility) 1f else lowerPoint.visibility),
         thighFlexionDeg = j.knee?.let { flexion(it) },
         minPresence = minOf(s.presence, e.presence, h.presence, if (j.lowerCode == 'H') 1f else lowerPoint.presence),
         hipHeight = body?.heightShare(HumanJoint.HIPS, of = HumanJoint.CHEST),
@@ -342,13 +357,16 @@ fun plankMetrics(
  */
 private fun kneeClearance(
     landmarks: List<Landmark>, aspect: Float, torso: Double, minVisibility: Float, offFrameMinVisibility: Float, offFrameMargin: Float,
+    legMinVisibility: Float = minVisibility,
 ): Double? {
     if (torso < 1e-6 || aspect < 1f) return null
-    fun usable(l: Landmark) = (l.visibility >= minVisibility && l.inFrame()) || (l.visibility >= offFrameMinVisibility && l.within(offFrameMargin))
-    val knee = listOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE).map { landmarks[it] }.filter(::usable).maxOfOrNull { it.y } ?: return null
-    val floor = listOf(PoseIdx.L_ELBOW, PoseIdx.R_ELBOW, PoseIdx.L_WRIST, PoseIdx.R_WRIST, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
-        .map { landmarks[it] }.filter(::usable).maxOfOrNull { it.y } ?: return null
-    return (floor - knee) / torso
+    fun usable(l: Landmark, inside: Float) = (l.visibility >= inside && l.inFrame()) || (l.visibility >= offFrameMinVisibility && l.within(offFrameMargin))
+    val knee = listOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE).map { landmarks[it] }.filter { usable(it, legMinVisibility) }.maxOfOrNull { it.y } ?: return null
+    val floor = listOf(PoseIdx.L_ELBOW, PoseIdx.R_ELBOW, PoseIdx.L_WRIST, PoseIdx.R_WRIST).map { landmarks[it] }.filter { usable(it, minVisibility) } +
+        listOf(PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX).map { landmarks[it] }.filter { usable(it, legMinVisibility) }
+    if (floor.isEmpty()) return null
+    val floorY = floor.maxOf { it.y }
+    return (floorY - knee) / torso
 }
 
 /**
@@ -398,7 +416,7 @@ fun gradePlank(
     /** Already in a knee plank (the steady type): see [plankMetrics]. */
     kneeling: Boolean = false,
 ): PlankGrade {
-    val m = plankMetrics(landmarks, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, body, kneeling)
+    val m = plankMetrics(landmarks, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, body, kneeling, tol.legMinVisibility)
         ?: return PlankGrade.NO_BODY
     if (m.minVisibility < tol.minVisibility) return PlankGrade.NO_BODY
     val offset = target?.let { t -> plankHip(landmarks, tol, t.side)?.let { t.offset(it, aspect) } }

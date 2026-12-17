@@ -30,6 +30,7 @@ import com.coachchicken.core.lockTarget
 import com.coachchicken.core.plankHip
 import com.coachchicken.core.plankMetrics
 import com.coachchicken.core.plankType
+import com.coachchicken.core.PlankTolerances
 import com.coachchicken.core.PlankType
 import com.coachchicken.core.PlankTypeFilter
 import kotlinx.coroutines.CoroutineScope
@@ -369,7 +370,9 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val body = landmarks?.let { LevelledBody.of(it, gravity(), before.frontCamera) }
             // already kneeling (the steady type), the knee may open further before the plank counts as a full one (KNEE_STAYS_BENT_DEG)
             val kneeling = typeFilter.type == PlankType.KNEE || typeFilter.type == PlankType.HIGH_KNEE
-            val grade = if (landmarks == null) PlankGrade.NO_BODY else gradePlank(landmarks, aspect, target = target, body = body, kneeling = kneeling)
+            // the detector's tolerances: heavy rates legs lower for the same accuracy (PlankTolerances.forDetector)
+            val tol = PlankTolerances.forDetector(before.poseModel)
+            val grade = if (landmarks == null) PlankGrade.NO_BODY else gradePlank(landmarks, aspect, tol, target = target, body = body, kneeling = kneeling)
             val isPlank = grade.reading == PoseReading.PLANK
             // An unfinished plank pauses instead of ending when the form is lost for the grace (a cat in front of the
             // camera looks like getting up), and carries on if the form comes back; see PlankTracker.
@@ -385,7 +388,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
             val auraNow = if (freePose) 0f else aura.update(now, grade == PlankGrade.PERFECT)
 
             // The green goal zone follows you while you settle into position, then freezes once the timer runs.
-            val type = if (!freePose && isPlank) landmarks?.let { plankMetrics(it, aspect, body = body, kneeling = kneeling) }?.let(::plankType) else null
+            val type = if (!freePose && isPlank) landmarks?.let { plankMetrics(it, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, body, kneeling, tol.legMinVisibility) }?.let(::plankType) else null
             // the green zone is where this type of plank holds its hips: up on the hands they sit higher than on the forearms, and the
             // 14 Dec high plank never got gold, its hips 1.3-2.1 zones above a zone locked in the forearm plank. So once the steady
             // type changes mid-plank, the zone is found again where the hips now are

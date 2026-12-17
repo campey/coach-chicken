@@ -77,6 +77,13 @@ body the camera sees best. Bends at the hip are given as a clinician would: 0° 
 | **Arms propping** (the elbow's bend, shoulder-elbow-wrist in the picture) | at least 57° | at least 57° | Lying flat with the head on the hands (14 Dec, 77-88 s) graded OK: the elbows below the shoulders, the body straight, the hips 0.67-0.75 of the shoulders' height. The folded arms gave it away: 33-54°, where every plank frame of the eight 3D runs read 55 or more (almost all 60 and up). |
 | **Knee clearance** (landscape pictures: the lower knee's height above the lowest elbow, wrist or toe, as a share of the torso's length) | measured, not judged | | Tells a knee plank apart (below). Landscape only: perspective lowers whatever is nearer the camera, and a portrait run filmed from the feet had a plank's knee below its elbows. Judged at 0.09 for a day, it cut a real plank's start and flipped near the limit while kneeling. |
 
+**How sure of the legs.** A knee, ankle or toe inside the picture is used when the detector rates it at least 0.3 (lite), or 0.1
+with heavy (Android's model since 26.26, `PlankTolerances.forDetector`). Heavy rates legs lower for the same accuracy: on 119 camera
+frames its knees and ankles under 0.1 sat a median 0.07 torso lengths from lite's sure ones, those over 0.5 0.06. At 0.3, heavy's
+legs were dropped in 43% of one run with the whole body in the picture, so a knee plank was judged on the torso alone and logged a
+forearm plank (16 Dec 26.24). At 0.1, replayed: that run's knee planks (71-75 s) read as knee planks, knees down with the hips up
+(79.5 s) stopped counting, as the photos show; the four other heavy runs barely changed.
+
 **Plank types.** Forearm, high (arms straight, on the hands) and knee planks are all planks (issue #26), told apart in the picture
 (`plankType`) and written to the pose log's `type` column:
 

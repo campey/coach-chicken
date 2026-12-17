@@ -105,6 +105,22 @@ class PlankTypeTest {
         assertEquals(PoseReading.NOT_PLANK, gradePlank(hipDrop, aspect).reading)
     }
 
+    // 16 Dec 0.8.0-26.24 (heavy on the GPU, front camera, the whole body in the picture) t=73411: a knee plank with the shins up (the
+    // camera frame at 73.5 s). Heavy put the knee and ankle where the frame shows them but rated them 0.12 and 0.19, under the 0.3
+    // lite's points need, so the legs were dropped and it was logged a forearm plank
+    private val heavyKneePlank = row("lsho 0.052 0.267 0.99", "rsho 0.105 0.248 0.99", "lelb 0.116 0.523 0.52", "relb 0.194 0.483 0.02", "lwri -0.012 0.478 0.27", "rwri 0.042 0.476 0.03", "lhip 0.413 0.356 0.99", "rhip 0.416 0.357 1.00", "lkne 0.676 0.497 0.12", "rkne 0.668 0.465 0.01", "lank 0.940 0.416 0.19", "rank 0.920 0.403 0.01", "lfoot 0.983 0.559 0.21", "rfoot 0.973 0.517 0.03")
+
+    /** Heavy's legs count from a confidence of 0.1 ([PlankTolerances.forDetector]); lite's from 0.3, as before. */
+    @Test fun heavysUnsureLegsStillCount() {
+        val heavy = PlankTolerances.forDetector("heavy")
+        val m = plankMetrics(heavyKneePlank, aspect, heavy.minVisibility, heavy.offFrameMinVisibility, heavy.offFrameMargin, legMinVisibility = heavy.legMinVisibility)!!
+        assertEquals('K', m.lower)
+        assertEquals(PlankType.KNEE, plankType(m))
+        assertEquals(PoseReading.PLANK, gradePlank(heavyKneePlank, aspect, heavy).reading)
+        assertEquals('H', plankMetrics(heavyKneePlank, aspect)!!.lower) // lite's limit: the legs are dropped
+        assertEquals(PlankTolerances(), PlankTolerances.forDetector("lite"))
+    }
+
     @Test fun theSteadyTypeTakesASecondToChange() {
         val f = PlankTypeFilter(holdMs = 1000)
         assertTrue(f.update(0, PlankType.FOREARM))
