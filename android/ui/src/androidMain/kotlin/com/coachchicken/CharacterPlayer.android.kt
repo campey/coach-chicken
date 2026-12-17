@@ -60,12 +60,13 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit, detector: String) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
     val stage = remember { FilamentStage(context, rig) }
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
+    if (driver.detector != detector) driver.detector = detector // heavy: drawn as seen on a ground calibrated once
     val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front, planking, pictureView))
     stage.tint = tint
     stage.orbitSource = orbit

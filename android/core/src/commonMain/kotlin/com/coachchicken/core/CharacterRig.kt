@@ -25,10 +25,12 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
      */
     fun measure(
         landmarks: List<Landmark>, screenUp: Vec3?, front: Boolean, planking: Boolean = false, prop: Prop = Prop.FOREARMS, base: Base = Base.FEET,
+        /** Under this, a leg point is rebuilt rather than drawn as seen ([unreliableVisibilityFor]). */
+        legMinVisibility: Float = UNRELIABLE_VISIBILITY,
     ): Pair<Map<HumanJoint, Vec3>, Quat>? {
         if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
         val seen = jointsFromWorldLandmarks(landmarks)
-        if (planking) groundPlank(seen, unreliableJoints(landmarks), rest, prop, base)?.let { return it }
+        if (planking) groundPlank(seen, unreliableJoints(landmarks, legMinVisibility), rest, prop, base)?.let { return it }
         val up = screenUp?.let { cameraUpInModel(it, front) }?.takeIf { it.length > 1e-9 }
         val turn = up?.let { Quat.fromTo(it, Vec3(0.0, 1.0, 0.0)) } ?: Quat.IDENTITY
         return (if (up != null) levelToGravity(seen, up) else seen) to turn
@@ -61,12 +63,17 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         prop: Prop = Prop.FOREARMS,
         /** What it rests on at the back: the balls of the feet, or the knees in a knee plank. */
         base: Base = Base.FEET,
+        /**
+         * Settle the drawn skeleton onto its contacts (tip, roll, swing a limb down, the wrists onto the fists). False draws [measured]
+         * as it is, set on the floor: heavy's points, on a ground calibrated once ([CharacterDriver.detector]).
+         */
+        settle: Boolean = true,
     ): CharacterPose {
         // in a plank, tip the body until the character's own front contacts and toes meet the floor ([seatPlank])
         val (joints, tip) = if (planking && seat) seatPlank(rest, measured, stretch, prop, base) else measured to Quat.IDENTITY
         var cur = joints
         var pose = poseSeated(cur, tip * turn, stretch, hands, fingerLength, planking)
-        if (!planking) return pose
+        if (!planking || !settle) return pose
         // [seatPlank] seats an approximation of the skeleton; the one drawn came out with its feet 4.5 cm up and the back elbow 8 cm
         // up on the 6 Dec log. Nobody planks levitating: settle the drawn one onto its contacts. First tip the body until its
         // elbows and the balls of its feet meet the floor (a secant on the gap between them, from the drawn joints)...
@@ -698,6 +705,20 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
     // and at the back: the feet, or the knees in a knee plank; switched with [prop]
     private var base = Base.FEET
     private var propVotes = 0
+    /** Under this, a leg point is rebuilt rather than drawn as seen ([unreliableVisibilityFor]). */
+    var legMinVisibility: Float = UNRELIABLE_VISIBILITY
+        private set
+    // the body drawn as the detector sees it once the ground is held: no limb rebuilt, tipped, rolled or swung onto a contact
+    private var asSeen = false
+    /**
+     * The pose detector ("lite", "heavy", ...). With heavy, a plank's ground is calibrated as it settles (the first
+     * [PLANK_SEAT_FRAMES] frames, solved as before) and then held without following; each frame after is heavy's 3D turned by it and
+     * set on the floor, so a sag, a lift or a turn shows as heavy sees it. Its 3D bent at the hips as the picture did (17 Dec 26.28,
+     * high plank: 21 and 21 degrees at 56.6 s, 25 and 21.5 at 69.7 s), while the corrections drew the body straight and the feet
+     * 6-22 cm in the air. Lite keeps the corrections it was tuned with.
+     */
+    var detector: String = "lite"
+        set(value) { field = value; legMinVisibility = unreliableVisibilityFor(value); asSeen = value == "heavy" }
 
     /**
      * The character posed from this frame's [landmarks]. In a plank ([planking]) the seating (the body tipped and rolled until its
@@ -729,17 +750,21 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
         if (planking) heldGround?.let { turn ->
             if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
             val seen = jointsFromWorldLandmarks(landmarks)
+            if (asSeen) {
+                val held = heldPlank(seen, unreliableJoints(landmarks, legMinVisibility), rig.rest, turn, prop, base, lay = false) ?: return null
+                return rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, prop = prop, base = base, settle = false)
+            }
             val held = heldPlank(seen, unreliableJoints(landmarks), rig.rest, turn, prop, base) ?: return null
             val pose = rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, plantFeet = feetDownInPicture(landmarks, aspect) == true, prop = prop, base = base)
             // the held ground drifts from the body over a minute (9 Dec log: the far elbow 1 cm up at first, 11-14 by the end), so it
             // follows the ground found afresh, slowly, on frames where both feet are down (not while one is lifted)
             if (fresh && feetLevel(pose.joints)) {
-                val solved = rig.measure(landmarks, screenUp, front, true, prop, base)?.let { (m, t) -> rig.poseFrom(m, t, stretch, hands = hands, planking = true, prop = prop, base = base) }
+                val solved = rig.measure(landmarks, screenUp, front, true, prop, base, legMinVisibility)?.let { (m, t) -> rig.poseFrom(m, t, stretch, hands = hands, planking = true, prop = prop, base = base) }
                 solved?.let { plankGroundTurn(seen, it.joints) }?.let { g -> heldGround = turn.slerp(g, PLANK_SEAT_FOLLOW).normalized() }
             }
             return pose
         }
-        val (measured, turn) = rig.measure(landmarks, screenUp, front, planking, prop, base) ?: return null
+        val (measured, turn) = rig.measure(landmarks, screenUp, front, planking, prop, base, legMinVisibility) ?: return null
         val pose = rig.poseFrom(measured, turn, stretch, hands = if (planking) hands else Hands.FIST, planking = planking, prop = prop, base = base)
         if (planking && fresh) plankGroundTurn(jointsFromWorldLandmarks(landmarks), pose.joints)?.let { g ->
             val sum = seatSum
@@ -764,9 +789,9 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
  * The joints whose detector positions can't be trusted: their landmark lies past the picture's edge (the detector guesses where it
  * would be) or is barely visible. Knees, ankles and toes, which is where it happens in a side-on plank.
  */
-fun unreliableJoints(landmarks: List<Landmark>): Set<HumanJoint> {
+fun unreliableJoints(landmarks: List<Landmark>, minVisibility: Float = UNRELIABLE_VISIBILITY): Set<HumanJoint> {
     val out = HashSet<HumanJoint>()
-    fun bad(i: Int) = landmarks.getOrNull(i)?.let { !inPicture(it.x.toDouble(), it.y.toDouble()) || it.visibility < 0.5f } ?: true
+    fun bad(i: Int) = landmarks.getOrNull(i)?.let { !inPicture(it.x.toDouble(), it.y.toDouble()) || it.visibility < minVisibility } ?: true
     if (bad(PoseIdx.L_KNEE)) out += HumanJoint.L_KNEE
     if (bad(PoseIdx.R_KNEE)) out += HumanJoint.R_KNEE
     if (bad(PoseIdx.L_ANKLE)) { out += HumanJoint.L_ANKLE; out += HumanJoint.L_TOE }
@@ -775,6 +800,16 @@ fun unreliableJoints(landmarks: List<Landmark>): Set<HumanJoint> {
     if (bad(PoseIdx.R_FOOT_INDEX)) out += HumanJoint.R_TOE
     return out
 }
+
+/** Under this visibility a leg point is rebuilt rather than drawn as seen ([unreliableJoints]): lite's, tuned on its legs. */
+const val UNRELIABLE_VISIBILITY = 0.5f
+
+/**
+ * The visibility under which the pose detector [model]'s leg points are rebuilt: lite's 0.5, heavy's 0.1. Heavy rates legs lower
+ * for the same accuracy (see PlankTolerances.legMinVisibility): at 0.5 its sagging legs (rated 0.04-0.4) were rebuilt straight on
+ * from the torso and the feet floated (17 Dec 26.28).
+ */
+fun unreliableVisibilityFor(model: String): Float = if (model == "heavy") 0.1f else UNRELIABLE_VISIBILITY
 
 /** The shadow's node in the character's .glb (tools/character/add_shadow.py: a unit square on y = 0, its blob in the middle). */
 const val SHADOW_NODE = "CharacterShadow"

@@ -721,6 +721,8 @@ fun rebuildPlankLegs(m: MutableMap<HumanJoint, Vec3>, unreliable: Set<HumanJoint
 fun heldPlank(
     joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, turn: Quat, prop: Prop = Prop.FOREARMS,
     base: Base = Base.FEET,
+    /** Lay the forearms on the floor (false: as seen). */
+    lay: Boolean = true,
 ): Map<HumanJoint, Vec3>? {
     val m = LinkedHashMap(joints)
     val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
@@ -734,7 +736,7 @@ fun heldPlank(
         if (turned[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) turned[toeJ] = turned.getValue(ankleJ) - Vec3(0.0, ankleHeight, 0.0)
     }
     if (base == Base.KNEES) liftShins(turned, ankleHeight)
-    return if (prop == Prop.FOREARMS) layForearms(turned) else turned
+    return if (prop == Prop.FOREARMS && lay) layForearms(turned) else turned
 }
 
 /**

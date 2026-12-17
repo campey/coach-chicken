@@ -72,13 +72,14 @@ actual val drawsCharacter: Boolean get() = characterRig != null
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit, detector: String) {
     val renderer = iosCharacters ?: return
     val rig = characterRig ?: return
     val host = LocalUIViewController.current.view
     val density = LocalDensity.current.density
     val view = remember { renderer.makeView(rig.nodeNames) } ?: return
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
+    if (driver.detector != detector) driver.detector = detector // heavy: drawn as seen on a ground calibrated once
     val box = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latest by rememberUpdatedState(Triple(landmarks, aspect, screenUp))
     val plankNow by rememberUpdatedState(planking)

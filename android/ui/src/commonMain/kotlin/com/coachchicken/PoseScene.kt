@@ -322,6 +322,7 @@ fun PoseOverlay(
             // the phone's turn moves the 3D world through its camera, not by sliding the view: it fills the screen, and slid it showed
             // its edge (a panel down the left, 6 Dec)
             pan = { val v = view(); val k = avatar.coerceIn(0f, 1f); floatArrayOf(v.yaw * k, v.pitch * k, v.roll * k) },
+            detector = pose?.poseModel ?: "lite",
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {

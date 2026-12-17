@@ -230,6 +230,15 @@ lifts 0.35 and up, a 7 cm lift about 0.15), and if they are, a foot drawn higher
 seated plank's is. Replayed, the higher toe in the holds sits a median 1 cm up (7 in 1 frame of 10) on 13 Dec and 0 on 9 Dec, and
 the 9 Dec lifts still show 0.34-0.63 m from their first frames.
 
+**With heavy, drawn as seen.** Android's detector since 26.26 is MediaPipe's heavy model, whose 3D held a sag's bend at the hips as
+the picture did (17 Dec 26.28, high plank: 21 and 21 degrees at 56.6 s), where lite's had needed the corrections above. Its legs come
+rated low (0.04-0.4), so at lite's 0.5 they were rebuilt straight on from the torso and the feet floated 6-22 cm. So with heavy
+(`CharacterDriver.detector`) the ground is calibrated as the plank settles (the first 12 frames, solved as above) and then held
+without following, and every frame after is heavy's 3D turned by it and set on the floor: no limb rebuilt (unless out of the picture
+or under 0.1), tipped, rolled or swung onto a contact. Replayed on 26.28: the toes 0-9 cm off the floor and the hands 0-6 (6-22 and up
+to 32 before), the sags drawn at 22-30 degrees (3-5 before). Heavy's 3D reads a good plank 8-10 degrees bent (the picture 2-5), so a
+good plank is drawn a little bent; a neutral bend calibrated with the ground is the next step if it shows.
+
 On that log at 15, 35 and 60 s the toes' mesh ends within 1.7 cm of the ground, the forearms within 1.4 cm, the fists within 2 cm.
 
 ### Fitting the limbs

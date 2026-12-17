@@ -45,6 +45,8 @@ data class PoseUi(
     val freePose: Boolean = false,
     /** How sure the detector must be of a leg point for it to be used (its tolerances: 0.3 lite, 0.1 heavy), so the dots match. */
     val legMinVisibility: Float = 0.3f,
+    /** The pose detector's model ("lite", "heavy", ...): how the 3D character treats its points depends on it. */
+    val poseModel: String = "lite",
 )
 
 /** Everything one summary card needs: the logged session, and its replay if one was recorded. */

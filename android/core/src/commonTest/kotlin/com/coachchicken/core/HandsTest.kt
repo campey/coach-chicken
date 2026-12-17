@@ -173,6 +173,39 @@ class HandsTest {
         assertEquals(j.getValue(HumanJoint.L_TOE).y, j.getValue(HumanJoint.R_TOE).y, CONTACT_TOLERANCE + 1e-6, "both feet down")
     }
 
+    /** The bend at the hips of [j], degrees from straight: shoulders' middle (chest), hips, ankles' middle. */
+    private fun hipBend(j: Map<HumanJoint, Vec3>): Double {
+        val hips = j.getValue(HumanJoint.HIPS)
+        val chest = j[HumanJoint.CHEST] ?: Vec3.midpoint(j.getValue(HumanJoint.L_SHOULDER), j.getValue(HumanJoint.R_SHOULDER))
+        val ankles = Vec3.midpoint(j.getValue(HumanJoint.L_ANKLE), j.getValue(HumanJoint.R_ANKLE))
+        return 180 - kotlin.math.acos(((chest - hips).normalized() dot (ankles - hips).normalized()).coerceIn(-1.0, 1.0)) * 180 / PI
+    }
+
+    /**
+     * With heavy, the ground is calibrated once as the plank settles and then the body is drawn as the detector sees it, turned
+     * and set on the floor: no limb is rebuilt or swung. Heavy's 3D bent at the hips as the picture did (17 Dec 26.28, high plank:
+     * 21 and 21 degrees at 56.6 s), but the corrections straightened it and the feet floated (6-22 cm). Here a sag (the hips 7 cm
+     * down, the elbows and toes where they were) keeps its bend, with the toes and elbows on the floor.
+     */
+    @Test fun withHeavyTheBodyIsDrawnAsSeenOnTheCalibratedGround() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val sag = forearmPlank().toMutableMap()
+        for ((j, d) in listOf(HumanJoint.HIPS to 0.07, HumanJoint.L_HIP to 0.07, HumanJoint.R_HIP to 0.07, HumanJoint.L_KNEE to 0.035, HumanJoint.R_KNEE to 0.035)) {
+            sag[j] = sag.getValue(j) - Vec3(0.0, d, 0.0)
+        }
+        val seen = hipBend(sag)
+        // heavy's legs come rated low (0.04-0.4 in that run): seen as 0.2 here
+        val legs = setOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        fun heavy(j: Map<HumanJoint, Vec3>) = asLandmarks(j, tilt).mapIndexed { i, l -> if (i in legs) l.copy(visibility = 0.2f) else l }
+        val driver = CharacterDriver(rig, LimbFit.OWN).also { it.detector = "heavy" }
+        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(heavy(forearmPlank()), null, front = false, planking = true, aspect = 1f) }
+        val j = driver.pose(heavy(sag), null, front = false, planking = true, aspect = 1f)!!.joints
+        assertEquals(seen, hipBend(j), 3.0, "the sag as seen: $seen")
+        val floor = floorUnder(j, rig.floorHeight)!!
+        for (t in listOf(HumanJoint.L_TOE, HumanJoint.R_TOE)) assertEquals(floor, j.getValue(t).y - rig.floorHeight, 0.03, "$t on the floor")
+        for (e in listOf(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW)) assertEquals(floor, j.getValue(e).y - PLANK_ELBOW_HEIGHT, 0.03, "$e on the floor")
+    }
+
     /** A high plank: the [forearmPlank]'s body with the arms straight down from the shoulders, the hands under them. */
     private fun highPlank(): Map<HumanJoint, Vec3> {
         val p = forearmPlank().toMutableMap()
