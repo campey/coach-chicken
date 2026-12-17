@@ -124,7 +124,9 @@ the shoulder to the lowest usable leg point (through the hip and on, if the legs
 and freezes when the timer starts. For a perfect grade the judged hip must be inside it.
 
 **The three form dots** on the skeleton are the shoulder, hip and knee of the judged side, joined by a line: green when the thigh
-carries on from the torso, amber as it begins to bend, orange when it is bent as on all fours.
+carries on from the torso, amber as it begins to bend, orange when it is bent as on all fours. Behind each dot a faint disc grows with the detector's doubt about
+that point (7 dp when sure, up to 34 dp at none, `uncertaintyRadiusDp`), so a dot drawn from a guess shows it; the knee is drawn
+down to the detector's own limit (0.1 with heavy), as the grading uses it.
 
 **Things deliberately not done:** counting a plank by a minimum body slope for *perfect*; trusting the ankle alone for the leg
 line; making the checks strict about a person's clothing.

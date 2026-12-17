@@ -43,6 +43,8 @@ data class PoseUi(
     val feetOutOfFrame: Boolean = false,
     /** Free posing (the Pose mode): the skeleton follows the player, ungraded, never seated on a plank's floor. */
     val freePose: Boolean = false,
+    /** How sure the detector must be of a leg point for it to be used (its tolerances: 0.3 lite, 0.1 heavy), so the dots match. */
+    val legMinVisibility: Float = 0.3f,
 )
 
 /** Everything one summary card needs: the logged session, and its replay if one was recorded. */

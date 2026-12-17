@@ -517,17 +517,26 @@ private val OffLine = Color(0xFFFF6E40)
 /**
  * The three form dots, shoulder, hip and knee on the side being judged, joined by a line: green while the thigh carries
  * straight on from the torso (a plank, or a knee plank), amber as it starts to bend, orange when it is bent as on all fours.
+ * Behind each, a faint disc as wide as the detector is unsure of the point ([uncertaintyRadiusDp]): a sure joint has none to
+ * speak of, a guessed one a wide halo, so a dot drawn from a guess shows it. The knee is drawn down to the detector's own limit
+ * ([PoseUi.legMinVisibility]), as the grading uses it.
  */
 private fun DrawScope.drawFormDots(pose: PoseUi, at: (Landmark) -> Offset) {
     val lms = pose.landmarks
     if (lms.size < PoseIdx.COUNT || pose.grade == PlankGrade.NO_BODY) return
-    val m = plankMetrics(lms, pose.aspect) ?: return
+    val m = plankMetrics(lms, pose.aspect, legMinVisibility = pose.legMinVisibility) ?: return
     val bend = m.thighFlexionDeg?.let { kotlin.math.abs(it) } ?: return
     val ids = if (m.side == 'L') intArrayOf(PoseIdx.L_SHOULDER, PoseIdx.L_HIP, PoseIdx.L_KNEE) else intArrayOf(PoseIdx.R_SHOULDER, PoseIdx.R_HIP, PoseIdx.R_KNEE)
-    if (ids.any { lms[it].visibility < 0.3f }) return
+    if (lms[ids[0]].visibility < 0.3f || lms[ids[1]].visibility < 0.3f || lms[ids[2]].visibility < pose.legMinVisibility) return
     val tol = PlankTolerances()
     val color = if (bend <= tol.perfectThighFlexionDeg) InLine else if (bend <= tol.okThighFlexionDeg) NearLine else OffLine
     val pts = ids.map { at(lms[it]) }
+    ids.forEachIndexed { k, i ->
+        val unsure = (1f - lms[i].visibility).coerceIn(0f, 1f)
+        val r = uncertaintyRadiusDp(lms[i].visibility).dp.toPx()
+        drawCircle(Color.White.copy(alpha = 0.10f + 0.10f * unsure), r, pts[k])
+        drawCircle(Color.White.copy(alpha = 0.30f * unsure), r, pts[k], style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }
     drawLine(color.copy(alpha = 0.85f), pts[0], pts[1], 2.5.dp.toPx(), StrokeCap.Round)
     drawLine(color.copy(alpha = 0.85f), pts[1], pts[2], 2.5.dp.toPx(), StrokeCap.Round)
     pts.forEach {
@@ -547,3 +556,9 @@ private fun DrawScope.drawCaptureMarks(left: Float, top: Float, width: Float, he
         drawLine(c, Offset(x, y), Offset(x, y + dy * arm), sw, StrokeCap.Round)
     }
 }
+
+/**
+ * The radius (dp) of the disc behind a form dot whose detector confidence is [visibility] (0..1): the dot's own size when sure,
+ * growing with the doubt to 34 dp at none. Drawn faintly, so it reads as "about here" rather than as a second dot.
+ */
+fun uncertaintyRadiusDp(visibility: Float): Float = 7f + 27f * (1f - visibility).coerceIn(0f, 1f)

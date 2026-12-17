@@ -233,7 +233,30 @@ class StartSequenceScreenshotTest {
         for ((name, pz) in listOf("plank" to plank, "knee" to knee, "fours" to fours)) {
             paparazzi.snapshot(name = name) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
-                    PoseOverlay(pz, mirror = false, modifier = Modifier.fillMaxSize(), avatar = 1f)
+                    // over the camera's picture (avatar 0): with the 3D world up the dots go through its camera, which Paparazzi can't run
+                    PoseOverlay(pz, mirror = false, modifier = Modifier.fillMaxSize(), avatar = 0f)
+                }
+            }
+        }
+    }
+
+    /**
+     * The form dots' uncertainty discs: every point sure (the discs no wider than the dots), half sure, and the knee barely seen
+     * (0.15, under lite's limit but over heavy's 0.1, so it is drawn with a wide disc).
+     */
+    @Test fun formDotsUncertainty() {
+        fun plank(shoulder: Float, hip: Float, knee: Float): PoseUi {
+            val pts = listOf(12 to (0.25f to 0.50f), 14 to (0.25f to 0.62f), 24 to (0.50f to 0.54f), 26 to (0.65f to 0.56f), 28 to (0.80f to 0.58f))
+            val vis = mapOf(12 to shoulder, 24 to hip, 26 to knee)
+            val lms = MutableList(33) { com.coachchicken.core.Landmark(0f, 0f, 0f) }
+            pts.forEach { (i, xy) -> lms[i] = com.coachchicken.core.Landmark(xy.first, xy.second, vis[i] ?: 1f) }
+            return PoseUi(lms, 1.3333f, com.coachchicken.core.PlankGrade.OK, 1f, legMinVisibility = 0.1f)
+        }
+        for ((name, pz) in listOf("dotsSure" to plank(1f, 1f, 1f), "dotsHalfSure" to plank(0.6f, 0.5f, 0.5f), "dotsKneeGuessed" to plank(0.95f, 0.9f, 0.15f))) {
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
+                    // over the camera's picture (avatar 0): with the 3D world up the dots go through its camera, which Paparazzi can't run
+                    PoseOverlay(pz, mirror = false, modifier = Modifier.fillMaxSize(), avatar = 0f)
                 }
             }
         }

@@ -7,6 +7,8 @@ What changed in each release, newest first. The full text of each release, as it
 ## [Unreleased]
 
 ### Added
+- **The form dots show how sure the detector is**: a faint disc behind each dot grows as the detector is less sure of that
+  point, so a guessed knee shows as a wide halo instead of disappearing.
 - **Debug builds can pick the pose detector's model** (lite, the app's; full; heavy) with a button beside DBG, to compare them on
   the phone. The pose log (format v3) names the model and gives each frame the detector's time in ms (`det_ms`), and the debug zip
   keeps a camera frame about every 2 s of a plank, named by the log's clock, to test detectors on afterwards. A second button runs the

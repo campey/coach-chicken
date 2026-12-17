@@ -461,7 +461,9 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
                             target = target,
                             hipInZone = if (target != null && hip != null) target!!.contains(hip, aspect) else null,
                             headOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && headOutOfFrame(landmarks),
-                            feetOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY && plankMetrics(landmarks, aspect)?.lower.let { it != null && it != 'A' },
+                            feetOutOfFrame = landmarks != null && grade != PlankGrade.NO_BODY &&
+                                plankMetrics(landmarks, aspect, legMinVisibility = tol.legMinVisibility)?.lower.let { it != null && it != 'A' },
+                            legMinVisibility = tol.legMinVisibility,
                             freePose = freePose,
                         ),
                         trackingLost = lost,

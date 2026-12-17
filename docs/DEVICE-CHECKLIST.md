@@ -25,7 +25,7 @@ Record what you tested on at the bottom.
 
 ## 3. Planking
 
-- [ ] A **forearm plank** (feet on the floor): the form dots (shoulder, hip, knee) are **green**, the skeleton goes **gold**, a glow builds.
+- [ ] A **forearm plank** (feet on the floor): the form dots (shoulder, hip, knee) are **green**, the skeleton goes **gold**, a glow builds. A dot the detector is unsure of has a faint disc behind it, wider the less sure (often the far or half-hidden knee).
 - [ ] A **forearm plank**, a **high plank** (arms straight) and a **knee plank** (knees down, hips in line) all count. Going up onto the hands, the 3D character follows within a second: hands on the floor, arms straight, elbows up. Dropping to the knees, it kneels within a second (knees on the floor, hips lower). **All fours** and **knees on the floor with hips up** do *not*: dots go orange, the skeleton goes grey.
 - [ ] Holding a plank about **1 s** starts the timer by itself. The red record button also starts it.
 - [ ] The camera **zooms away smoothly** into the field and the player ends up **centred**, with the green marks around them.
