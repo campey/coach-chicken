@@ -128,14 +128,27 @@ const val KNEES_DOWN_CLEARANCE = 0.14
  */
 const val KNEE_BENT_DEG = 150.0
 
-/** Knees on the floor: near it in the picture and bent ([KNEES_DOWN_CLEARANCE], [KNEE_BENT_DEG]). */
-fun kneesDown(kneeClearance: Double?, kneeAngleDeg: Double?): Boolean =
-    kneeClearance != null && kneeClearance < KNEES_DOWN_CLEARANCE && kneeAngleDeg != null && kneeAngleDeg < KNEE_BENT_DEG
+/**
+ * ...but once kneeling (the steady type a knee plank), the knee may open to this before it is a full plank again: a knee plank with
+ * the shins nearly flat sits at the 150 limit and flickered across it, read in turn as a knee plank (hips straight) and a forearm
+ * plank sagging 15-19 to the ankle, and warned twice (17 Dec 26.26, knee 149-153 at 72-81 s, the knees 0.02-0.04 off the floor).
+ * Straightening onto the toes opens it to 164-172 (that run), so a knee plank still ends at once; a hip drop in a full plank never
+ * starts kneeling, so it is judged against [KNEE_BENT_DEG] as before (26.14, 25 s: 157-159, the knees 0.05-0.06 off the floor).
+ */
+const val KNEE_STAYS_BENT_DEG = 160.0
+
+/**
+ * Knees on the floor: near it in the picture and bent ([KNEES_DOWN_CLEARANCE], [KNEE_BENT_DEG]; [kneeling] already, the knee may
+ * open to [KNEE_STAYS_BENT_DEG]).
+ */
+fun kneesDown(kneeClearance: Double?, kneeAngleDeg: Double?, kneeling: Boolean = false): Boolean =
+    kneeClearance != null && kneeClearance < KNEES_DOWN_CLEARANCE && kneeAngleDeg != null &&
+        kneeAngleDeg < if (kneeling) KNEE_STAYS_BENT_DEG else KNEE_BENT_DEG
 
 /** The plank's type from its [PlankMetrics]: straight arms make it high, knees down a knee plank. */
 fun plankType(m: PlankMetrics): PlankType {
     val hands = (m.elbowAngleDeg ?: 0.0) >= HIGH_PLANK_ELBOW_DEG
-    val knees = kneesDown(m.kneeClearance, m.kneeAngleDeg)
+    val knees = kneesDown(m.kneeClearance, m.kneeAngleDeg, m.kneeling)
     return when {
         hands && knees -> PlankType.HIGH_KNEE
         hands -> PlankType.HIGH
@@ -215,6 +228,8 @@ data class PlankMetrics(
     val elbowAngleDeg: Double? = null,
     /** The knee's bend in the picture, hip-knee-ankle, degrees (180 = straight), on the judged side; null without knee and ankle. */
     val kneeAngleDeg: Double? = null,
+    /** Measured as already kneeling ([plankMetrics]'s hint): the knee rule's wider limit applies ([kneesDown]). */
+    val kneeling: Boolean = false,
 )
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
@@ -274,6 +289,8 @@ fun plankMetrics(
     offFrameMinVisibility: Float = 0.5f,
     offFrameMargin: Float = 0.4f,
     body: LevelledBody? = null,
+    /** Already in a knee plank (the steady type): the knee may open further before it counts as straight ([KNEE_STAYS_BENT_DEG]). */
+    kneeling: Boolean = false,
 ): PlankMetrics? {
     val picked = pickJoints(landmarks, minVisibility, offFrameMinVisibility, offFrameMargin) ?: return null
     fun px(l: Landmark) = l.x * aspect
@@ -284,7 +301,7 @@ fun plankMetrics(
     val kneeAngle = picked.knee?.let { k -> ankle?.let { a -> angleAt(px(k), k.y, px(picked.hip), picked.hip.y, px(a), a.y) } }
     // knees down (a knee plank): the body line runs to the knee, its contact. To the lifted ankle the hips read sagging: 45 frames of
     // the 14 Dec knee plank were NOT_PLANK for "extension" while the camera frames showed a straight line from shoulder to knee
-    val j = if (kneesDown(kneeClear, kneeAngle) && picked.knee != null) {
+    val j = if (kneesDown(kneeClear, kneeAngle, kneeling) && picked.knee != null) {
         PlankJoints(picked.left, picked.shoulder, picked.elbow, picked.hip, 'K', picked.knee, picked.knee)
     } else picked
     val s = j.shoulder; val e = j.elbow; val h = j.hip; val lowerPoint = j.lower
@@ -312,6 +329,7 @@ fun plankMetrics(
         kneeClearance = kneeClear,
         elbowAngleDeg = wrist?.let { angleAt(px(e), e.y, px(s), s.y, px(it), it.y) },
         kneeAngleDeg = kneeAngle,
+        kneeling = kneeling,
     )
 }
 
@@ -377,8 +395,10 @@ fun gradePlank(
     tol: PlankTolerances = PlankTolerances(),
     target: PlankTarget? = null,
     body: LevelledBody? = null,
+    /** Already in a knee plank (the steady type): see [plankMetrics]. */
+    kneeling: Boolean = false,
 ): PlankGrade {
-    val m = plankMetrics(landmarks, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, body)
+    val m = plankMetrics(landmarks, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, body, kneeling)
         ?: return PlankGrade.NO_BODY
     if (m.minVisibility < tol.minVisibility) return PlankGrade.NO_BODY
     val offset = target?.let { t -> plankHip(landmarks, tol, t.side)?.let { t.offset(it, aspect) } }

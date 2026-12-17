@@ -719,7 +719,7 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
             if (fresh && ++offPlank >= PLANK_SEAT_RESET_FRAMES) { heldGround = null; seatSum = null; seatFrames = 0 }
         } else if (fresh) offPlank = 0
         if (planking && fresh) {
-            val seen = plankMetrics(landmarks, aspect)?.let { Base.of(plankType(it)) }
+            val seen = plankMetrics(landmarks, aspect, kneeling = base == Base.KNEES)?.let { Base.of(plankType(it)) }
             if (seen != null && seen != prop to base) {
                 // up onto the hands or down onto the forearms, onto the knees or the toes: the contacts change, so the ground is found again
                 if (++propVotes >= PROP_SWITCH_FRAMES) { prop = seen.first; base = seen.second; propVotes = 0; heldGround = null; seatSum = null; seatFrames = 0 }

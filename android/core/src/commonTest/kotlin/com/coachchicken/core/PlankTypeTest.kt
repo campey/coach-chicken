@@ -79,6 +79,32 @@ class PlankTypeTest {
     @Test fun aKneePlanksLineRunsToTheKnee() = knee.forEach { assertEquals('K', plankMetrics(it, aspect)!!.lower) }
 
     /** The type held steady: a second of the new one before it takes over; a flicker, or frames that aren't a plank, don't count. */
+    // 17 Dec 0.8.0-26.26 (heavy on the GPU, front camera): a knee plank with the shins nearly flat, its knee at 149-153 against the
+    // 150 limit; read as a forearm plank, its line to the ankle "sagged" 15-19 and it warned twice (73.3 s, 80.2 s)
+    private val kneeAtTheLimit = row("lsho 0.723 0.354 1.00", "rsho 0.748 0.371 1.00", "lelb 0.696 0.600 0.52", "relb 0.715 0.643 0.99", "lwri 0.841 0.606 0.66", "rwri 0.865 0.619 0.98", "lhip 0.419 0.503 1.00", "rhip 0.419 0.534 1.00", "lkne 0.161 0.585 0.16", "rkne 0.146 0.632 0.87", "lank -0.051 0.535 0.18", "rank -0.089 0.556 0.83", "lfoot -0.110 0.605 0.33", "rfoot -0.116 0.634 0.78") // t=73875
+    // ...and the same run a moment later, legs straight on the toes: a forearm plank, knee 169
+    private val straightAfterKneeling = row("lsho 0.725 0.366 1.00", "rsho 0.751 0.370 1.00", "lelb 0.699 0.600 0.71", "relb 0.718 0.644 1.00", "lwri 0.840 0.596 0.77", "rwri 0.866 0.625 0.99", "lhip 0.423 0.465 1.00", "rhip 0.417 0.465 1.00", "lkne 0.150 0.503 0.13", "rkne 0.138 0.531 0.74", "lank -0.100 0.516 0.09", "rank -0.113 0.531 0.64", "lfoot -0.109 0.582 0.20", "rfoot -0.111 0.634 0.60") // t=75117
+    // 13 Dec 0.8.0-26.14 t=25416: a hip drop in a full plank, 20 of extension, the knees near the floor (0.06) and the legs straight-ish (158)
+    private val hipDrop = row("lsho 0.756 0.318 1.00", "rsho 0.769 0.337 1.00", "lelb 0.701 0.486 0.23", "relb 0.743 0.533 0.99", "lwri 0.827 0.514 0.37", "rwri 0.875 0.551 0.94", "lhip 0.469 0.457 1.00", "rhip 0.469 0.472 1.00", "lkne 0.245 0.508 0.48", "rkne 0.232 0.526 0.93", "lank 0.052 0.471 0.62", "rank 0.022 0.463 0.95", "lfoot 0.022 0.544 0.74", "rfoot -0.041 0.548 0.94")
+
+    /** Once kneeling, a knee plank stays one until the knee opens past [KNEE_STAYS_BENT_DEG]: at the 150 limit it flickered and warned. */
+    @Test fun aKneePlankStaysOneAtTheLimit() {
+        assertEquals(PoseReading.NOT_PLANK, gradePlank(kneeAtTheLimit, aspect).reading) // taken alone, it reads as a sagging forearm plank
+        assertEquals(PlankType.KNEE, plankType(plankMetrics(kneeAtTheLimit, aspect, kneeling = true)!!))
+        assertEquals(PoseReading.PLANK, gradePlank(kneeAtTheLimit, aspect, kneeling = true).reading)
+    }
+
+    /** Straightening the legs leaves the knee plank at once, kneeling or not. */
+    @Test fun straightLegsLeaveAKneePlank() {
+        assertEquals(PlankType.FOREARM, plankType(plankMetrics(straightAfterKneeling, aspect, kneeling = true)!!))
+    }
+
+    /** A hip drop in a full plank never started as a knee plank, so it is still caught: only kneeling widens the knee's limit. */
+    @Test fun aHipDropIsStillCaught() {
+        assertEquals(PlankType.FOREARM, plankType(plankMetrics(hipDrop, aspect)!!))
+        assertEquals(PoseReading.NOT_PLANK, gradePlank(hipDrop, aspect).reading)
+    }
+
     @Test fun theSteadyTypeTakesASecondToChange() {
         val f = PlankTypeFilter(holdMs = 1000)
         assertTrue(f.update(0, PlankType.FOREARM))

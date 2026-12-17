@@ -91,6 +91,11 @@ body the camera sees best. Bends at the hip are given as a clinician would: 0° 
   in a good knee plank, 14 Dec), and so do a high plank's, up on straight arms. Good high planks read down to 0.45 over every log
   (a good one at 0.61 paused, 16 Dec 26.24), and every high-plank drop under that the hip angle already caught, so it applies to
   forearm planks only.
+- Once the steady type is a knee plank, the knee may open to 160 (not 150) before the plank counts as a full one again: a knee
+  plank with the shins nearly flat sits at about 150 and flickered across the limit, read in turn as kneeling (hips straight) and as
+  a forearm plank sagging 15-19 to the ankle, and warned twice (17 Dec 26.26). Onto the toes the knee opens to 164-172, so that
+  still ends it at once; a hip drop in a full plank never starts kneeling, so it is judged against 150 as before. Replayed: that knee
+  plank's NOT_PLANK frames fell from 37 to 11, and 26.24's flat-shin knee plank stopped warning; no other log changed.
 - The type is held steady for the session (`PlankTypeFilter`: a new type takes over after a second of it). When it changes
   mid-plank the green zone is found again where the hips now are: the 14 Dec high plank never got gold, its hips 1.3-2.1 zones
   above a zone locked in the forearm plank before it. The pose log marks it (`PLANK_TYPE high`).
