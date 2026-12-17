@@ -737,13 +737,13 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
         }
         proportions.observe(jointsFromWorldLandmarks(landmarks).filterKeys { it !in unreliableJoints(landmarks) }) // only what was seen
         if (!planking) {
-            if (fresh && ++offPlank >= PLANK_SEAT_RESET_FRAMES) { heldGround = null; seatSum = null; seatFrames = 0 }
+            if (fresh && ++offPlank >= PLANK_SEAT_RESET_FRAMES) { heldGround = null; seatSum = null; seatFrames = 0; lift = null }
         } else if (fresh) offPlank = 0
         if (planking && fresh) {
             val seen = plankMetrics(landmarks, aspect, kneeling = base == Base.KNEES)?.let { Base.of(plankType(it)) }
             if (seen != null && seen != prop to base) {
                 // up onto the hands or down onto the forearms, onto the knees or the toes: the contacts change, so the ground is found again
-                if (++propVotes >= PROP_SWITCH_FRAMES) { prop = seen.first; base = seen.second; propVotes = 0; heldGround = null; seatSum = null; seatFrames = 0 }
+                if (++propVotes >= PROP_SWITCH_FRAMES) { prop = seen.first; base = seen.second; propVotes = 0; heldGround = null; seatSum = null; seatFrames = 0; lift = null }
             } else propVotes = 0
         }
         val hands = if (prop == Prop.HANDS) Hands.OPEN else Hands.FIST
@@ -751,8 +751,10 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
             if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
             val seen = jointsFromWorldLandmarks(landmarks)
             if (asSeen) {
-                val held = heldPlank(seen, unreliableJoints(landmarks, legMinVisibility), rig.rest, turn, prop, base, lay = false) ?: return null
-                return rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, prop = prop, base = base, settle = false)
+                // the forearms on the floor (heavy's depth for them wobbles: one fist drawn lowest, the elbows 6-19 cm up, 26.30)...
+                val held = heldPlank(seen, unreliableJoints(landmarks, legMinVisibility), rig.rest, turn, prop, base) ?: return null
+                val pose = rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, prop = prop, base = base, settle = false)
+                return onContacts(pose, fresh)
             }
             val held = heldPlank(seen, unreliableJoints(landmarks), rig.rest, turn, prop, base) ?: return null
             val pose = rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, plantFeet = feetDownInPicture(landmarks, aspect) == true, prop = prop, base = base)
@@ -779,6 +781,29 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
     }
 
     /** Both back contacts down: the balls of the feet, or the knees in a knee plank, within [FEET_LEVEL] of each other's height. */
+    // how far the as-seen body is lifted onto its contacts, steadied ([onContacts]); null until the ground is held
+    private var lift: Double? = null
+
+    /**
+     * [pose] (heavy, as seen) set on the floor by its contacts rather than its lowest joint: the floor under both front contacts
+     * (their mean) and under the lower back one, averaged, brought to the world's floor, the lift following over a few frames
+     * ([CONTACT_HEIGHT_FOLLOW]). Set on its lowest joint, the body rode up and down with whichever fist, elbow or toe the detector
+     * put deepest that frame (17 Dec 26.30: the shoulders bounced in the forearm plank).
+     */
+    private fun onContacts(pose: CharacterPose, fresh: Boolean): CharacterPose {
+        val j = pose.joints
+        val front = listOfNotNull(j[prop.left], j[prop.right])
+        if (front.isEmpty()) return pose
+        val frontFloor = front.map { it.y }.average() - prop.height
+        val backFloor = listOfNotNull(j[base.left], j[base.right]).minOfOrNull { it.y }?.minus(if (base == Base.KNEES) PLANK_KNEE_HEIGHT else rig.floorHeight)
+        val floor = backFloor?.let { (frontFloor + it) / 2 } ?: frontFloor
+        val want = -floor
+        val now = lift?.let { if (fresh) it + (want - it) * CONTACT_HEIGHT_FOLLOW else it } ?: want
+        lift = now
+        val dy = Vec3(0.0, now, 0.0)
+        return pose.copy(offset = pose.offset + dy, joints = j.mapValues { (_, v) -> v + dy })
+    }
+
     private fun feetLevel(j: Map<HumanJoint, Vec3>): Boolean {
         val l = j[base.left] ?: return false; val r = j[base.right] ?: return false
         return abs(l.y - r.y) < FEET_LEVEL
@@ -835,6 +860,13 @@ const val PLANK_SEAT_RESET_FRAMES = 15
 const val PLANK_SEAT_FOLLOW = 0.03
 /** Feet within this (metres) of each other's height are both down: the held ground may follow the fresh one ([CharacterDriver]). */
 const val FEET_LEVEL = 0.05
+
+/**
+ * How far the as-seen body's height moves towards where its contacts put it on each fresh frame (heavy; [CharacterDriver]): about a
+ * sixth of a second to follow at the detector's 20 frames a second, so a sag or a push-up shows while a contact's depth wobble
+ * (8 cm from one frame to the next, 26.30) is smoothed out.
+ */
+const val CONTACT_HEIGHT_FOLLOW = 0.35
 
 /** Fresh frames of a plank whose type puts it on the other contacts (hands or forearms) before the drawn plank switches to them. */
 const val PROP_SWITCH_FRAMES = 6

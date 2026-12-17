@@ -206,6 +206,27 @@ class HandsTest {
         for (e in listOf(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW)) assertEquals(floor, j.getValue(e).y - PLANK_ELBOW_HEIGHT, 0.03, "$e on the floor")
     }
 
+    /**
+     * Heavy's depth for forearms on the floor wobbles: on 17 Dec 26.30 one fist was drawn lowest and the elbows 6-19 cm up, changing
+     * every frame, and set on its lowest joint the body bounced at the shoulders. The forearms lie on the floor and the body's height
+     * comes from its contacts (both elbows, the lower foot), steadied: with the fist's depth jumping 8 cm frame to frame, the
+     * shoulders stay within 1.5 cm.
+     */
+    @Test fun withHeavyAForearmPlankDoesNotBounce() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val driver = CharacterDriver(rig, LimbFit.OWN).also { it.detector = "heavy" }
+        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(asLandmarks(forearmPlank(), tilt), null, front = false, planking = true, aspect = 1f) }
+        val heights = (0 until 12).map { k ->
+            val frame = forearmPlank().toMutableMap()
+            // the left fist 8 cm too deep on every other frame, and the elbows a centimetre or two off, as heavy reads them
+            if (k % 2 == 0) frame[HumanJoint.L_WRIST] = frame.getValue(HumanJoint.L_WRIST) - Vec3(0.0, 0.08, 0.0)
+            frame[HumanJoint.R_ELBOW] = frame.getValue(HumanJoint.R_ELBOW) + Vec3(0.0, if (k % 3 == 0) 0.02 else -0.01, 0.0)
+            val j = driver.pose(asLandmarks(frame, tilt), null, front = false, planking = true, aspect = 1f)!!.joints
+            (j.getValue(HumanJoint.L_SHOULDER).y + j.getValue(HumanJoint.R_SHOULDER).y) / 2 - floorUnder(j, rig.floorHeight)!!
+        }
+        assertTrue(heights.max() - heights.min() < 0.015, "the shoulders held: ${heights.map { "%.3f".format(it) }}")
+    }
+
     /** A high plank: the [forearmPlank]'s body with the arms straight down from the shoulders, the hands under them. */
     private fun highPlank(): Map<HumanJoint, Vec3> {
         val p = forearmPlank().toMutableMap()

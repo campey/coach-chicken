@@ -237,7 +237,11 @@ rated low (0.04-0.4), so at lite's 0.5 they were rebuilt straight on from the to
 without following, and every frame after is heavy's 3D turned by it and set on the floor: no limb rebuilt (unless out of the picture
 or under 0.1), tipped, rolled or swung onto a contact. Replayed on 26.28: the toes 0-9 cm off the floor and the hands 0-6 (6-22 and up
 to 32 before), the sags drawn at 22-30 degrees (3-5 before). Heavy's 3D reads a good plank 8-10 degrees bent (the picture 2-5), so a
-good plank is drawn a little bent; a neutral bend calibrated with the ground is the next step if it shows.
+good plank is drawn a little bent; a neutral bend calibrated with the ground is the next step if it shows. Heavy's depth for forearms on the
+floor wobbles (one fist drawn lowest, the elbows 6-19 cm up, changing every frame), and set on its lowest joint the body bounced at
+the shoulders (17 Dec 26.30). So the forearms are laid on the floor, and the body's height comes from its contacts (the floor under
+both front contacts, averaged with the one under the lower foot or knee), following over a few frames (`CONTACT_HEIGHT_FOLLOW`).
+Replayed: the shoulders' jump per frame a median 0.6 cm (1.4 before), the elbows 5-10 cm off the floor (12-16), the toes on it.
 
 On that log at 15, 35 and 60 s the toes' mesh ends within 1.7 cm of the ground, the forearms within 1.4 cm, the fists within 2 cm.
 
