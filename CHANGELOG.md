@@ -22,6 +22,8 @@ What changed in each release, newest first. The full text of each release, as it
   Apple's own body pose (Vision) to try instead, experimental, from a button on the session's start screen.
 - **Hips on the floor no longer count** (issue #26): the hips may extend (sag) at most 16° from straight (15° for a perfect
   plank). Flexion (a pike) stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank counts too (see plank types).
+- **A straight body is no longer failed for reading a little low in 3D**: the hips' height fails a plank only alongside some
+  sag at the hip (6°), or with the legs out of the picture.
 - **The hips must stay up off the floor** (issue #26): once the hold starts, the body is also measured in 3D, the right way up
   from the phone's gravity, and hips lower than 0.62 of the shoulders' height end the plank. It catches shallow drops the angle
   lets through and works with the legs out of the picture.

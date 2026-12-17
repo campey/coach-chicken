@@ -163,6 +163,35 @@ class HipHeightTest {
         assertTrue(gradePlank(r.landmarks, r.aspect, body = r.body) != PlankGrade.NOT_PLANK)
     }
 
+    /**
+     * A straight body the 3D reads a little low: the hips don't sag at the angle, so the height alone doesn't fail it. 17 Dec
+     * 0.8.0-26.27 (the cat run) t=35942: 5 of extension, the hips at 0.57 of the shoulders' height, a good plank in the camera
+     * frame at 35.5 s, warned for 0.4 s on the height alone.
+     */
+    @Test fun aStraightBodyIsNotFailedByItsHeightAlone() {
+        val r = row(1.333f, Vec3(0.00, 0.97, 0.25),
+            "lsho 0.722 0.531 1.00 0.496 -0.100 0.042",
+            "rsho 0.696 0.505 1.00 0.488 -0.152 -0.114",
+            "lelb 0.728 0.728 0.28 0.558 0.086 0.088",
+            "relb 0.691 0.761 0.97 0.479 0.105 -0.199",
+            "lwri 0.870 0.722 0.47 0.730 0.099 0.132",
+            "rwri 0.869 0.750 0.97 0.658 0.073 -0.179",
+            "lhip 0.386 0.657 0.99 0.010 0.013 0.096",
+            "rhip 0.373 0.638 0.99 -0.002 -0.013 -0.095",
+            "lkne 0.130 0.682 0.03 -0.380 0.037 0.102",
+            "rkne 0.117 0.709 0.37 -0.334 0.064 -0.091",
+            "lank -0.117 0.658 0.02 -0.752 0.022 0.230",
+            "rank -0.130 0.650 0.21 -0.750 -0.030 0.032",
+            "lear 0.832 0.519 1.00 0.616 -0.132 -0.130",
+            "rear 0.805 0.453 1.00 0.508 -0.208 -0.204",
+            "lfoot -0.138 0.730 0.04 -0.789 0.066 0.282",
+            "rfoot -0.153 0.725 0.17 -0.750 0.015 -0.008",
+        )
+        val m = plankMetrics(r.landmarks, r.aspect, body = r.body)!!
+        assertTrue(m.hipHeight!! < PlankTolerances().okHipHeight && -m.hipFlexionDeg < PlankTolerances().minHeightSagDeg, "low, but straight: $m")
+        assertTrue(gradePlank(r.landmarks, r.aspect, body = r.body) != PlankGrade.NOT_PLANK)
+    }
+
     /** 8 Dec t=33790: the hips are down, but at 15 of extension the angle alone lets it through. */
     @Test fun theHeightCatchesADropTheAngleMisses() {
         val r = hipsDown[1]

@@ -97,6 +97,12 @@ data class PlankTolerances(
     // right angle. Lying flat with the head on the hands (14 Dec, 0.8.0-26.19, 77-88 s) folds it to 33-54 and graded OK, the elbows
     // below the shoulders, the body straight; every plank frame of the eight 3D runs read 55 or more (almost all 60 and up).
     val minElbowBendDeg: Double = 57.0,
+    // The hips' height ([okHipHeight]) fails a forearm plank only with at least this much sag at the hip (degrees of extension), or
+    // with the legs unmeasured (the line to the hip alone, where the angle can't see a sag). Replayed over every 3D log (18 runs,
+    // about 8,700 plank frames), the height alone failed 160: at 9-16 of sag real drops the angle let through (8 Dec, 15 and 0.54;
+    // 26.12, down to 0.30), at -7..+1 straight bodies the 3D read a little low (the 17 Dec cat run, its camera frames good planks;
+    // heavy's 3D runs a few hundredths low). At 6 it released 39 of them and no frame under 0.55; at 8, two of 0.54.
+    val minHeightSagDeg: Double = 6.0,
     // The lower knee's height above the floor in the picture ([PlankMetrics.kneeClearance]) is measured but not judged: a knee
     // plank is a plank (the owner, 14 Dec: forearm, high and knee planks are all planks, of different types). Kneeling read
     // 0.05-0.13 of the torso, planks 0.15-0.32 (14 Dec log), which is what will tell the knee plank apart. Judged at 0.09 for a
@@ -383,7 +389,8 @@ fun gradeMetrics(m: PlankMetrics, tol: PlankTolerances = PlankTolerances(), targ
         // the hips' height is a forearm plank's check (hips on the floor): a knee plank's hips sit lower against its shoulders by
         // nature (0.56 in a good knee plank, 14 Dec), and so do a high plank's, up on straight arms (good ones read down to 0.45 over
         // every log; a good one at 0.61 paused, 16 Dec 26.24; every high-plank drop under 0.45 the angle already caught)
-        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight || plankType(m) != PlankType.FOREARM) &&
+        (m.hipHeight == null || m.hipHeight >= tol.okHipHeight || plankType(m) != PlankType.FOREARM ||
+            (m.lower != 'H' && -m.hipFlexionDeg < tol.minHeightSagDeg)) &&
         (m.elbowAngleDeg == null || m.elbowAngleDeg >= tol.minElbowBendDeg)
     if (!ok) return PlankGrade.NOT_PLANK
     val perfect = m.hipFlexionDeg <= tol.perfectFlexionDeg &&
