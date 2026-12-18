@@ -193,6 +193,9 @@ class IosCoachPlatform(override val files: TextFiles, private val reminders: Ios
     override fun elapsedRealtimeMs(): Long = (NSProcessInfo.processInfo.systemUptime * 1000).toLong()
     override val appVersion: String = NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String ?: "dev"
     override fun clearShownReminders() = reminders.planked()
+    // heavy on the GPU, as Android (26.26): its 3D held a sag's bend at the hips where lite's needed correcting; lite is the fallback
+    override val defaultPoseModel = "heavy"
+    override val defaultPoseDelegate = "gpu"
 }
 
 /** An NSData's bytes. */

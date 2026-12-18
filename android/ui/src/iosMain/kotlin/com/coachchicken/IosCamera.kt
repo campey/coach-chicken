@@ -10,7 +10,7 @@ import platform.UIKit.UIView
 interface IosCamera {
     /**
      * Starts the [front] or back camera and returns the view showing its preview; each analysed frame's pose goes to [sink].
-     * [model] is the detector: "lite" (MediaPipe, as Android's fallback) or "vision" (Apple's body pose, experimental).
+     * [model] is MediaPipe's pose model, "heavy" (as Android's), run on the GPU; if it can't load there, "lite" on the CPU.
      */
     fun start(front: Boolean, model: String, sink: PoseSink): UIView
     /** Stops the camera (the session's camera layer has gone). */

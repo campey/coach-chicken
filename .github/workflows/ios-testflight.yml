@@ -77,6 +77,9 @@ jobs:
           ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
           path: aura-farm-assets
           sparse-checkout: built
+      - name: Get the heavy pose model (downloaded and checksummed by the Android build; ios/project.yml bundles it)
+        if: steps.secrets.outputs.skip != 'true'
+        run: gradle -p android :app:downloadPoseModels
       - name: Generate the Xcode project and install MediaPipe
         if: steps.secrets.outputs.skip != 'true'
         run: brew install xcodegen && cd ios && xcodegen generate && pod install

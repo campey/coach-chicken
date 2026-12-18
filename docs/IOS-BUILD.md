@@ -17,7 +17,9 @@ ios/           Swift + XcodeGen        a thin host, the camera + MediaPipe for i
   `gradle :ui:embedAndSignAppleFrameworkForXcode`, which builds `AuraFarmUI` for whatever Xcode is building (simulator or device, Debug
   or Release) into `android/ui/build/xcode-frameworks/<configuration>/<sdk>/`. Xcode links it from there.
 - **The Xcode project is generated**, not committed: `ios/project.yml` (XcodeGen) describes it. The sounds (`res/raw/*.wav`) and the pose
-  model (`assets/pose_landmarker_lite.task`) are taken straight from the Android app, so both apps ship the same files.
+  models are taken straight from the Android app, so both apps ship the same files: heavy, the detector (run on the GPU), which the
+  Android build downloads and checksums (`gradle -p android :app:downloadPoseModels` before `xcodegen generate`; CI does), and lite
+  (`assets/pose_landmarker_lite.task`), the fallback where the GPU can't run heavy.
 - **MediaPipe for iOS comes from CocoaPods** (`ios/Podfile`, `MediaPipeTasksVision`). `pod install` makes `AuraFarm.xcworkspace`, which is
   what gets built.
 - **Filament comes from CocoaPods too** (`Filament/gltfio_core`), for the 3D character (issue #14): `ios/AuraFarm/CharacterView.mm`

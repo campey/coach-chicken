@@ -123,8 +123,8 @@ private class IosApp(private val cam: IosCamera?) {
 
         override val reminders: ReminderHost = this@IosApp.reminders
 
-        // MediaPipe's lite model, or (experimental, issue #16) Apple's own body pose, picked with the model button before a plank
-        override val poseModels: List<String> = listOf("lite", "vision")
+        // MediaPipe's heavy model, as Android's (no model button): lite on the CPU only if it can't load on the GPU
+        override val poseModels: List<String> = listOf("heavy")
 
         override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
             { front, modifier, onPose ->

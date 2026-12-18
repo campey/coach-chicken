@@ -15,11 +15,11 @@ What changed in each release, newest first. The full text of each release, as it
   detector on the GPU instead of the CPU (falling back to the CPU if it can't), logged as `delegate=`. Release builds are unchanged.
 
 ### Changed
-- **A sharper pose detector on Android**: MediaPipe's heavy model, run on the phone's graphics chip (GPU), instead of the lite one.
+- **A sharper pose detector**: MediaPipe's heavy model, run on the phone's graphics chip (GPU), instead of the lite one.
   On a test phone it took 35-37 ms a frame and held the joints steadier and the 3D skeleton truer (forearms of matching length).
   Phones whose GPU can't run it fall back to the lite model, and the APK is about 30 MB larger. Heavy is less sure of legs it
-  places as well, so its knees and ankles are used from a confidence of 0.1 (lite's 0.3). iPhone keeps lite for now, with
-  Apple's own body pose (Vision) to try instead, experimental, from a button on the session's start screen.
+  places as well, so its knees and ankles are used from a confidence of 0.1 (lite's 0.3). The iPhone runs heavy on the
+  GPU too, with the same fallback.
 - **Hips on the floor no longer count** (issue #26): the hips may extend (sag) at most 16° from straight (15° for a perfect
   plank). Flexion (a pike) stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank counts too (see plank types).
 - **The 3D player moves as you do** (Android, heavy): the floor is found once as the plank settles, then your body is drawn as the
