@@ -263,25 +263,21 @@ class StartSequenceScreenshotTest {
     }
 
     /**
-     * The session's options over the start screen: a release build's (heavy and lite, graphics chip or processor, debug pictures
-     * off, the pose log) and a debug build's (full too, debug pictures on); and the least, with only the pose log to save.
+     * The session's options, full screen: a release build's (Full greyed, "Debug build only"; Vision "iOS only"; debug pictures off)
+     * focused on the pose model, and a debug build's; and the least, the pose log alone.
      */
     @Test fun optionsPanel() {
+        fun sections(debug: Boolean) = sessionOptions(
+            models = if (debug) listOf("heavy", "full", "lite") else listOf("heavy", "lite"), model = "heavy", onModel = {},
+            modelNote = { when (it) { "full" -> "Debug build only"; "vision" -> "iOS only"; else -> null } },
+            delegates = listOf("gpu", "cpu"), delegate = "gpu", onDelegate = {},
+            debugCapture = debug, onDebugCapture = {}, onSaveLog = {},
+        )
         for ((name, debug) in listOf("optionsRelease" to false, "optionsDebug" to true)) {
-            paparazzi.snapshot(name = name) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
-                    OptionsPanel(
-                        models = if (debug) listOf("heavy", "full", "lite") else listOf("heavy", "lite"), model = "heavy", onModel = {},
-                        // the ones this build can't pick, greyed out with why
-                        unavailable = (if (debug) emptyList() else listOf("full" to "Debug build only")) + ("vision" to "iOS only"),
-                        delegates = listOf("gpu", "cpu"), delegate = "gpu", onDelegate = {},
-                        debugCapture = debug, onToggleDebug = {}, onSaveLog = {}, onClose = {},
-                    )
-                }
-            }
+            paparazzi.snapshot(name = name) { OptionsPanel(sections(debug), onReset = {}, onClose = {}) }
         }
         paparazzi.snapshot(name = "optionsLogOnly") {
-            OptionsPanel(models = listOf("heavy"), model = "heavy", onModel = {}, delegates = listOf("gpu"), delegate = "gpu", onDelegate = {}, debugCapture = null, onToggleDebug = {}, onSaveLog = {}, onClose = {})
+            OptionsPanel(sessionOptions(listOf("heavy"), "heavy", {}, { null }, listOf("gpu"), "gpu", {}, null, {}, {}), onReset = {}, onClose = {})
         }
     }
 

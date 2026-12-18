@@ -94,6 +94,8 @@ fun SessionScreen(
     onSelectPoseModel: (String) -> Unit = {},
     /** Why a model this build doesn't offer can't be picked (greyed out in the options), or null to leave it out. */
     poseModelNote: (String) -> String? = { null },
+    /** Puts every option back to the platform's default (RESET in the options). */
+    onResetOptions: () -> Unit = {},
     /** Where the detector may run (more than one only in a debug build), and picking one. */
     poseDelegates: List<String> = listOf("cpu"),
     onSelectPoseDelegate: (String) -> Unit = {},
@@ -243,11 +245,14 @@ fun SessionScreen(
             }
         }
         if (optionsOpen && state.phase == Phase.READY) OptionsPanel(
-            models = poseModels, model = state.poseModel, onModel = onSelectPoseModel,
-            unavailable = listOf("heavy", "lite", "full", "vision").filter { it !in poseModels }.mapNotNull { id -> poseModelNote(id)?.let { id to it } },
-            delegates = poseDelegates, delegate = state.poseDelegate, onDelegate = onSelectPoseDelegate,
-            debugCapture = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
-            onSaveLog = onCopyLog,
+            sessionOptions(
+                models = poseModels, model = state.poseModel, onModel = onSelectPoseModel, modelNote = poseModelNote,
+                delegates = poseDelegates, delegate = state.poseDelegate, onDelegate = onSelectPoseDelegate,
+                debugCapture = if (debugShot != null) state.debugCapture else null,
+                onDebugCapture = { on -> if (on != state.debugCapture) onToggleDebug() },
+                onSaveLog = onCopyLog,
+            ),
+            onReset = onResetOptions,
             onClose = { optionsOpen = false },
         )
     }

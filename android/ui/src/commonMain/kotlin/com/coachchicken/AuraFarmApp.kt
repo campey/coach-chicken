@@ -142,6 +142,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     poseModels = host.poseModels,
                     onSelectPoseModel = coach::selectPoseModel,
                     poseModelNote = host::poseModelNote,
+                    onResetOptions = coach::resetOptions,
                     poseDelegates = host.poseDelegates,
                     onSelectPoseDelegate = coach::selectPoseDelegate,
                     camera = host.camera,

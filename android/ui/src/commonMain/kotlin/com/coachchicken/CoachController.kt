@@ -199,6 +199,17 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     /** The platform's timing of the detector on the next frame it reports ([onPose]), for the pose log: models differ in cost. */
     fun onDetectorTime(ms: Long) { detectMs = ms }
 
+    /** Every option back to the platform's default (RESET in the options), remembered as such. */
+    fun resetOptions() {
+        if (_state.value.phase != Phase.READY) return
+        val s = _state.value
+        if (s.poseModel != platform.defaultPoseModel) poseLog.addEvent(cameraMs(), "DETECTOR ${platform.defaultPoseModel}")
+        if (s.poseDelegate != platform.defaultPoseDelegate) poseLog.addEvent(cameraMs(), "DELEGATE ${platform.defaultPoseDelegate}")
+        tracker.reset()
+        _state.update { it.copy(poseModel = platform.defaultPoseModel, poseDelegate = platform.defaultPoseDelegate, debugCapture = platform.defaultDebugCapture, pose = null) }
+        saveOptions()
+    }
+
     /** A debug build's pose detector model ("lite", "full", "heavy"), picked before starting; logged, to compare them on one run. */
     fun selectPoseModel(id: String) {
         if (_state.value.phase != Phase.READY || _state.value.poseModel == id) return

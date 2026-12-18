@@ -6,27 +6,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,100 +53,200 @@ fun poseDelegateName(id: String): String = when (id) {
     else -> id.uppercase()
 }
 
+/** One value a setting can take; [note] says why it can't be picked in this build (shown greyed out), or null if it can. */
+data class OptionChoice(val id: String, val label: String, val note: String? = null)
+
 /**
- * The session's options, behind the cog on its start screen (a beta's controls, in release builds too): the pose model, where it
- * runs, the debug pictures and saving the pose log, each explained. A row shows only when there is a choice ([models] with more
- * than one, [delegates] with more than one, [debugCapture] not null, [onSaveLog] not null). [unavailable] are models shown greyed
- * out, each with why it can't be picked here (Full: debug builds only). [onClose] closes it (the Done button or a tap outside).
+ * One setting: its [title], the [explanation] shown beside the list while it is focused, and either [choices] (stepped with the
+ * arrows, or picked in the explanation's list; [current] is the one in use) or an [action] (a button, such as saving the log).
+ */
+data class OptionRow(
+    val title: String, val explanation: String,
+    val choices: List<OptionChoice> = emptyList(), val current: String? = null, val onPick: (String) -> Unit = {},
+    val action: Pair<String, () -> Unit>? = null,
+)
+
+/** A group of settings under a heading. */
+data class OptionSection(val title: String, val rows: List<OptionRow>)
+
+/**
+ * The session's options, full screen behind the cog on its start screen (a beta's controls, in release builds too). The settings
+ * on the left in [sections], each changed with its arrows; the focused one explained on the right, with all its values, the one in
+ * use marked and those this build can't run greyed out with why. RESET puts every setting back to its default ([onReset]); BACK
+ * or the cross closes it ([onClose]). Narrow (portrait), the explanation goes under the list.
  */
 @Composable
-fun OptionsPanel(
-    models: List<String>, model: String, onModel: (String) -> Unit,
-    unavailable: List<Pair<String, String>> = emptyList(),
-    delegates: List<String>, delegate: String, onDelegate: (String) -> Unit,
-    debugCapture: Boolean?, onToggleDebug: () -> Unit,
-    onSaveLog: (() -> Unit)?,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val none = remember { MutableInteractionSource() }
-    Box(
-        modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(interactionSource = none, indication = null, onClick = onClose),
-        contentAlignment = Alignment.Center,
+fun OptionsPanel(sections: List<OptionSection>, onReset: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val rows = sections.flatMap { it.rows }
+    var focus by remember { mutableStateOf(rows.firstOrNull()?.title) }
+    val focused = rows.firstOrNull { it.title == focus } ?: rows.firstOrNull()
+    Column(
+        modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Navy1, Navy2, Navy3)))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {} // nothing behind it is touched
+            .systemBarsPadding(),
     ) {
-        Column(
-            Modifier.systemBarsPadding().padding(16.dp).widthIn(max = 460.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B2333))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {} // taps on the card stay on it
-                .verticalScroll(rememberScrollState()).padding(20.dp),
-        ) {
-            Text("Options", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Aura Farm is in beta: these are here to try things out and help find problems.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-            if (models.size > 1) Section(
-                "Pose model",
-                "How the camera sees you. Heavy is the most accurate and the default. Lite is quicker but places your legs and depth less " +
-                    "surely. Full sits between them. Vision is Apple's own, an experiment on the iPhone.",
-            ) { Choices(models, model, ::poseModelName, onModel, unavailable) }
-            if (delegates.size > 1) Section(
-                "Run it on",
-                "The graphics chip is several times faster with Heavy, and the default. The processor works on every phone but slows " +
-                    "the skeleton down. If the graphics chip can't run it, Lite on the processor takes over.",
-            ) { Choices(delegates, delegate, ::poseDelegateName, onDelegate) }
-            if (debugCapture != null) Section(
-                "Debug pictures",
-                "Saves screenshots and camera pictures (photos of you) during a session, and puts them in one zip with the pose log in " +
-                    "Downloads/Aura Farm when it ends. They stay on this phone until you share them, for a bug report.",
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = debugCapture, onCheckedChange = { onToggleDebug() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Accent),
-                    )
-                    Text(if (debugCapture) "On" else "Off", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
+        // the bar: the title, and a cross to close
+        Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("OPTIONS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+            Box(Modifier.size(52.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) { CloseIcon() }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val wide = maxWidth >= 600.dp
+            val list: @Composable (Modifier) -> Unit = { m ->
+                Column(m.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text("Aura Farm is in beta: these are here to try things out and help find problems.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+                    sections.forEach { section ->
+                        Text(section.title.uppercase(), color = Heading, fontSize = 20.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                        section.rows.forEach { row -> SettingRow(row, focused = row === focused, onFocus = { focus = row.title }) }
+                    }
                 }
             }
-            if (onSaveLog != null) Section(
-                "Pose log",
-                "What the camera saw this session, frame by frame: your joints' positions and what the app made of them. Saved as a " +
-                    "text file in Downloads/Aura Farm, for a bug report.",
-            ) { Pill("Save pose log", selected = false, onClick = onSaveLog) }
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Pill("Done", selected = true, onClick = onClose) }
+            val detail: @Composable (Modifier) -> Unit = { m -> focused?.let { Detail(it, m) } }
+            if (wide) Row(Modifier.fillMaxSize()) {
+                list(Modifier.weight(0.56f).fillMaxHeight())
+                Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 8.dp).background(Color.White.copy(alpha = 0.25f)))
+                detail(Modifier.weight(0.44f).fillMaxHeight())
+            } else Column(Modifier.fillMaxSize()) {
+                list(Modifier.weight(1f).fillMaxWidth())
+                detail(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.25f)))
+            }
+        }
+        // RESET and BACK, bottom right
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            BarButton("RESET", onReset)
+            BarButton("BACK", onClose)
         }
     }
 }
 
+private val Navy1 = Color(0xFF16205A)
+private val Navy2 = Color(0xFF0B1230)
+private val Navy3 = Color(0xFF070B1F)
+private val Strip = Color(0xFF0E1638) // a setting's row
+private val Well = Color(0xFF060A1C) // the value between the arrows
+private val Heading = Color(0xFFFFC83D) // a warm gold for the section headings
+private val Accent = Color(0xFF2F8CFF) // a calm blue for what can be pressed and what is picked (red read as an error)
 private val Muted = Color.White.copy(alpha = 0.65f)
-private val Accent = Color(0xFFE8463A) // the record button's red
 
+/** A setting's row: its name, then the value between ‹ and › (bars under it, one per value) or its action's button. */
 @Composable
-private fun Section(title: String, explanation: String, control: @Composable () -> Unit) {
-    Column(Modifier.padding(top = 20.dp)) {
-        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text(explanation, color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-        control()
-    }
-}
-
-@Composable
-private fun Choices(ids: List<String>, current: String, name: (String) -> String, onPick: (String) -> Unit, unavailable: List<Pair<String, String>> = emptyList()) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        ids.forEach { id -> Pill(name(id), selected = id == current) { onPick(id) } }
-        // the ones this build can't run: greyed out, why under each
-        unavailable.forEach { (id, why) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Pill(name(id), selected = false, enabled = false) {}
-                Text(why, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+private fun SettingRow(row: OptionRow, focused: Boolean, onFocus: () -> Unit) {
+    val picks = row.choices.filter { it.note == null }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(4.dp)).background(Strip)
+            .border(2.dp, if (focused) Color.White.copy(alpha = 0.85f) else Color.Transparent, RoundedCornerShape(4.dp))
+            .clickable(onClick = onFocus).padding(8.dp),
+    ) {
+        Text(row.title.uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        val action = row.action
+        if (action != null) {
+            Box(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(3.dp)).background(Accent).clickable { onFocus(); action.second() }, contentAlignment = Alignment.Center) {
+                Text(action.first.uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+            }
+        } else {
+            val at = picks.indexOfFirst { it.id == row.current }
+            fun step(by: Int) {
+                onFocus()
+                if (picks.isEmpty()) return
+                val next = picks[((if (at < 0) 0 else at) + by + picks.size) % picks.size]
+                if (next.id != row.current) row.onPick(next.id)
+            }
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Arrow("‹", enabled = picks.size > 1) { step(-1) }
+                Column(Modifier.weight(1f).fillMaxHeight().background(Well), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text((row.choices.firstOrNull { it.id == row.current }?.label ?: "—").uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    // a bar for each value it can take here, the one in use bright
+                    Row(Modifier.padding(top = 4.dp, start = 12.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        picks.forEach { Box(Modifier.width(28.dp).height(3.dp).background(if (it.id == row.current) Color.White else Color.White.copy(alpha = 0.25f))) }
+                    }
+                }
+                Arrow("›", enabled = picks.size > 1) { step(1) }
             }
         }
     }
 }
 
 @Composable
-private fun Pill(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val ink = if (enabled) Color.White else Color.White.copy(alpha = 0.35f)
+private fun Arrow(glyph: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(if (selected) Accent else Color.Transparent)
-            .border(1.5.dp, if (selected) Accent else ink.copy(alpha = if (enabled) 0.5f else 0.25f), RoundedCornerShape(50))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
-    ) { Text(label, color = ink, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+        Modifier.width(48.dp).fillMaxHeight().background(if (enabled) Accent else Accent.copy(alpha = 0.3f)).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(glyph, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black) }
+}
+
+/** The focused setting explained, with all its values: the one in use marked, those this build can't run greyed out with why. */
+@Composable
+private fun Detail(row: OptionRow, modifier: Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp)) {
+        Text(row.title.uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+        Text(row.explanation, color = Color(0xFFBFD4FF), fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
+        row.choices.forEach { c ->
+            val inUse = c.id == row.current
+            val can = c.note == null
+            Row(
+                Modifier.padding(vertical = 2.dp).clip(RoundedCornerShape(2.dp)).background(if (inUse) Accent else Color.Transparent)
+                    .clickable(enabled = can && !inUse) { row.onPick(c.id) }.padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (inUse) "▸ " else "   ", color = Color.White, fontSize = 13.sp)
+                Text(c.label.uppercase(), color = if (can) Color.White else Color.White.copy(alpha = 0.35f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                c.note?.let { Text("  $it", color = Muted, fontSize = 12.sp, fontStyle = FontStyle.Italic) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(3.dp)).background(Navy2).clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 9.dp),
+    ) { Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black) }
+}
+
+/**
+ * The session's settings as [OptionsPanel] shows them: the detector (its model, where it runs) and debugging (debug pictures, the
+ * pose log). Models this build doesn't offer appear with [modelNote]'s reason, or not at all if it has none; [debugCapture] null
+ * leaves debug pictures out (no such thing on the platform), [onSaveLog] null the pose log.
+ */
+fun sessionOptions(
+    models: List<String>, model: String, onModel: (String) -> Unit, modelNote: (String) -> String?,
+    delegates: List<String>, delegate: String, onDelegate: (String) -> Unit,
+    debugCapture: Boolean?, onDebugCapture: (Boolean) -> Unit,
+    onSaveLog: (() -> Unit)?,
+): List<OptionSection> {
+    val allModels = listOf("heavy", "lite", "full", "vision")
+    val detector = buildList {
+        add(OptionRow(
+            "Pose model",
+            "How the camera sees you. Heavy is the most accurate and the default. Lite is quicker but places your legs and depth less " +
+                "surely. Full sits between them. Vision is Apple's own, an experiment on the iPhone.",
+            choices = allModels.mapNotNull { id ->
+                if (id in models) OptionChoice(id, poseModelName(id)) else modelNote(id)?.let { OptionChoice(id, poseModelName(id), it) }
+            },
+            current = model, onPick = onModel,
+        ))
+        if (delegates.size > 1) add(OptionRow(
+            "Run it on",
+            "The graphics chip is several times faster with Heavy, and the default. The processor works on every phone but slows the " +
+                "skeleton down. If the graphics chip can't run it, Lite on the processor takes over.",
+            choices = delegates.map { OptionChoice(it, poseDelegateName(it)) }, current = delegate, onPick = onDelegate,
+        ))
+    }
+    val debugging = buildList {
+        if (debugCapture != null) add(OptionRow(
+            "Debug pictures",
+            "Saves screenshots and camera pictures (photos of you) during a session, and puts them in one zip with the pose log in " +
+                "Downloads/Aura Farm when it ends. They stay on this phone until you share them, for a bug report.",
+            choices = listOf(OptionChoice("off", "Off"), OptionChoice("on", "On")), current = if (debugCapture) "on" else "off",
+            onPick = { onDebugCapture(it == "on") },
+        ))
+        if (onSaveLog != null) add(OptionRow(
+            "Pose log",
+            "What the camera saw this session, frame by frame: your joints' positions and what the app made of them. Saved as a text " +
+                "file in Downloads/Aura Farm, for a bug report.",
+            action = "Save" to onSaveLog,
+        ))
+    }
+    return listOfNotNull(OptionSection("Detector", detector).takeIf { detector.isNotEmpty() }, OptionSection("Debugging", debugging).takeIf { debugging.isNotEmpty() })
 }
