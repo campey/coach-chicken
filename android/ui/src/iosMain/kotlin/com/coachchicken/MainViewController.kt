@@ -125,6 +125,8 @@ private class IosApp(private val cam: IosCamera?) {
 
         // MediaPipe's heavy model, as Android's, or lite, picked in the session's options; either falls back to lite on the CPU
         override val poseModels: List<String> = listOf("heavy", "lite")
+        // Vision (Apple's own) lives on the vision-experiment branch
+        override fun poseModelNote(id: String): String? = when (id) { "full" -> "Not on iPhone"; "vision" -> "Experiment, not in this build"; else -> null }
         // always the GPU first (PoseCamera.swift), lite on the CPU if it can't: no choice to offer
         override val poseDelegates: List<String> = listOf("gpu")
 

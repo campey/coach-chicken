@@ -272,6 +272,8 @@ class StartSequenceScreenshotTest {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
                     OptionsPanel(
                         models = if (debug) listOf("heavy", "full", "lite") else listOf("heavy", "lite"), model = "heavy", onModel = {},
+                        // the ones this build can't pick, greyed out with why
+                        unavailable = (if (debug) emptyList() else listOf("full" to "Debug build only")) + ("vision" to "iOS only"),
                         delegates = listOf("gpu", "cpu"), delegate = "gpu", onDelegate = {},
                         debugCapture = debug, onToggleDebug = {}, onSaveLog = {}, onClose = {},
                     )
@@ -279,7 +281,7 @@ class StartSequenceScreenshotTest {
             }
         }
         paparazzi.snapshot(name = "optionsLogOnly") {
-            OptionsPanel(listOf("heavy"), "heavy", {}, listOf("gpu"), "gpu", {}, debugCapture = null, onToggleDebug = {}, onSaveLog = {}, onClose = {})
+            OptionsPanel(models = listOf("heavy"), model = "heavy", onModel = {}, delegates = listOf("gpu"), delegate = "gpu", onDelegate = {}, debugCapture = null, onToggleDebug = {}, onSaveLog = {}, onClose = {})
         }
     }
 

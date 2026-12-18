@@ -51,6 +51,11 @@ interface AppHost {
     val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit
     /** The pose detector's models this build carries (a debug build: lite, full and heavy, to compare); the camera uses the state's. */
     val poseModels: List<String> get() = listOf("lite")
+    /**
+     * Why a pose model this build doesn't offer can't be picked, shown under its greyed-out button in the options (null: not shown
+     * at all). Full is carried only by debug builds; Apple's Vision was tried on the iPhone.
+     */
+    fun poseModelNote(id: String): String? = when (id) { "full" -> "Debug build only"; "vision" -> "iOS only"; else -> null }
     /** Where the detector can run (a debug build on Android: the CPU or the GPU, to compare); the camera uses the state's. */
     val poseDelegates: List<String> get() = listOf("cpu")
 }
@@ -136,6 +141,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     onToggleDebug = coach::toggleDebugCapture,
                     poseModels = host.poseModels,
                     onSelectPoseModel = coach::selectPoseModel,
+                    poseModelNote = host::poseModelNote,
                     poseDelegates = host.poseDelegates,
                     onSelectPoseDelegate = coach::selectPoseDelegate,
                     camera = host.camera,

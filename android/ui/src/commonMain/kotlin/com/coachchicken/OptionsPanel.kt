@@ -36,6 +36,7 @@ fun poseModelName(id: String): String = when (id) {
     "heavy" -> "Heavy"
     "full" -> "Full"
     "lite" -> "Lite"
+    "vision" -> "Vision"
     else -> id.replaceFirstChar { it.uppercase() }
 }
 
@@ -48,13 +49,14 @@ fun poseDelegateName(id: String): String = when (id) {
 
 /**
  * The session's options, behind the cog on its start screen (a beta's controls, in release builds too): the pose model, where it
- * runs, the debug pictures and saving the pose log, each explained. A row shows only when there is a choice ([models] or
- * [delegates] with more than one, [debugCapture] not null, [onSaveLog] not null). [onClose] closes it (the Done button or a tap
- * outside the card).
+ * runs, the debug pictures and saving the pose log, each explained. A row shows only when there is a choice ([models] with more
+ * than one, [delegates] with more than one, [debugCapture] not null, [onSaveLog] not null). [unavailable] are models shown greyed
+ * out, each with why it can't be picked here (Full: debug builds only). [onClose] closes it (the Done button or a tap outside).
  */
 @Composable
 fun OptionsPanel(
     models: List<String>, model: String, onModel: (String) -> Unit,
+    unavailable: List<Pair<String, String>> = emptyList(),
     delegates: List<String>, delegate: String, onDelegate: (String) -> Unit,
     debugCapture: Boolean?, onToggleDebug: () -> Unit,
     onSaveLog: (() -> Unit)?,
@@ -76,8 +78,8 @@ fun OptionsPanel(
             if (models.size > 1) Section(
                 "Pose model",
                 "How the camera sees you. Heavy is the most accurate and the default. Lite is quicker but places your legs and depth less " +
-                    "surely." + (if ("full" in models) " Full sits between them." else ""),
-            ) { Choices(models, model, ::poseModelName, onModel) }
+                    "surely. Full sits between them. Vision is Apple's own, an experiment on the iPhone.",
+            ) { Choices(models, model, ::poseModelName, onModel, unavailable) }
             if (delegates.size > 1) Section(
                 "Run it on",
                 "The graphics chip is several times faster with Heavy, and the default. The processor works on every phone but slows " +
@@ -120,17 +122,25 @@ private fun Section(title: String, explanation: String, control: @Composable () 
 }
 
 @Composable
-private fun Choices(ids: List<String>, current: String, name: (String) -> String, onPick: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Choices(ids: List<String>, current: String, name: (String) -> String, onPick: (String) -> Unit, unavailable: List<Pair<String, String>> = emptyList()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         ids.forEach { id -> Pill(name(id), selected = id == current) { onPick(id) } }
+        // the ones this build can't run: greyed out, why under each
+        unavailable.forEach { (id, why) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Pill(name(id), selected = false, enabled = false) {}
+                Text(why, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }
 
 @Composable
-private fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun Pill(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val ink = if (enabled) Color.White else Color.White.copy(alpha = 0.35f)
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(if (selected) Accent else Color.Transparent)
-            .border(1.5.dp, if (selected) Accent else Color.White.copy(alpha = 0.5f), RoundedCornerShape(50))
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
-    ) { Text(label, color = Color.White, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+            .border(1.5.dp, if (selected) Accent else ink.copy(alpha = if (enabled) 0.5f else 0.25f), RoundedCornerShape(50))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+    ) { Text(label, color = ink, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
 }

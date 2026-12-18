@@ -31,7 +31,7 @@ Principles, as they have shown up in decisions so far:
    skeleton follows whatever you do, with nothing judged, no goal zone and no plank floor; it ends by itself and nothing is saved or
    counted for the streak. It is for trying moves out. A settings cog, bottom right, opens the
    session's options (in release builds too, as the app is in beta), each explained: the pose model (Heavy, Lite; Full in a debug
-   build), where it runs (graphics chip or processor), debug pictures (screenshots and camera frames zipped with the pose log; off by
+   build; models a build can't run shown greyed out with why: "Debug build only", "iOS only"), where it runs (graphics chip or processor), debug pictures (screenshots and camera frames zipped with the pose log; off by
    default in a release, as they're photos of the player; not on iPhone yet, issue #29) and saving the pose log. They are remembered
    (`options.txt`).
 3. **The plank.** Hold a plank for about a second and the timer starts. The camera zooms away and fades, and you are left as a gold
