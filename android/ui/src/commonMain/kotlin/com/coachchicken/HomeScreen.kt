@@ -82,6 +82,8 @@ fun HomeScreen(
     onReminders: () -> Unit = {}, onBackup: () -> Unit = {}, onRestore: () -> Unit = {},
     onDay: (CalendarDay) -> Unit,
 ) {
+    // upright: turned sideways the home screen's layout fell apart (it was never laid out for landscape)
+    LockOrientation(ScreenLock.PORTRAIT)
     val done = state.streak.doneToday
     // the home screen is always dark navy, in the game style, whatever the system theme says
     MaterialTheme(colorScheme = darkColorScheme(background = Color(0xFF0B1230), surface = Color(0xFF0B1230), onSurface = Color.White)) {

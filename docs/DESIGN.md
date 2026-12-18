@@ -21,11 +21,12 @@ Principles, as they have shown up in decisions so far:
 
 ## A session
 
-1. **Home.** The streak number (muted until today's plank is in, then gold), a call to action or an affirmation, and the calendar.
+1. **Home.** Always upright (it isn't laid out for landscape). The streak number (muted until today's plank is in, then gold), a call to action or an affirmation, and the calendar.
 2. **Getting ready.** The screen turns landscape. The camera shows as a viewfinder pinned to the left with a ghost skeleton of the target
    position (about 20% opacity electric blue), a dashed frame and crosshair while no one is found, and green corner marks on the camera
-   frame's edges. Camera-app controls sit in the strip on the right: a red record button to start, flip camera, close, and a mode strip
-   (the exercise: PLANK, or POSE, tapped to pick). The ghost fades once a plank is seen. Hints speak up when something is wrong (head
+   frame's edges. Camera-app controls sit in the strip on the right: flip camera, close, and a mode strip (the exercise: PLANK, or POSE,
+   tapped to pick). In PLANK there is nothing to press: a white spinner with "Scanning…" sits where a record button would, and the
+   plank starts when the camera finds it. The ghost fades once a plank is seen. Hints speak up when something is wrong (head
    out of frame, feet out of frame). In POSE the red button starts a minute of free posing: the field comes in and the gold
    skeleton follows whatever you do, with nothing judged, no goal zone and no plank floor; it ends by itself and nothing is saved or
    counted for the streak. It is for trying moves out. A debug build adds a DBG button beside LOG that turns the automatic

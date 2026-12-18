@@ -104,6 +104,8 @@ fun SideHud(
     poseModel: String? = null, onNextPoseModel: () -> Unit = {},
     /** Where a debug build's detector runs (CPU or GPU), stepped by its button; null for no button. */
     poseDelegate: String? = null, onNextPoseDelegate: () -> Unit = {},
+    /** The camera finds the plank and starts it: a "Scanning…" spinner instead of the record button (a pose session keeps it). */
+    scanning: Boolean = false,
 ) {
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -126,7 +128,7 @@ fun SideHud(
                         GapW(10.dp)
                         CameraRoundButton(onFlip, size = 52.dp) { FlipIcon() }
                     }
-                    ShutterButton(onStart)
+                    if (scanning) ScanningIndicator() else ShutterButton(onStart)
                     Column(Modifier.padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         // a debug build's detector: its model and where it runs, a row of their own (four in one row didn't fit)
                         if (poseModel != null || poseDelegate != null) Row(Modifier.padding(bottom = 10.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -164,7 +166,7 @@ fun statusText(state: UiState, reached: Boolean): String = if (state.exercise ==
         if (state.cameraOn) "Planking. Get up or tap the stop button to end early." else "Planking. Tap Stop to end early."
     !state.cameraOn -> "Get into position, then tap Start plank."
     state.pose == null || state.pose.grade == PlankGrade.NO_BODY ->
-        "Prop the phone so the camera sees you side-on, then plank (or tap the red button)."
+        "Prop the phone so the camera sees you side-on, then get into your plank."
     state.pose.headOutOfFrame ->
         "Your head is out of frame. Move the phone further back."
     state.pose.feetOutOfFrame && state.phase == Phase.READY ->

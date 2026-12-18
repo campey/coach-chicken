@@ -72,6 +72,20 @@ fun ShutterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * In the record button's place while a plank session waits for the player: the camera finds the plank and starts it, so there is
+ * nothing to press. A white spinner the record button's size, "Scanning…" under it.
+ */
+@Composable
+fun ScanningIndicator(modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(64.dp), color = Color.White, strokeWidth = 4.dp, trackColor = Color.White.copy(alpha = 0.2f))
+        }
+        Text("Scanning…", color = Color.White, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    }
+}
+
 /** The stop control while recording: a grey capsule with a white square. */
 @Composable
 fun StopCapsule(onClick: () -> Unit, modifier: Modifier = Modifier) {

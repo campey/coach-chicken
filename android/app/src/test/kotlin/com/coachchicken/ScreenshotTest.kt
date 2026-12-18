@@ -280,6 +280,7 @@ class StartSequenceScreenshotTest {
                     SideHud(
                         planking, false, if (planking) "Planking. Get up or tap the stop button to end early." else "Get into plank position.", 0f, "0:58",
                         {}, {}, {}, {}, {}, listOf("Plank", "More"), 240.dp,
+                        scanning = !planking, // waiting for a plank: the spinner, not the record button
                     )
                 }
             }

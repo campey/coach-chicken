@@ -6,6 +6,11 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+### Changed
+- **The plank session has no record button**: the camera starts the plank when it finds you, so a "Scanning…" spinner sits in its
+  place. The Pose mode keeps the record button.
+- **The home screen stays upright** when the phone is turned.
+
 ### Added
 - **The form dots show how sure the detector is**: a faint disc behind each dot grows as the detector is less sure of that
   point, so a guessed knee shows as a wide halo instead of disappearing.

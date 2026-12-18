@@ -199,6 +199,8 @@ fun SessionScreen(
                 debugOn = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
                 poseModel = state.poseModel.takeIf { poseModels.size > 1 }, onNextPoseModel = { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) },
                 poseDelegate = state.poseDelegate.takeIf { poseDelegates.size > 1 }, onNextPoseDelegate = { onSelectPoseDelegate(nextPoseModel(poseDelegates, state.poseDelegate)) },
+                // a plank is started by the camera finding it; a pose session (nothing to detect) by the record button
+                scanning = exercise.id != Exercises.POSE.id,
             )
         } else
         Column(
