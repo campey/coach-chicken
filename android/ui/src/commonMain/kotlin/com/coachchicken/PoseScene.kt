@@ -94,16 +94,12 @@ private val JOINTS = (11..16) + (23..28)
 @Composable
 fun SideHud(
     planking: Boolean, reached: Boolean, status: String, hold: Float, timerText: String,
-    onStart: () -> Unit, onStop: () -> Unit, onFlip: () -> Unit, onClose: () -> Unit, onCopyLog: (() -> Unit)?,
+    onStart: () -> Unit, onStop: () -> Unit, onFlip: () -> Unit, onClose: () -> Unit,
     exerciseNames: List<String>, panelW: androidx.compose.ui.unit.Dp,
     /** Which mode is picked, and picking one (the strip's names can be tapped). */
     selected: Int = 0, onSelect: (Int) -> Unit = {},
-    /** A debug build's screenshots and camera frames: on, off, or null for no button (a release build). */
-    debugOn: Boolean? = null, onToggleDebug: () -> Unit = {},
-    /** A debug build's pose detector model, stepped through by its button; null for no button. */
-    poseModel: String? = null, onNextPoseModel: () -> Unit = {},
-    /** Where a debug build's detector runs (CPU or GPU), stepped by its button; null for no button. */
-    poseDelegate: String? = null, onNextPoseDelegate: () -> Unit = {},
+    /** Opens the session's options ([OptionsPanel]) from the cog, bottom right; null for no cog. */
+    onOptions: (() -> Unit)? = null,
     /** The camera finds the plank and starts it: a "Scanning…" spinner instead of the record button (a pose session keeps it). */
     scanning: Boolean = false,
 ) {
@@ -129,20 +125,9 @@ fun SideHud(
                         CameraRoundButton(onFlip, size = 52.dp) { FlipIcon() }
                     }
                     if (scanning) ScanningIndicator() else ShutterButton(onStart)
-                    Column(Modifier.padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        // a debug build's detector: its model and where it runs, a row of their own (four in one row didn't fit)
-                        if (poseModel != null || poseDelegate != null) Row(Modifier.padding(bottom = 10.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (poseModel != null) CameraRoundButton(onNextPoseModel, size = 44.dp) { ModelLabel(poseModel) }
-                            if (poseModel != null && poseDelegate != null) GapW(10.dp)
-                            if (poseDelegate != null) CameraRoundButton(onNextPoseDelegate, size = 44.dp) { ModelLabel(poseDelegate) }
-                        }
-                        Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (onCopyLog != null) LogButton(onCopyLog)
-                            if (debugOn != null) {
-                                GapW(10.dp)
-                                CameraRoundButton(onToggleDebug, size = 44.dp) { DebugLabel(debugOn) }
-                            }
-                        }
+                    // the options (the pose model, where it runs, debug pictures, the pose log): a cog, bottom right
+                    Box(Modifier.padding(bottom = 8.dp).height(52.dp)) {
+                        if (onOptions != null) CameraRoundButton(onOptions, size = 52.dp) { CogIcon() }
                     }
                 }
                 Column(Modifier.fillMaxHeight().padding(start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.Center) {
@@ -182,22 +167,6 @@ private fun poseStatusText(state: UiState): String = when {
     !state.cameraOn -> "Pose needs the camera."
     state.pose == null || state.pose.grade == PlankGrade.NO_BODY -> "Prop the phone so the camera sees you, then tap the red button."
     else -> "Tap the red button for a minute of posing: the skeleton follows you, nothing is judged."
-}
-
-/** The model and delegate buttons' face: the detector's size (LITE, FULL, HEAVY) or where it runs (CPU, GPU). */
-@Composable
-private fun ModelLabel(model: String) {
-    Text(model.uppercase(), color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
-}
-
-/** The debug button's face: DBG, bright when the screenshots and camera frames are on, dim and struck through when off. */
-@Composable
-private fun DebugLabel(on: Boolean) {
-    androidx.compose.material3.Text(
-        "DBG", color = if (on) Color.White else Color.White.copy(alpha = 0.45f), fontSize = 13.sp,
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-        textDecoration = if (on) null else androidx.compose.ui.text.style.TextDecoration.LineThrough,
-    )
 }
 
 private val Ink = Color(0xFF3B2A20)         // the hand-drawn outline

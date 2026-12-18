@@ -29,8 +29,11 @@ Principles, as they have shown up in decisions so far:
    plank starts when the camera finds it. The ghost fades once a plank is seen. Hints speak up when something is wrong (head
    out of frame, feet out of frame). In POSE the red button starts a minute of free posing: the field comes in and the gold
    skeleton follows whatever you do, with nothing judged, no goal zone and no plank floor; it ends by itself and nothing is saved or
-   counted for the streak. It is for trying moves out. A debug build adds a DBG button beside LOG that turns the automatic
-   screenshots and camera frames on and off.
+   counted for the streak. It is for trying moves out. A settings cog, bottom right, opens the
+   session's options (in release builds too, as the app is in beta), each explained: the pose model (Heavy, Lite; Full in a debug
+   build), where it runs (graphics chip or processor), debug pictures (screenshots and camera frames zipped with the pose log; off by
+   default in a release, as they're photos of the player; not on iPhone yet, issue #29) and saving the pose log. They are remembered
+   (`options.txt`).
 3. **The plank.** Hold a plank for about a second and the timer starts. The camera zooms away and fades, and you are left as a gold
    skeleton in a field, anchored to the ground and moving with the phone's orientation, in the middle of the screen. Only a red timer
    pill and a stop capsule stay on screen. The chicken clucks quietly throughout, loudly every 10 s, and squawks at 60 s. The timer then

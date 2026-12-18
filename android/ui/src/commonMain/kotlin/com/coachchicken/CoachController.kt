@@ -32,6 +32,7 @@ import com.coachchicken.core.plankMetrics
 import com.coachchicken.core.plankType
 import com.coachchicken.core.PlankTolerances
 import com.coachchicken.core.PlankType
+import com.coachchicken.core.SessionOptions
 import com.coachchicken.core.PlankTypeFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,8 @@ interface CoachPlatform {
     /** The pose detector's model this platform starts with ([UiState.poseModel]) and where it runs ([UiState.poseDelegate]). */
     val defaultPoseModel: String get() = "lite"
     val defaultPoseDelegate: String get() = "cpu"
+    /** Whether the debug pictures ([UiState.debugCapture]) start on: in a debug build; off in a release (they're photos of the player). */
+    val defaultDebugCapture: Boolean get() = false
 }
 
 /** The chicken's sounds. See docs/DESIGN.md (the session). */
@@ -81,6 +84,9 @@ interface Sounds {
  * The session's logic, shared by Android and iOS: the phases, the timer and its cues, the tracker, the aura, the goal zone,
  * the replay recording and the pose log. The platform view model owns one and forwards to it.
  */
+/** Where the session's options are remembered ([SessionOptions], docs/DATA.md). */
+const val OPTIONS_FILE = "options.txt"
+
 class CoachController(private val scope: CoroutineScope, private val platform: CoachPlatform) {
     private val timeline = PlankTimeline()
     private val store = SessionStore(platform.files)
@@ -98,8 +104,17 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     private var targetFrozen = false
     private var cameraStartedAt = 0L
 
+    // the session's options as last left (options.txt), over the platform's defaults
+    private val saved = SessionOptions.decode(runCatching { platform.files.read(OPTIONS_FILE) }.getOrNull())
     private val _state = MutableStateFlow(UiState(goalMs = timeline.durationMs, calendar = loadCalendar(), streak = loadStreak(),
-        poseModel = platform.defaultPoseModel, poseDelegate = platform.defaultPoseDelegate))
+        poseModel = saved.model ?: platform.defaultPoseModel, poseDelegate = saved.delegate ?: platform.defaultPoseDelegate,
+        debugCapture = saved.debugPictures ?: platform.defaultDebugCapture))
+
+    /** Remembers the session's options for the next launch. */
+    private fun saveOptions() {
+        val s = _state.value
+        runCatching { platform.files.write(OPTIONS_FILE, SessionOptions(s.poseModel, s.poseDelegate, s.debugCapture).encode()) }
+    }
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var ticker: Job? = null
@@ -164,7 +179,10 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     }
 
     /** A debug build's automatic screenshots and camera frames, on or off (the button on the session's start screen). */
-    fun toggleDebugCapture() = _state.update { it.copy(debugCapture = !it.debugCapture) }
+    fun toggleDebugCapture() {
+        _state.update { it.copy(debugCapture = !it.debugCapture) }
+        saveOptions()
+    }
 
     /** A debug build's choice of where the detector runs ("cpu", "gpu"), picked before starting; logged like the model. */
     fun selectPoseDelegate(id: String) {
@@ -172,6 +190,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         poseLog.addEvent(cameraMs(), "DELEGATE $id")
         tracker.reset()
         _state.update { it.copy(poseDelegate = id, pose = null) }
+        saveOptions()
     }
 
     /** How long the pose detector took on the frame about to arrive at [onPose], ms: written to its pose log row. */
@@ -186,6 +205,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         poseLog.addEvent(cameraMs(), "DETECTOR $id")
         tracker.reset()
         _state.update { it.copy(poseModel = id, pose = null) }
+        saveOptions()
     }
 
     /** The plank's type held steady ([PlankTypeFilter]): when it changes mid-plank the green zone moves with it. */

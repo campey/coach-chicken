@@ -23,4 +23,5 @@ class AndroidCoachPlatform(private val app: Application) : CoachPlatform {
     // fallback where the GPU can't run it ([PoseAnalyzer])
     override val defaultPoseModel = "heavy"
     override val defaultPoseDelegate = "gpu"
+    override val defaultDebugCapture = BuildConfig.DEBUG
 }

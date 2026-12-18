@@ -9,12 +9,14 @@ What changed in each release, newest first. The full text of each release, as it
 ## [0.9.0] - 2026-12-18
 
 ### Added
+- **Options behind a cog** on the session's start screen (release builds too, while the app is in beta), each explained: the
+  pose model, where it runs, debug pictures (off by default in a release) and saving the pose log. They are remembered.
 - **The form dots show how sure the detector is**: a faint disc behind each dot grows as the detector is less sure of that
   point, so a guessed knee shows as a wide halo instead of disappearing.
-- **Debug builds can pick the pose detector's model** (lite, the app's; full; heavy) with a button beside DBG, to compare them on
+- **The pose detector's model can be picked** (Heavy, Lite; Full in a debug build), in the session's options, to compare them on
   the phone. The pose log (format v3) names the model and gives each frame the detector's time in ms (`det_ms`), and the debug zip
-  keeps a camera frame about every 2 s of a plank, named by the log's clock, to test detectors on afterwards. A second button runs the
-  detector on the GPU instead of the CPU (falling back to the CPU if it can't), logged as `delegate=`. Release builds are unchanged.
+  keeps a camera frame about every 2 s of a plank, named by the log's clock, to test detectors on afterwards. Another option runs the
+  detector on the CPU instead of the GPU, logged as `delegate=`.
 
 ### Changed
 - **The plank session has no record button**: the camera starts the plank when it finds you, so the record button's ring with a
@@ -48,9 +50,7 @@ What changed in each release, newest first. The full text of each release, as it
   overflowed the view in a certain way, which a lifted leg set off; it now backs off only as far as it needs to.
 - **A Pose mode next to Plank**: pick it in the mode strip (tap PLANK or POSE), tap the red button, and the 3D skeleton follows
   you for a minute with nothing judged: no goal zone, no plank floor, nothing saved and no streak. For trying out moves.
-- **A debug button (DBG)** on the session's start screen in debug builds turns the automatic screenshots and camera frames on and
-  off.
-- **Debug builds save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moments a plank
+- **Debug pictures save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moments a plank
   is warned and pauses), and when the plank or pose session ends save them all with the pose log as one zip in Downloads/Aura
   Farm, out of the gallery. **Save log** now only saves the file (no clipboard copy).
 - **Lying flat no longer counts** (folded arms under the head), and a knee or high plank's naturally lower hips no longer warn. A

@@ -6,12 +6,13 @@ app**; see [Compatibility](#compatibility).
 
 ## On the phone
 
-The app stores two things in its private storage (`filesDir`):
+The app stores three things in its private storage (`filesDir`):
 
 | | |
 |---|---|
 | `sessions.csv` | One row per plank, finished or not. This is what the calendar and the streak are built from. |
 | `planks/<start time in epoch ms>.txt` | The replay of one plank (see below). Written when a plank ends. |
+| `options.txt` | The session's options as last left (the cog on the session's start screen): lines of `name=value`, `model=heavy\|lite\|full`, `delegate=gpu\|cpu`, `debug_pictures=true\|false` (`core/SessionOptions.kt`). A missing file or line, or one it can't read, leaves that option at the platform's default; a model or place the build can't run goes back to the first it offers. Not in the backup: it belongs to the phone. |
 
 The pose log (below) is **not** stored: it lives in memory, is cleared when a camera session opens, and is gone if the app dies.
 Saving it writes `aura-farm-pose-log-<version>-<time>.txt` to the phone's **Downloads/Aura Farm** (iPhone: the app's Documents).
@@ -87,7 +88,7 @@ for compression: ordinary deflated entries that any zip tool opens. It reads eve
 ## The pose log
 
 The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm (it no longer goes
-on the clipboard too). A debug build with DBG on also saves it by itself when a plank or pose session ends, zipped with that
+on the clipboard too). With debug pictures on (the session's options; Android) it is also saved by itself when a plank or pose session ends, zipped with that
 session's debug pictures (the screen and the camera's frame at each debug shot): `aura-farm-pose-log-<version>-<time>.zip`. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
 searched in part. (It was a share sheet first, but that only reaches the Claude app's chat, not Claude Code.) It is how the form checks are tuned from real planks, and how most bugs on
 the phone are diagnosed. It holds the last 1000 lines.

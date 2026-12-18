@@ -262,6 +262,27 @@ class StartSequenceScreenshotTest {
         }
     }
 
+    /**
+     * The session's options over the start screen: a release build's (heavy and lite, graphics chip or processor, debug pictures
+     * off, the pose log) and a debug build's (full too, debug pictures on); and the least, with only the pose log to save.
+     */
+    @Test fun optionsPanel() {
+        for ((name, debug) in listOf("optionsRelease" to false, "optionsDebug" to true)) {
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
+                    OptionsPanel(
+                        models = if (debug) listOf("heavy", "full", "lite") else listOf("heavy", "lite"), model = "heavy", onModel = {},
+                        delegates = listOf("gpu", "cpu"), delegate = "gpu", onDelegate = {},
+                        debugCapture = debug, onToggleDebug = {}, onSaveLog = {}, onClose = {},
+                    )
+                }
+            }
+        }
+        paparazzi.snapshot(name = "optionsLogOnly") {
+            OptionsPanel(listOf("heavy"), "heavy", {}, listOf("gpu"), "gpu", {}, debugCapture = null, onToggleDebug = {}, onSaveLog = {}, onClose = {})
+        }
+    }
+
     /** The get-into-position screen: the blue ghost template where the player should be, before anyone is found. */
     @Test fun templateGhost() {
         paparazzi.snapshot(name = "ghost") {
@@ -279,25 +300,25 @@ class StartSequenceScreenshotTest {
                     PoseOverlay(null, mirror = true, modifier = Modifier.fillMaxSize(), avatar = if (planking) 1f else 0f, templateAlpha = if (planking) 0f else 1f)
                     SideHud(
                         planking, false, if (planking) "Planking. Get up or tap the stop button to end early." else "Get into plank position.", 0f, "0:58",
-                        {}, {}, {}, {}, {}, listOf("Plank", "More"), 240.dp,
+                        {}, {}, {}, {}, listOf("Plank", "More"), 240.dp,
                         scanning = !planking, // waiting for a plank: the spinner, not the record button
+                        onOptions = {}, // the cog, bottom right
                     )
                 }
             }
         }
     }
 
-    /** The start screen in the Pose mode (picked in the strip), with a debug build's DBG button on and off; and posing. */
+    /** The start screen in the Pose mode (picked in the strip), with the options cog and without; and posing. */
     @Test fun hudPose() {
-        for ((name, posing, debug) in listOf(Triple("hudPoseReady", false, true), Triple("hudPoseReadyDebugOff", false, false), Triple("hudPosing", true, true))) {
+        for ((name, posing, cog) in listOf(Triple("hudPoseReady", false, true), Triple("hudPoseReadyNoOptions", false, false), Triple("hudPosing", true, true))) {
             paparazzi.snapshot(name = name) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
                     PoseOverlay(null, mirror = true, modifier = Modifier.fillMaxSize(), avatar = if (posing) 1f else 0f)
                     SideHud(
                         posing, false, statusText(UiState(phase = if (posing) Phase.PLANKING else Phase.READY, cameraOn = true, exercise = "pose"), false), 0f, "0:42",
-                        {}, {}, {}, {}, {}, listOf("Plank", "Pose"), 240.dp, selected = 1, debugOn = debug,
-                        poseModel = if (debug) "heavy" else null, // a debug build's detector model button, beside DBG
-                        poseDelegate = if (debug) "gpu" else null, // and where it runs
+                        {}, {}, {}, {}, listOf("Plank", "Pose"), 240.dp, selected = 1,
+                        onOptions = if (cog) ({}) else null,
                     )
                 }
             }

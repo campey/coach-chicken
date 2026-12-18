@@ -123,8 +123,10 @@ private class IosApp(private val cam: IosCamera?) {
 
         override val reminders: ReminderHost = this@IosApp.reminders
 
-        // MediaPipe's heavy model, as Android's (no model button): lite on the CPU only if it can't load on the GPU
-        override val poseModels: List<String> = listOf("heavy")
+        // MediaPipe's heavy model, as Android's, or lite, picked in the session's options; either falls back to lite on the CPU
+        override val poseModels: List<String> = listOf("heavy", "lite")
+        // always the GPU first (PoseCamera.swift), lite on the CPU if it can't: no choice to offer
+        override val poseDelegates: List<String> = listOf("gpu")
 
         override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
             { front, modifier, onPose ->

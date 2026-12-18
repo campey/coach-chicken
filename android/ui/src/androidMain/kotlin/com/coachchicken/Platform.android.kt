@@ -95,8 +95,8 @@ private suspend fun saveTextFile(context: Context, name: String, text: String): 
 actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? {
     val context = LocalContext.current
     val activity = context.findActivity()
-    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    if (!debuggable || android.os.Build.VERSION.SDK_INT < 29) return null
+    // in release builds too (a beta), off until turned on in the session's options; MediaStore Downloads needs Android 10
+    if (android.os.Build.VERSION.SDK_INT < 29) return null
     return remember(activity) {
         { label: String ->
             val window = activity?.window
@@ -116,8 +116,8 @@ actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? {
 @Composable
 actual fun rememberDebugCameraFrame(): ((label: String) -> Unit)? {
     val context = LocalContext.current
-    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    if (!debuggable || android.os.Build.VERSION.SDK_INT < 29) return null
+    // in release builds too (a beta), off until turned on in the session's options; MediaStore Downloads needs Android 10
+    if (android.os.Build.VERSION.SDK_INT < 29) return null
     return remember(context) { { label: String -> DebugCamera.request(context, label) } }
 }
 
@@ -143,8 +143,8 @@ object DebugBundle {
 @Composable
 actual fun rememberDebugBundleSaver(): (suspend (name: String, log: String) -> String?)? {
     val context = LocalContext.current
-    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    if (!debuggable || android.os.Build.VERSION.SDK_INT < 29) return null
+    // in release builds too (a beta), off until turned on in the session's options; MediaStore Downloads needs Android 10
+    if (android.os.Build.VERSION.SDK_INT < 29) return null
     return remember(context) { { name, log -> saveDebugBundle(context, name, log) } }
 }
 

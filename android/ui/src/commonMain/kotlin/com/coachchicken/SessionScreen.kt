@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -172,6 +173,14 @@ fun SessionScreen(
         }
 
         val planking = state.phase == Phase.PLANKING
+        // the session's options, behind a cog (a beta's controls: the pose model, where it runs, debug pictures, the pose log)
+        var optionsOpen by remember { mutableStateOf(false) }
+        // a remembered model or place this build can't run (full, from a debug build, in a release) goes back to the first offered
+        LaunchedEffect(poseModels, poseDelegates) {
+            if (state.poseModel !in poseModels) onSelectPoseModel(poseModels.first())
+            if (state.poseDelegate !in poseDelegates) onSelectPoseDelegate(poseDelegates.first())
+        }
+        val hasOptions = poseModels.size > 1 || poseDelegates.size > 1 || debugShot != null || onCopyLog != null
         val primaryLabel = if (state.phase == Phase.READY) "Start ${exercise.name.lowercase()}" else if (reached) "Done" else "Stop"
         val primaryClick = if (state.phase == Phase.READY) onStartPlank else onEnd
         val primaryStyle = if (state.phase == Phase.READY || reached) HudStyle.PRIMARY else HudStyle.STOP
@@ -179,11 +188,8 @@ fun SessionScreen(
             if (state.phase == Phase.READY) add("Close" to onClose)
             // the other mode, to switch to (Plank / Pose)
             if (state.phase == Phase.READY) modes.firstOrNull { it.id != exercise.id }?.let { other -> add(other.name to { onSelectExercise(other.id) }) }
-            if (state.phase == Phase.READY && debugShot != null) add((if (state.debugCapture) "Debug on" else "Debug off") to onToggleDebug)
-            if (state.phase == Phase.READY && poseModels.size > 1) add("Model ${state.poseModel}" to { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) })
-            if (state.phase == Phase.READY && poseDelegates.size > 1) add("Run on ${state.poseDelegate}" to { onSelectPoseDelegate(nextPoseModel(poseDelegates, state.poseDelegate)) })
             if (onCam) add((if (state.frontCamera) "Rear cam" else "Front cam") to onFlip)
-            if (onCam && onCopyLog != null && !planking) add("Save log" to onCopyLog)
+            if (state.phase == Phase.READY && hasOptions) add("Options" to { optionsOpen = true })
         }
         val extraButtons: @Composable RowScope.() -> Unit = {
             extras.forEach { (label, click) -> HudButton(label, click, Modifier.weight(1f)) }
@@ -194,11 +200,9 @@ fun SessionScreen(
 
         if (sidePanel) {
             SideHud(
-                planking, reached, status, hold, timerText, onStartPlank, onEnd, onFlip, onClose, onCopyLog, modes.map { it.name }, panelW,
+                planking, reached, status, hold, timerText, onStartPlank, onEnd, onFlip, onClose, modes.map { it.name }, panelW,
                 selected = modes.indexOf(exercise), onSelect = { onSelectExercise(modes[it].id) },
-                debugOn = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
-                poseModel = state.poseModel.takeIf { poseModels.size > 1 }, onNextPoseModel = { onSelectPoseModel(nextPoseModel(poseModels, state.poseModel)) },
-                poseDelegate = state.poseDelegate.takeIf { poseDelegates.size > 1 }, onNextPoseDelegate = { onSelectPoseDelegate(nextPoseModel(poseDelegates, state.poseDelegate)) },
+                onOptions = if (hasOptions) ({ optionsOpen = true }) else null,
                 // a plank is started by the camera finding it; a pose session (nothing to detect) by the record button
                 scanning = exercise.id != Exercises.POSE.id,
             )
@@ -236,6 +240,13 @@ fun SessionScreen(
                 }
             }
         }
+        if (optionsOpen && state.phase == Phase.READY) OptionsPanel(
+            models = poseModels, model = state.poseModel, onModel = onSelectPoseModel,
+            delegates = poseDelegates, delegate = state.poseDelegate, onDelegate = onSelectPoseDelegate,
+            debugCapture = if (debugShot != null) state.debugCapture else null, onToggleDebug = onToggleDebug,
+            onSaveLog = onCopyLog,
+            onClose = { optionsOpen = false },
+        )
     }
 }
 
@@ -261,7 +272,3 @@ private fun CameraLayer(
         pose = { avatar -> PoseOverlay(state.pose, mirror = state.frontCamera, modifier = Modifier.fillMaxSize(), avatar = avatar, view = view, templateAlpha = ghost) },
     )
 }
-
-
-/** The model (or delegate) after [current] in [models], round to the first: the debug buttons step through them. */
-fun nextPoseModel(models: List<String>, current: String): String = models[(models.indexOf(current) + 1) % models.size]

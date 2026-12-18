@@ -73,8 +73,8 @@ data class UiState(
     val day: DayView? = null,
     /** The session's mode, an exercise id (core's Exercises): "plank", or "pose" for a minute of free posing. */
     val exercise: String = "plank",
-    /** In a debug build, whether the automatic screenshots and camera frames are taken (the button on the session's start screen). */
-    val debugCapture: Boolean = true,
+    /** Whether the automatic screenshots and camera frames are taken (the session's options): on in a debug build, off in a release. */
+    val debugCapture: Boolean = false,
     /** The pose detector's model ("lite", "full" or "heavy": MediaPipe's sizes; "vision": Apple's, on iOS), the platform's default
      *  ([CoachPlatform.defaultPoseModel]) unless a debug build's button picked another. */
     val poseModel: String = "lite",

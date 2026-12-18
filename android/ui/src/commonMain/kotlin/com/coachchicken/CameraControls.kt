@@ -173,10 +173,20 @@ fun CloseIcon(modifier: Modifier = Modifier) {
     }
 }
 
-/** A small round "LOG" button: saves the pose log as a file (a development aid). */
+/** A cog: the session's options ([OptionsPanel]). */
 @Composable
-fun LogButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    CameraRoundButton(onClick, modifier, size = 44.dp) { Text("LOG", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+fun CogIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val c = Offset(size.width / 2, size.height / 2)
+        val r = size.width * 0.30f
+        val tooth = 3.4.dp.toPx()
+        for (k in 0 until 8) {
+            val a = (k * PI / 4).toFloat()
+            drawLine(Color.White, Offset(c.x + r * 0.8f * cos(a), c.y + r * 0.8f * sin(a)), Offset(c.x + r * 1.45f * cos(a), c.y + r * 1.45f * sin(a)), tooth, StrokeCap.Butt)
+        }
+        drawCircle(Color.White, r, c)
+        drawCircle(CamGrey, r * 0.42f, c)
+    }
 }
 
 /** Spacer helper so call sites read as a layout. */
