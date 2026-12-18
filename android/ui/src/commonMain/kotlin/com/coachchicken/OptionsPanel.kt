@@ -94,7 +94,6 @@ fun OptionsPanel(sections: List<OptionSection>, onReset: () -> Unit, onClose: ()
             val wide = maxWidth >= 600.dp
             val list: @Composable (Modifier) -> Unit = { m ->
                 Column(m.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text("Aura Farm is in beta: these are here to try things out and help find problems.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
                     sections.forEach { section ->
                         Text(section.title.uppercase(), color = Heading, fontSize = 20.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                         section.rows.forEach { row -> SettingRow(row, focused = row === focused, onFocus = { focus = row.title }) }
