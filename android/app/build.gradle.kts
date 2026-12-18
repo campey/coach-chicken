@@ -58,6 +58,7 @@ val downloadPoseModels = tasks.register("downloadPoseModels") {
         }
     }
 }
+tasks.named("preBuild") { dependsOn(downloadPoseModels) }
 tasks.matching { it.name.matches(Regex("(assemble|bundle|install)(Debug|Release)?")) }.configureEach { dependsOn(checkCharacter) }
 
 // Release signing comes from the environment (CI decodes a keystore secret). Without it the release build falls back
@@ -83,8 +84,8 @@ android {
 
     androidResources { noCompress += "task" } // the pose model is memory-mapped
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/character")) // syncCharacter's copy, as assets/character/
-    // downloadPoseModels' output (so whatever reads the assets, lint included, waits for it): heavy, the app's pose model, and full,
-    // debug builds only
+    // downloadPoseModels' output: heavy, the app's pose model, and full, debug builds only. The mapped provider alone does not make
+    // the build wait for the download (v0.9.0 shipped without heavy), so preBuild depends on it too (below).
     sourceSets["main"].assets.srcDir(downloadPoseModels.map { poseModelsDir.get().dir("main") })
     sourceSets["debug"].assets.srcDir(downloadPoseModels.map { poseModelsDir.get().dir("debug") })
 

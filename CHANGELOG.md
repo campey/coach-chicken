@@ -6,6 +6,12 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-18
+
+### Fixed
+- **The Android app now carries the heavy pose model.** The v0.9.0 APK was built without it, so it quietly fell back to the
+  lite model on the CPU (the iPhone build was not affected). The release build now refuses to publish an APK without it.
+
 ## [0.9.0] - 2026-12-18
 
 ### Added

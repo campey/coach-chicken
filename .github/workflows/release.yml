@@ -93,6 +93,9 @@ jobs:
           gradle -p android :core:test :app:assembleRelease \
             -PversionName="$VERSION" -PversionCode="$CODE" --no-daemon \
             -PauraFarm.characterDir="$GITHUB_WORKSPACE/aura-farm-assets/built/stylized-skeleton"
+          # the app's pose model is downloaded at build time; v0.9.0 shipped without it once, so refuse an APK that lacks it
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -q 'assets/pose_landmarker_heavy.task' \
+            || { echo "::error::the release APK has no heavy pose model"; exit 1; }
 
       - name: Publish release
         if: steps.tag.outputs.skip != 'true'
