@@ -224,7 +224,7 @@ class HandsTest {
             val j = driver.pose(asLandmarks(frame, tilt), null, front = false, planking = true, aspect = 1f)!!.joints
             (j.getValue(HumanJoint.L_SHOULDER).y + j.getValue(HumanJoint.R_SHOULDER).y) / 2 - floorUnder(j, rig.floorHeight)!!
         }
-        assertTrue(heights.max() - heights.min() < 0.015, "the shoulders held: ${heights.map { "%.3f".format(it) }}")
+        assertTrue(heights.max() - heights.min() < 0.015, "the shoulders held: ${heights.map { formatFixed(it, 3) }}")
     }
 
     /** A high plank: the [forearmPlank]'s body with the arms straight down from the shoulders, the hands under them. */

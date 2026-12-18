@@ -74,13 +74,14 @@ fun ShutterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * In the record button's place while a plank session waits for the player: the camera finds the plank and starts it, so there is
- * nothing to press. A white spinner the record button's size, "Scanning…" under it.
+ * nothing to press. The record button's white ring with a red arc spinning inside, "Scanning…" under it.
  */
 @Composable
 fun ScanningIndicator(modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator(Modifier.size(64.dp), color = Color.White, strokeWidth = 4.dp, trackColor = Color.White.copy(alpha = 0.2f))
+            Box(Modifier.size(88.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape))
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(62.dp), color = CamRed, strokeWidth = 8.dp, trackColor = CamRed.copy(alpha = 0.25f))
         }
         Text("Scanning…", color = Color.White, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     }

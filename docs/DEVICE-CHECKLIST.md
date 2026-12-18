@@ -34,7 +34,7 @@ Record what you tested on at the bottom.
 - [ ] **Drop your hips** for a couple of seconds: a building **bwaaak** starts about 1 s in and the hint counts down. Get back up and it stops.
 - [ ] **Raise one leg** while planking, a little and then a lot: the 3D skeleton lifts that leg straight away, with no snap, and puts it down when you do; the view doesn't zoom out (issue #26).
 - [ ] The home screen stays upright when the phone is turned sideways.
-- [ ] On the session's start screen in **PLANK**, a white spinner with "Scanning…" sits where the record button was; getting into a plank starts it.
+- [ ] On the session's start screen in **PLANK**, the record button turns into a red spinner with "Scanning…"; getting into a plank starts it.
 - [ ] On the session's start screen, tap **POSE** in the mode strip, then the red button: the field comes in, the skeleton follows you in gold whatever you do (no plank floor, no goal zone), the timer counts a minute down and ends by itself back on the start screen; no plank is saved and the streak is unchanged. Tap **PLANK** to go back.
 - [ ] Debug build, DBG on: when a plank ends, a message says the debug log and pictures were saved, and Downloads/Aura Farm has one `.zip` with the pose log and the screen/camera pictures. **Save log** saves the file (nothing on the clipboard).
 - [ ] Lie flat with the head on the hands mid-plank: it warns and pauses. Go up onto the hands: within a second or so the green zone moves to the hips, and the high plank can be gold.
