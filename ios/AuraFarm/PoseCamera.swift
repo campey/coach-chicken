@@ -1,6 +1,7 @@
 import AVFoundation
 import AuraFarmUI
 import MediaPipeTasksVision
+import QuartzCore
 import UIKit
 
 /// The camera preview: a view whose layer is the capture session's preview.
@@ -22,18 +23,20 @@ final class PreviewView: UIView {
     }
 }
 
-/// The iOS camera and pose detector for the shared session (see IosCamera.kt). The same MediaPipe pose model as Android,
-/// in video mode, fed upright, unmirrored frames, so the landmarks mean the same as Android's and the same thresholds apply.
+/// The iOS camera and pose detector for the shared session (see IosCamera.kt). MediaPipe's heavy pose model on the GPU, as Android's
+/// (lite on the CPU if it can't load), in video mode, fed upright, unmirrored frames, so the landmarks mean the same as Android's and
+/// the same thresholds apply.
 final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "aurafarm.pose")
     private let output = AVCaptureVideoDataOutput()
     private var landmarker: PoseLandmarker?
+    private var model = "heavy"
     private var sink: PoseSink?
     private var lastTimestamp = -1
     private var interface: UIInterfaceOrientation = .landscapeRight
 
-    func start(front: Bool, sink: PoseSink) -> UIView {
+    func start(front: Bool, model: String, sink: PoseSink) -> UIView {
         let view = PreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspect
@@ -44,6 +47,7 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         view.onOrientation = { [weak self] orientation in self?.queue.async { self?.turn(to: orientation) } }
         queue.async {
             self.interface = now
+            self.model = model
             self.sink = sink
             self.configure(front: front)
             self.session.startRunning()
@@ -59,13 +63,7 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
     }
 
     private func configure(front: Bool) {
-        if landmarker == nil, let path = Bundle.main.path(forResource: "pose_landmarker_lite", ofType: "task") {
-            let options = PoseLandmarkerOptions()
-            options.baseOptions.modelAssetPath = path
-            options.runningMode = .video
-            options.numPoses = 1
-            landmarker = try? PoseLandmarker(options: options)
-        }
+        if landmarker == nil { landmarker = load(model, gpu: true) ?? load("lite", gpu: false) }
         session.beginConfiguration()
         session.sessionPreset = .vga640x480 // 4:3, like Android's analysis frames; plenty for pose detection
         session.inputs.forEach { session.removeInput($0) }
@@ -104,7 +102,9 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
         guard timestamp > lastTimestamp else { return } // video mode needs rising timestamps
         lastTimestamp = timestamp
         let aspect = Float(CVPixelBufferGetWidth(pixels)) / Float(CVPixelBufferGetHeight(pixels))
+        let started = CACurrentMediaTime()
         guard let result = try? landmarker.detect(videoFrame: image, timestampInMilliseconds: timestamp) else { return }
+        sink.time(ms: Int64((CACurrentMediaTime() - started) * 1000))
         // CoreLandmark is the shared Kotlin Landmark (core module); MediaPipe has its own Landmark type
         let world = result.worldLandmarks.first // 3D, metres, for the rigged character
         let landmarks: [CoreLandmark]? = result.landmarks.first.map { pose in
@@ -114,6 +114,34 @@ final class PoseCamera: NSObject, IosCamera, AVCaptureVideoDataOutputSampleBuffe
             }
         }
         sink.deliver(landmarks: landmarks, aspect: aspect)
+    }
+
+    /// MediaPipe's pose model [name] ("heavy", "lite"), on the GPU or the CPU, or nil if it can't load there; the pose log says which.
+    private func load(_ name: String, gpu: Bool) -> PoseLandmarker? {
+        let on = gpu ? "gpu" : "cpu"
+        guard let path = Bundle.main.path(forResource: "pose_landmarker_\(name)", ofType: "task") else {
+            log("DETECTOR_FAILED \(name) \(on) missing")
+            return nil
+        }
+        let options = PoseLandmarkerOptions()
+        options.baseOptions.modelAssetPath = path
+        options.baseOptions.delegate = gpu ? .GPU : .CPU
+        options.runningMode = .video
+        options.numPoses = 1
+        let started = CACurrentMediaTime()
+        do {
+            let landmarker = try PoseLandmarker(options: options)
+            log("DETECTOR_LOADED \(name) \(on) ms=\(Int((CACurrentMediaTime() - started) * 1000))")
+            return landmarker
+        } catch {
+            log("DETECTOR_FAILED \(name) \(on) \(type(of: error))")
+            return nil
+        }
+    }
+
+    /// An event line in the pose log (the shared session's debug sink), from the session queue.
+    private func log(_ text: String) {
+        _ = SessionDebug.shared.sink?(text)
     }
 }
 

@@ -25,13 +25,25 @@ Record what you tested on at the bottom.
 
 ## 3. Planking
 
-- [ ] A **forearm plank** (feet on the floor): the form dots (shoulder, hip, knee) are **green**, the skeleton goes **gold**, a glow builds.
-- [ ] A **knee plank** (knees down, hips in line) still counts. **On all fours** and **knees on the floor with hips up** do *not*: dots go orange, the skeleton goes grey.
+- [ ] A **forearm plank** (feet on the floor): the form dots (shoulder, hip, knee) are **green**, the skeleton goes **gold**, a glow builds. A dot the detector is unsure of has a faint disc behind it, wider the less sure (often the far or half-hidden knee).
+- [ ] A **forearm plank**, a **high plank** (arms straight) and a **knee plank** (knees down, hips in line) all count. Going up onto the hands, the 3D character follows within a second: hands on the floor, arms straight, elbows up. Dropping to the knees, it kneels within a second (knees on the floor, hips lower). **All fours** and **knees on the floor with hips up** do *not*: dots go orange, the skeleton goes grey.
 - [ ] Holding a plank about **1 s** starts the timer by itself. The red record button also starts it.
 - [ ] The camera **zooms away smoothly** into the field and the player ends up **centred**, with the green marks around them.
 - [ ] Sounds: a quiet cluck loop throughout, a **louder cluck every 10 s**, a **squawk at 60 s**; then the timer counts up in gold.
 - [ ] Only the red timer pill and the stop capsule are on screen. They do not cover the player.
 - [ ] **Drop your hips** for a couple of seconds: a building **bwaaak** starts about 1 s in and the hint counts down. Get back up and it stops.
+- [ ] **Raise one leg** while planking, a little and then a lot: the 3D skeleton lifts that leg straight away, with no snap, and puts it down when you do; the view doesn't zoom out (issue #26).
+- [ ] The home screen stays upright when the phone is turned sideways.
+- [ ] On the session's start screen in **PLANK**, the record button turns into a red spinner with "Scanning…"; getting into a plank starts it.
+- [ ] On the session's start screen, tap **POSE** in the mode strip, then the red button: the field comes in, the skeleton follows you in gold whatever you do (no plank floor, no goal zone), the timer counts a minute down and ends by itself back on the start screen; no plank is saved and the streak is unchanged. Tap **PLANK** to go back.
+- [ ] The **cog**, bottom right of the session's start screen (release builds too), opens **Options**, full screen: the settings on the left, each changed with its blue ‹ › arrows, and the one you tapped explained on the right with all its values (tap one to pick it). Pose model (Heavy, Lite; Full greyed "Debug build only" in a release, Vision greyed "iOS only"), Run it on (Graphics chip, Processor), Save pose log, then Debug pictures under it (both off by default in a release, on in a debug build; pictures not on iPhone yet; with Save pose log off, Debug pictures is greyed out, "Needs Save pose log"). In the bottom bar, **RESET** (back to the defaults) and **BACK** (or ✕) to close.
+- [ ] Options are remembered: change the model and debug pictures, close the app, reopen it: they're as you left them.
+- [ ] Pose model and Run it on: the pose log's meta line says `detector=` and `delegate=` the ones used, a change before the start logs `DETECTOR …` or `DELEGATE …`, and each row ends with the detector's time in ms (`det_ms`). On the graphics chip the log says `DETECTOR_LOADED … gpu`, or `DETECTOR_FAILED … gpu` then a load on the CPU if the phone can't.
+- [ ] Save pose log on, Debug pictures off: when a run ends, a message says the pose log was saved, and Downloads/Aura Farm has its `.txt`. Off: nothing is saved.
+- [ ] Debug pictures on: when a plank ends, a message says the pose log and pictures were saved, and Downloads/Aura Farm has one `.zip` with the pose log and the screen/camera pictures: 1, 10, 30 and 60 s, a `plank-warn-…` pair when the hips drop for a second, a `plank-pause-…` pair when it pauses, and a camera frame about every 2 s (`plank-t23.4s-camera-…`). Off, a plank saves none.
+- [ ] Lie flat with the head on the hands mid-plank: it warns and pauses. Go up onto the hands: within a second or so the green zone moves to the hips, and the high plank can be gold.
+- [ ] While planking, **turn your head** towards the camera and away, tilt it, and nod: the 3D head follows (big moves; small ones may not show), and doesn't jitter when you hold still.
+- [ ] Through a whole plank the 3D forearms stay on the floor and the feet stay close to it (a few cm of hover is the detector's noise).
 - [ ] **Get up and stay up**: the plank ends about 3 s later, and it is back-dated to when you left. Before 60 s it first **pauses**: the clock stops and the hint says "Paused" with a 5 s countdown, then it ends.
 - [ ] **The resume window**: before 60 s, cover the camera (or get up) for about 4-6 s, then get straight back into plank. The plank carries on with the clock counting from the original start, the loop comes back, and the log has `TRACKER_PAUSED` then `TRACKER_RESUMED`.
 - [ ] Ending before 60 s: logged as incomplete, and you stay in the session to try again. Stop ends it.
@@ -61,7 +73,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 ## 6. The card
 
 - [ ] The replay plays, and **restarts** when it scrolls back into view. The scrubber works. The scene behind the skeleton is the farm.
-- [ ] The form tile and the hip-angle graph (150-200°) look right. The replay stops at the end of the perfect form.
+- [ ] The form tile and the hip flexion graph (−30° to +30°, flexion up) look right; an old plank (format v1, recorded before this change) still opens and its graph looks the same way up. The replay stops at the end of the perfect form.
 - [ ] Tap a past day on the calendar: its cards show, and several in one day swipe up and down.
 
 ## 7. Home, reminders, data
@@ -72,7 +84,7 @@ Prop the phone on the floor and start a plank. Then, **slowly**:
 - [ ] **A reminder that is still showing** (use the test button, or wait for a slot, and don't open it) **disappears when a plank reaches 60 s.**
 - [ ] **Back up data**, then on a fresh install (or after clearing storage) **Restore data**: the planks come back. Restoring the same file twice adds nothing.
 - [ ] Restoring a file that is not a backup says so.
-- [ ] **Save pose log** says where it saved a `.txt` file (Downloads/Aura Farm) named with the version and time, which contains the new `knee_deg` column and the `VIEW` lines.
+- [ ] **Save pose log** says where it saved a `.txt` file (Downloads/Aura Farm) named with the version and time, whose first line says `pose log v2`, with the `VIEW` lines.
 
 ## 8. Lifecycle
 
@@ -96,6 +108,8 @@ Install from TestFlight, then run sections 1 to 8 on the iPhone as well. In part
 - [ ] Reminders arrive at 6:00 and 13:00 without opening the app, and not once today's plank is done.
 - [ ] **Back up data** saves a zip through the Files sheet; **Restore data** reads one, including a backup made on Android.
 - [ ] Share opens the iOS share sheet with the card picture.
+- [ ] The pose log starts with `detector=heavy delegate=gpu` and `DETECTOR_LOADED heavy gpu`, and each row ends with the detector's
+      time (`det_ms`). If the GPU can't run heavy, `DETECTOR_FAILED heavy gpu` and then `DETECTOR_LOADED lite cpu`.
 
 ## Tested on
 

@@ -56,6 +56,9 @@ CameraX ImageAnalysis ──► PoseAnalyzer ──► CoachViewModel.onPose(lan
   the frame.
 - `gradePlank` (`core/PlankPose.kt`) picks the better-seen side of the body, measures it, and grades it. **All thresholds live
   in `PlankTolerances`**, each with a comment saying what real data it was tuned on. See [DESIGN.md](DESIGN.md#what-counts-as-a-plank).
+  It reads two kinds of measure: joint angles in the picture, and, once the hold has started and the session screen reads the
+  phone's gravity (`CoachController.useGravity`), positions in 3D the right way up (`core/LevelledBody.kt`: a joint's height above
+  the floor under the lowest joint, against the body's size). Other exercises are meant to draw on the same two.
 - `PlankTracker` turns noisy per-frame readings into stable events: a low-pass filtered signal, a 1 s hold to start, a 3 s grace
   to end, a warning 1 s into a lapse, and recovery. With `holdOpen` (passed while the plank is short of its goal) the grace pauses
   the plank instead of ending it (`PAUSED`), and it waits 5 s for the form to come back (`RESUMED`) before `ENDED`. It never sees
@@ -133,7 +136,10 @@ The rules (`ReminderSlot`, `shouldSend`, `nextSlot`, `ReminderCopy`) are in `cor
 
 `CAMERA` (refused is fine: the session works with the buttons), `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`. The app's own code makes no network
 requests and talks to no server, but **the built APK also declares `INTERNET` and `ACCESS_NETWORK_STATE`**, merged in from Google's DataTransport library
-via MediaPipe; see [DESIGN.md](DESIGN.md#privacy). The model file (`pose_landmarker_lite.task`) is bundled in `assets/`.
+via MediaPipe; see [DESIGN.md](DESIGN.md#privacy). On Android the model is MediaPipe's heavy one, run on the GPU (`pose_landmarker_heavy.task`,
+downloaded and checksummed by the build, not committed); the lite one (`pose_landmarker_lite.task`, committed in `assets/`) is its
+fallback on phones whose GPU can't run it. iOS runs the same: heavy on the GPU, lite on the CPU as the fallback
+(`PoseCamera.swift`). Apple's own body pose (Vision) was tried on the `vision-experiment` branch.
 
 ## Build facts worth knowing
 

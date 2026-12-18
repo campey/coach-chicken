@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.interop.UIKitView
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
@@ -122,17 +123,27 @@ private class IosApp(private val cam: IosCamera?) {
 
         override val reminders: ReminderHost = this@IosApp.reminders
 
+        // MediaPipe's heavy model, as Android's, or lite, picked in the session's options; either falls back to lite on the CPU
+        override val poseModels: List<String> = listOf("heavy", "lite")
+        // Vision (Apple's own) lives on the vision-experiment branch
+        override fun poseModelNote(id: String): String? = when (id) { "full" -> "Not on iPhone"; "vision" -> "Experiment, not in this build"; else -> null }
+        // always the GPU first (PoseCamera.swift), lite on the CPU if it can't: no choice to offer
+        override val poseDelegates: List<String> = listOf("gpu")
+
         override val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit =
             { front, modifier, onPose ->
                 val c = cam
                 if (c == null) Box(modifier.background(Color.Black))
-                else key(front) { // flipping the camera starts it afresh
+                else {
+                    val model = coach.state.collectAsState().value.poseModel
+                    key(front, model) { // flipping the camera, or changing the detector, starts it afresh
                     val latest = rememberUpdatedState(onPose)
                     UIKitView(
-                        factory = { c.start(front, PoseSink { lm, aspect -> latest.value(lm, aspect) }) },
+                        factory = { c.start(front, model, PoseSink({ lm, aspect -> latest.value(lm, aspect) }, { coach.onDetectorTime(it) })) },
                         modifier = modifier,
                         onRelease = { c.stop() },
                     )
+                    }
                 }
             }
     }

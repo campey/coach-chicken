@@ -24,7 +24,10 @@ targets:
         buildPhase: resources
       - path: ../android/app/src/main/res/raw/bwaaak.wav
         buildPhase: resources
-      # the pose model: the same file as Android's
+      # the pose models: the same files as Android's. Heavy, the detector, is downloaded and checksummed by the Android build
+      # (gradle -p android :app:downloadPoseModels, before xcodegen); lite, the fallback, is committed
+      - path: ../android/app/build/generated/poseModels/main/pose_landmarker_heavy.task
+        buildPhase: resources
       - path: ../android/app/src/main/assets/pose_landmarker_lite.task
         buildPhase: resources
     settings:

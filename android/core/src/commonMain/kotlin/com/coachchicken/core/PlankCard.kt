@@ -3,16 +3,17 @@ package com.coachchicken.core
 import kotlin.math.exp
 
 data class CardStats(
-    val avgHipDeg: Float?,
-    val minHipDeg: Float?,
-    val maxHipDeg: Float?,
+    /** The hip's flexion over the plank, degrees from straight (flexion +, extension -): its average, lowest and highest. */
+    val avgFlexionDeg: Float?,
+    val minFlexionDeg: Float?,
+    val maxFlexionDeg: Float?,
     /** 0..1 of the plank's time graded perfect. */
     val perfectFraction: Float,
     val bestStreakMs: Long,
 )
 
 /**
- * Everything the summary card draws, prepared from a [PlankRecording]: the hip angle, grade, aura and joints smoothed
+ * Everything the summary card draws, prepared from a [PlankRecording]: the hip's flexion, grade, aura and joints smoothed
  * over time (so replaying looks calm rather than jittery), and where the plank stops being a plank.
  * Times are seconds relative to the plank start.
  */
@@ -20,8 +21,9 @@ class CardTrack(val rec: PlankRecording) {
     val n = rec.frames.size
     val t = DoubleArray(n) { rec.frames[it].tMs / 1000.0 }
     private val rawGrade = IntArray(n) { rec.frames[it].grade }
-    private val rawHip = DoubleArray(n) { rec.frames[it].hipDeg?.toDouble() ?: Double.NaN }
+    private val rawHip = DoubleArray(n) { rec.frames[it].hipFlexionDeg?.toDouble() ?: Double.NaN }
 
+    /** The hip's flexion, degrees from straight (flexion +, extension -), smoothed. */
     val hip: DoubleArray = gaussian(t, rawHip, 0.6, keepMissing = true)
     /** 0 = not a plank, 0.5 = ok, 1 = perfect, smoothed: drives the colours. */
     val gradeScore: DoubleArray = gaussian(t, DoubleArray(n) { when (rawGrade[it]) { 3 -> 1.0; 2 -> 0.5; else -> 0.0 } }, 0.7, keepMissing = false)
@@ -49,15 +51,15 @@ class CardTrack(val rec: PlankRecording) {
     /**
      * Where the timer stops: the last frame of perfect form that is still before the final curve out. It needs two
      * perfect samples in a row (a lone blip does not count), a smoothed grade of at least ok, and the smoothed hip
-     * still near its usual angle, so the form does not read as dropped at the end. With no such frame, the last frame
-     * that is ok with the hip near its usual angle.
+     * still near its usual bend (no more than 6 degrees past it, and within 20 of straight either way), so the form does not
+     * read as dropped at the end. With no such frame, the last frame that is ok with the hip near its usual bend.
      */
     val stopS: Double = run {
         val durS = rec.durationMs / 1000.0
         val inPlank = (0 until n).filter { t[it] >= 0 && t[it] <= durS }
-        val hs = inPlank.mapNotNull { hip[it].takeUnless { v -> v.isNaN() } }.sorted()
-        val thr = maxOf(160.0, (if (hs.isEmpty()) 170.0 else hs[hs.size / 2]) - 6.0)
-        val nearUsual = { i: Int -> hip[i].isNaN() || hip[i] >= thr }
+        val hs = inPlank.mapNotNull { hip[it].takeUnless { v -> v.isNaN() }?.let { v -> kotlin.math.abs(v) } }.sorted()
+        val thr = minOf(20.0, (if (hs.isEmpty()) 10.0 else hs[hs.size / 2]) + 6.0)
+        val nearUsual = { i: Int -> hip[i].isNaN() || kotlin.math.abs(hip[i]) <= thr }
         var stop = inPlank.lastOrNull { it > 0 && rawGrade[it] == 3 && rawGrade[it - 1] == 3 && gradeScore[it] >= 0.5 && nearUsual(it) }?.let { t[it] }
             ?: inPlank.lastOrNull { rawGrade[it] >= 2 && nearUsual(it) }?.let { t[it] }
             ?: 0.0
@@ -69,7 +71,7 @@ class CardTrack(val rec: PlankRecording) {
 
     val stats: CardStats = run {
         var perf = 0.0; var tot = 0.0; var run3 = 0.0; var best = 0.0
-        var sum = 0.0; var cnt = 0.0; var mn = Double.MAX_VALUE; var mx = 0.0
+        var sum = 0.0; var cnt = 0.0; var mn = Double.MAX_VALUE; var mx = -Double.MAX_VALUE
         for (i in 0 until n) {
             if (t[i] < 0) continue
             if (t[i] >= stopS) break
@@ -81,9 +83,9 @@ class CardTrack(val rec: PlankRecording) {
             if (!h.isNaN()) { sum += h * dt; cnt += dt; mn = minOf(mn, h); mx = maxOf(mx, h) }
         }
         CardStats(
-            avgHipDeg = if (cnt > 0) (sum / cnt).toFloat() else null,
-            minHipDeg = if (cnt > 0) mn.toFloat() else null,
-            maxHipDeg = if (cnt > 0) mx.toFloat() else null,
+            avgFlexionDeg = if (cnt > 0) (sum / cnt).toFloat() else null,
+            minFlexionDeg = if (cnt > 0) mn.toFloat() else null,
+            maxFlexionDeg = if (cnt > 0) mx.toFloat() else null,
             perfectFraction = if (tot > 0) (perf / tot).toFloat() else 0f,
             bestStreakMs = (best * 1000).toLong(),
         )

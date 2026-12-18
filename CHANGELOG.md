@@ -6,6 +6,65 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
+### Added
+- **Options behind a cog** on the session's start screen (release builds too, while the app is in beta), each explained: the
+  pose model, where it runs, saving each run's pose log when it ends, and debug pictures (zipped with that log, so only with it).
+  Both are off by default in a release. They are remembered.
+- **The form dots show how sure the detector is**: a faint disc behind each dot grows as the detector is less sure of that
+  point, so a guessed knee shows as a wide halo instead of disappearing.
+- **The pose detector's model can be picked** (Heavy, Lite; Full in a debug build), in the session's options, to compare them on
+  the phone. The pose log (format v3) names the model and gives each frame the detector's time in ms (`det_ms`), and the debug zip
+  keeps a camera frame about every 2 s of a plank, named by the log's clock, to test detectors on afterwards. Another option runs the
+  detector on the CPU instead of the GPU, logged as `delegate=`.
+
+### Changed
+- **The plank session has no record button**: the camera starts the plank when it finds you, so the record button's ring with a
+  red "Scanning…" spinner sits in its place. The Pose mode keeps the record button.
+- **The home screen stays upright** when the phone is turned.
+- **A sharper pose detector**: MediaPipe's heavy model, run on the phone's graphics chip (GPU), instead of the lite one.
+  On a test phone it took 35-37 ms a frame and held the joints steadier and the 3D skeleton truer (forearms of matching length).
+  Phones whose GPU can't run it fall back to the lite model, and the APK is about 30 MB larger. Heavy is less sure of legs it
+  places as well, so its knees and ankles are used from a confidence of 0.1 (lite's 0.3). The iPhone runs heavy on the
+  GPU too, with the same fallback.
+- **Hips on the floor no longer count** (issue #26): the hips may extend (sag) at most 16° from straight (15° for a perfect
+  plank). Flexion (a pike) stays as tolerant as before, so a plank with the hips a little high still counts. A knee plank counts too (see plank types).
+- **The 3D player moves as you do**: the floor is found once as the plank settles, then your body is drawn as the
+  detector sees it: a sag bends at the hips and the feet stay down, where before the legs were redrawn straight and the feet floated.
+- **A straight body is no longer failed for reading a little low in 3D**: the hips' height fails a plank only alongside some
+  sag at the hip (6°), or with the legs out of the picture.
+- **The hips must stay up off the floor** (issue #26): once the hold starts, the body is also measured in 3D, the right way up
+  from the phone's gravity, and hips lower than 0.62 of the shoulders' height end the plank. It catches shallow drops the angle
+  lets through and works with the legs out of the picture.
+- **The hip is described as a clinician would:** 0° straight, flexion +, extension −, instead of an angle out of 180°. The card's
+  graph shows hip flexion, flexion up and extension down, with the perfect and OK bands; plank recordings store it (format v2;
+  older v1 recordings convert as they load, so every past plank still opens).
+- **A raised leg shows in 3D at once** (issue #26): the skeleton used to hold both feet on the floor while the plank was good,
+  so a lifted leg only appeared once the grade dropped. A foot more than 0.25 m above the other is now left up.
+- **The 3D skeleton follows you more closely in a plank** (issue #26): the ground is found in the plank's first second and then
+  held, so the feet are drawn where the camera sees them and even a small lift shows at once, instead of being put back on the
+  floor every frame. The forearms still rest on the floor, and so do feet the picture shows down (the camera's depth floated them).
+- **The 3D head turns, tilts and nods with yours**, from the camera's face points (nose and ears), and the neck now carries it up
+  to where your head is; before, it only pointed along the neck, and the character's own forward-leaning neck hung it by the fists. The pose log now also records the face's 3D points.
+- **No more zooming out when a leg is lifted** (issue #26): the 3D camera backed off as far as it goes whenever the body
+  overflowed the view in a certain way, which a lifted leg set off; it now backs off only as far as it needs to.
+- **A Pose mode next to Plank**: pick it in the mode strip (tap PLANK or POSE), tap the red button, and the 3D skeleton follows
+  you for a minute with nothing judged: no goal zone, no plank floor, nothing saved and no streak. For trying out moves.
+- **Debug pictures save the camera's own frame** with each debug screenshot (1, 10, 30 and 60 s into a plank, and the moments a plank
+  is warned and pauses), and when the plank or pose session ends save them all with the pose log as one zip in Downloads/Aura
+  Farm, out of the gallery. **Save log** now only saves the file (no clipboard copy).
+- **Lying flat no longer counts** (folded arms under the head), and a knee or high plank's naturally lower hips no longer warn. A
+  knee plank with the shins nearly flat no longer flickers to a sagging full plank and warns. When the
+  plank type changes mid-plank, the green zone moves to where the hips now are.
+- **Plank types** (issue #26): forearm, high (arms straight) and knee planks are all planks, told apart from the picture and
+  written to the pose log's new `type` column. A knee plank's body line now runs to the knee, so lifted shins no longer read as
+  sagging hips. In a high plank the 3D character rests on its hands, arms straight; in a knee plank, on its knees.
+- **The pose log is raw data** (format v2, named in its first line): the joints, their visibility and presence, the 3D points, and
+  what the app decided (grade, plank signal, aura, green zone). The measures worked out from the joints (`side`, `lower`,
+  `body_deg`, `hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `min_vis`, `min_pres`) are gone: they went stale when a rule
+  changed, and a replay works them out.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added

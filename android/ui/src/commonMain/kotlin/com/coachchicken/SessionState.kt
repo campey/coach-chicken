@@ -41,6 +41,12 @@ data class PoseUi(
     val headOutOfFrame: Boolean = false,
     /** The ankles are not in the shot (the knees or only the hips were usable): the phone is too close for the person's length. */
     val feetOutOfFrame: Boolean = false,
+    /** Free posing (the Pose mode): the skeleton follows the player, ungraded, never seated on a plank's floor. */
+    val freePose: Boolean = false,
+    /** How sure the detector must be of a leg point for it to be used (its tolerances: 0.3 lite, 0.1 heavy), so the dots match. */
+    val legMinVisibility: Float = 0.3f,
+    /** The pose detector's model ("lite", "heavy", ...): how the 3D character treats its points depends on it. */
+    val poseModel: String = "lite",
 )
 
 /** Everything one summary card needs: the logged session, and its replay if one was recorded. */
@@ -65,4 +71,18 @@ data class UiState(
     val card: CardData? = null,
     /** A past day opened from the calendar, or null. */
     val day: DayView? = null,
-)
+    /** The session's mode, an exercise id (core's Exercises): "plank", or "pose" for a minute of free posing. */
+    val exercise: String = "plank",
+    /** Whether the automatic screenshots and camera frames are taken (the session's options): on in a debug build, off in a release. */
+    val debugCapture: Boolean = false,
+    /** Whether each run's pose log is saved when it ends (the session's options): on in a debug build, off in a release. */
+    val saveLog: Boolean = false,
+    /** The pose detector's model ("lite", "full" or "heavy": MediaPipe's sizes; "vision": Apple's, on iOS), the platform's default
+     *  ([CoachPlatform.defaultPoseModel]) unless a debug build's button picked another. */
+    val poseModel: String = "lite",
+    /** Where the detector runs: "cpu" or "gpu" (the phone's graphics chip; if it can't, lite on the CPU), the platform's default. */
+    val poseDelegate: String = "cpu",
+) {
+    /** The debug pictures are taken only with the pose log saved: they go in its zip ([saveLog] off greys them out in the options). */
+    val debugPictures: Boolean get() = saveLog && debugCapture
+}

@@ -60,12 +60,13 @@ private const val CHARACTER_DIR = "character"
 private const val TAG = "CharacterPlayer"
 
 @Composable
-actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit) {
+actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: () -> Vec3?, front: Boolean, tint: Color, orbit: () -> Float, planking: Boolean, pictureView: () -> FloatArray, pan: () -> FloatArray, modifier: Modifier, onCamera: (CharacterFrame, CharacterFrame, Map<HumanJoint, Vec3>) -> Unit, detector: String) {
     if (LocalInspectionMode.current || !filamentLoaded) return // previews and Paparazzi have no GPU (nor Filament's native code)
     val context = LocalContext.current
     val rig = remember { loadRig(context) } ?: return
     val stage = remember { FilamentStage(context, rig) }
     val driver = remember { CharacterDriver(rig) } // learns this player's proportions, so the limbs fit them
+    if (driver.detector != detector) driver.detector = detector // heavy: drawn as seen on a ground calibrated once
     val latest by rememberUpdatedState(Input(landmarks, aspect, screenUp, front, planking, pictureView))
     stage.tint = tint
     stage.orbitSource = orbit
@@ -75,7 +76,7 @@ actual fun CharacterPlayer(landmarks: List<Landmark>, aspect: Float, screenUp: (
     DisposableEffect(stage) {
         stage.poseSource = {
             val input = latest
-            driver.pose(input.landmarks, input.screenUp(), input.front, input.planking)?.let { p ->
+            driver.pose(input.landmarks, input.screenUp(), input.front, input.planking, input.aspect)?.let { p ->
                 val v = input.pictureView()
                 p to p.frameFor(input.landmarks, input.aspect.toDouble(), input.screenUp()?.let { cameraUpInModel(it, input.front) })?.over(input.aspect.toDouble(), v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), v[3].toDouble())
                     ?.withPerspective(pictureVerticalFov(input.aspect.toDouble()), floorUnder(p.joints, rig.floorHeight), p.joints[HumanJoint.HIPS]) // the phone's lens, so the ground recedes as it did; never under the floor

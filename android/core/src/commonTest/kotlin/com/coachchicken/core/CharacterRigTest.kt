@@ -70,7 +70,7 @@ class CharacterRigTest {
         assertEquals("Armature", rig.bones.first().name)
         assertEquals(null, rig.bones.first().parent)
         assertEquals("CC_Base_Hip", rig.bones[2].name)
-        assertEquals(HumanJoint.entries.toSet(), rig.rest.keys)
+        assertEquals(HumanJoint.entries.toSet() - FACE_JOINTS, rig.rest.keys)
         near(Vec3(0.17, 1.58, 0.0), rig.rest.getValue(HumanJoint.HEAD))
     }
 

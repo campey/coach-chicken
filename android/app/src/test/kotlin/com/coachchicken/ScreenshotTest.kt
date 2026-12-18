@@ -108,7 +108,7 @@ class ScreenshotTest {
             com.coachchicken.core.PoseLog.LOGGED.forEachIndexed { q, idx ->
                 if (!j[2 * q].isNaN()) lms[idx] = com.coachchicken.core.Landmark(j[2 * q], j[2 * q + 1], 0.9f, world = com.coachchicken.core.Vec3(j[2 * q] * 1.33, j[2 * q + 1].toDouble(), 0.0))
             }
-            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipDeg, fr.joints, com.coachchicken.core.worldOf(lms))
+            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipFlexionDeg, fr.joints, com.coachchicken.core.worldOf(lms))
         }
         val rec3d = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene)
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(base.copy(recording = rec3d)) } } } }
@@ -233,9 +233,55 @@ class StartSequenceScreenshotTest {
         for ((name, pz) in listOf("plank" to plank, "knee" to knee, "fours" to fours)) {
             paparazzi.snapshot(name = name) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
-                    PoseOverlay(pz, mirror = false, modifier = Modifier.fillMaxSize(), avatar = 1f)
+                    // over the camera's picture (avatar 0): with the 3D world up the dots go through its camera, which Paparazzi can't run
+                    PoseOverlay(pz, mirror = false, modifier = Modifier.fillMaxSize(), avatar = 0f)
                 }
             }
+        }
+    }
+
+    /**
+     * The form dots' uncertainty discs: every point sure (the discs no wider than the dots), half sure, and the knee barely seen
+     * (0.15, under lite's limit but over heavy's 0.1, so it is drawn with a wide disc).
+     */
+    @Test fun formDotsUncertainty() {
+        fun plank(shoulder: Float, hip: Float, knee: Float): PoseUi {
+            val pts = listOf(12 to (0.25f to 0.50f), 14 to (0.25f to 0.62f), 24 to (0.50f to 0.54f), 26 to (0.65f to 0.56f), 28 to (0.80f to 0.58f))
+            val vis = mapOf(12 to shoulder, 24 to hip, 26 to knee)
+            val lms = MutableList(33) { com.coachchicken.core.Landmark(0f, 0f, 0f) }
+            pts.forEach { (i, xy) -> lms[i] = com.coachchicken.core.Landmark(xy.first, xy.second, vis[i] ?: 1f) }
+            return PoseUi(lms, 1.3333f, com.coachchicken.core.PlankGrade.OK, 1f, legMinVisibility = 0.1f)
+        }
+        for ((name, pz) in listOf("dotsSure" to plank(1f, 1f, 1f), "dotsHalfSure" to plank(0.6f, 0.5f, 0.5f), "dotsKneeGuessed" to plank(0.95f, 0.9f, 0.15f))) {
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
+                    // over the camera's picture (avatar 0): with the 3D world up the dots go through its camera, which Paparazzi can't run
+                    PoseOverlay(pz, mirror = false, modifier = Modifier.fillMaxSize(), avatar = 0f)
+                }
+            }
+        }
+    }
+
+    /**
+     * The session's options, full screen: a release build's (Full greyed, "Debug build only"; Vision "iOS only"; debug pictures off)
+     * focused on the pose model, and a debug build's (both saved; Full picked); and the least, one model and the pose log alone.
+     */
+    @Test fun optionsPanel() {
+        fun sections(debug: Boolean) = sessionOptions(
+            models = if (debug) listOf("heavy", "full", "lite") else listOf("heavy", "lite"), model = "heavy", onModel = {},
+            modelNote = { when (it) { "full" -> "Debug build only"; "vision" -> "iOS only"; else -> null } },
+            delegates = listOf("gpu", "cpu"), delegate = "gpu", onDelegate = {},
+            debugCapture = debug, onDebugCapture = {}, saveLog = debug, onSaveLog = {},
+        )
+        for ((name, debug) in listOf("optionsRelease" to false, "optionsDebug" to true)) {
+            paparazzi.snapshot(name = name) { OptionsPanel(sections(debug), onReset = {}, onClose = {}) }
+        }
+        paparazzi.snapshot(name = "optionsLogOff") {
+            // Save pose log off: Debug pictures greyed out, "Needs Save pose log" (scrolled into view by the narrow list below)
+            OptionsPanel(sessionOptions(listOf("heavy"), "heavy", {}, { null }, listOf("gpu"), "gpu", {}, debugCapture = true, onDebugCapture = {}, saveLog = false, onSaveLog = {}), onReset = {}, onClose = {}, initialFocus = "Debug pictures")
+        }
+        paparazzi.snapshot(name = "optionsLogOnly") {
+            OptionsPanel(sessionOptions(listOf("heavy"), "heavy", {}, { null }, listOf("gpu"), "gpu", {}, null, {}, saveLog = true, onSaveLog = {}), onReset = {}, onClose = {})
         }
     }
 
@@ -256,7 +302,25 @@ class StartSequenceScreenshotTest {
                     PoseOverlay(null, mirror = true, modifier = Modifier.fillMaxSize(), avatar = if (planking) 1f else 0f, templateAlpha = if (planking) 0f else 1f)
                     SideHud(
                         planking, false, if (planking) "Planking. Get up or tap the stop button to end early." else "Get into plank position.", 0f, "0:58",
-                        {}, {}, {}, {}, {}, listOf("Plank", "More"), 240.dp,
+                        {}, {}, {}, {}, listOf("Plank", "More"), 240.dp,
+                        scanning = !planking, // waiting for a plank: the spinner, not the record button
+                        onOptions = {}, // the cog, bottom right
+                    )
+                }
+            }
+        }
+    }
+
+    /** The start screen in the Pose mode (picked in the strip), with the options cog and without; and posing. */
+    @Test fun hudPose() {
+        for ((name, posing, cog) in listOf(Triple("hudPoseReady", false, true), Triple("hudPoseReadyNoOptions", false, false), Triple("hudPosing", true, true))) {
+            paparazzi.snapshot(name = name) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6B30))) {
+                    PoseOverlay(null, mirror = true, modifier = Modifier.fillMaxSize(), avatar = if (posing) 1f else 0f)
+                    SideHud(
+                        posing, false, statusText(UiState(phase = if (posing) Phase.PLANKING else Phase.READY, cameraOn = true, exercise = "pose"), false), 0f, "0:42",
+                        {}, {}, {}, {}, listOf("Plank", "Pose"), 240.dp, selected = 1,
+                        onOptions = if (cog) ({}) else null,
                     )
                 }
             }

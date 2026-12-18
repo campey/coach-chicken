@@ -72,6 +72,21 @@ fun ShutterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * In the record button's place while a plank session waits for the player: the camera finds the plank and starts it, so there is
+ * nothing to press. The record button's white ring with a red arc spinning inside, "Scanning…" under it.
+ */
+@Composable
+fun ScanningIndicator(modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(88.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape))
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(62.dp), color = CamRed, strokeWidth = 8.dp, trackColor = CamRed.copy(alpha = 0.25f))
+        }
+        Text("Scanning…", color = Color.White, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    }
+}
+
 /** The stop control while recording: a grey capsule with a white square. */
 @Composable
 fun StopCapsule(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -104,13 +119,13 @@ fun HintPill(text: String, modifier: Modifier = Modifier) {
 
 /** The mode strip at the screen edge: the exercises, written upwards, with the current one bright and bold. */
 @Composable
-fun ModeStrip(names: List<String>, selected: Int, modifier: Modifier = Modifier) {
+fun ModeStrip(names: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit = {}) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         names.forEachIndexed { i, name ->
             Text(
                 name.uppercase(), color = if (i == selected) Color.White else Color.White.copy(alpha = 0.55f),
                 fontSize = 15.sp, fontWeight = if (i == selected) FontWeight.Black else FontWeight.Medium, letterSpacing = 1.sp,
-                modifier = Modifier.padding(vertical = 14.dp).vertical(),
+                modifier = Modifier.clickable { onSelect(i) }.padding(vertical = 14.dp).vertical(),
             )
         }
     }
@@ -158,10 +173,20 @@ fun CloseIcon(modifier: Modifier = Modifier) {
     }
 }
 
-/** A small round "LOG" button: saves the pose log as a file (a development aid). */
+/** A cog: the session's options ([OptionsPanel]). */
 @Composable
-fun LogButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    CameraRoundButton(onClick, modifier, size = 44.dp) { Text("LOG", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+fun CogIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val c = Offset(size.width / 2, size.height / 2)
+        val r = size.width * 0.30f
+        val tooth = 3.4.dp.toPx()
+        for (k in 0 until 8) {
+            val a = (k * PI / 4).toFloat()
+            drawLine(Color.White, Offset(c.x + r * 0.8f * cos(a), c.y + r * 0.8f * sin(a)), Offset(c.x + r * 1.45f * cos(a), c.y + r * 1.45f * sin(a)), tooth, StrokeCap.Butt)
+        }
+        drawCircle(Color.White, r, c)
+        drawCircle(CamGrey, r * 0.42f, c)
+    }
 }
 
 /** Spacer helper so call sites read as a layout. */

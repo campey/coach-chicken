@@ -91,12 +91,21 @@ import kotlin.math.sin
  * Only exists while the camera is on.
  */
 @Composable
-fun AndroidCamera(front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) {
+fun AndroidCamera(
+    front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit,
+    /** MediaPipe's model size ([PoseAnalyzer]); changing it starts a new analyser. */
+    model: String = "lite",
+    /** Where the detector runs, "cpu" or "gpu" ([PoseAnalyzer]); changing it starts a new analyser too. */
+    delegate: String = "cpu",
+    /** The detector's time on each frame, ms, just before that frame's [onPose]. */
+    onTime: (Long) -> Unit = {},
+) {
     val context = LocalContext.current
     val latestOnPose = rememberUpdatedState(onPose)
-    val analyzer = remember { PoseAnalyzer(context) { lm, aspect -> latestOnPose.value(lm, aspect) } }
-    val executor = remember { Executors.newSingleThreadExecutor() }
-    DisposableEffect(Unit) {
+    val latestOnTime = rememberUpdatedState(onTime)
+    val analyzer = remember(model, delegate) { PoseAnalyzer(context, model, delegate, { latestOnTime.value(it) }) { lm, aspect -> latestOnPose.value(lm, aspect) } }
+    val executor = remember(model, delegate) { Executors.newSingleThreadExecutor() }
+    DisposableEffect(model, delegate) {
         onDispose {
             executor.shutdown()
             executor.awaitTermination(500, TimeUnit.MILLISECONDS)
@@ -133,7 +142,9 @@ private fun CameraPreview(front: Boolean, analyzer: ImageAnalysis.Analyzer, exec
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE // a texture view, so it can scale and fade
         }
     }
-    DisposableEffect(front, rotation) {
+    // bound again with a new analyser too (a debug build's model change): bound only on the camera and rotation, the camera kept
+    // feeding the old one, closed with its thread, and no frame was analysed again (15 Dec, 26.22)
+    DisposableEffect(front, rotation, analyzer, executor) {
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             val provider = future.get()

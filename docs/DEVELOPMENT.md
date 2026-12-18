@@ -15,6 +15,8 @@ You need:
 cd android
 gradle :core:test                      # the unit tests (fast; no Android needed)
 gradle :core:test :app:assembleDebug   # also builds app/build/outputs/apk/debug/app-debug.apk
+                                       # (every build downloads MediaPipe's heavy pose model once, checksummed, from
+                                       #  storage.googleapis.com: the app's detector; a debug build full too, to compare)
 gradle :app:testDebugUnitTest --tests '*ScreenshotTest*'   # render the screens to PNGs, no phone or emulator
 ```
 
@@ -80,8 +82,10 @@ with [DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md). CI only runs the tests when it 
 When a plank grades wrongly, the pose log has the evidence. The loop that produced every threshold in `PlankTolerances`:
 
 1. On the phone, **Copy log** straight after the session (it is lost if the app dies). Paste it somewhere.
-2. Read it against [the column list](DATA.md#the-pose-log). Find the frames that were wrong: `grade`, then the numbers behind it
-   (`hip_deg`, `knee_deg`, `elbow_drop`, `elbow_off`, `lower`). The `t=` clock in a screen recording matches `t_ms`.
+2. Find the frames that were wrong (`grade`; [the column list](DATA.md#the-pose-log)), then work out the numbers behind them: the
+   log holds only raw joints, so a replay measures them under the rules being tested (the tolerance playground linked from issue
+   #26 does this for a whole log; `HipHeightReplay` and `TrackingReplay` in `core/src/jvmTest` for the 3D and tracking ones). The
+   `t=` clock in a screen recording matches `t_ms`.
 3. Work out what separates the wrong frames from the right ones in the data. Do not guess: compute the distribution of the number
    over *good* frames and over *bad* frames, and pick a limit between them with a margin. (For the thigh-line check: good
    frames were 150-180°, knees-down frames 108-144°.) If the groups overlap, the signal is wrong, not the limit.

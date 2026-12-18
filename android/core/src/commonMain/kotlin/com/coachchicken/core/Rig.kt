@@ -112,7 +112,37 @@ enum class HumanJoint {
     HIPS, CHEST, HEAD,
     L_SHOULDER, L_ELBOW, L_WRIST, R_SHOULDER, R_ELBOW, R_WRIST,
     L_HIP, L_KNEE, L_ANKLE, L_TOE, R_HIP, R_KNEE, R_ANKLE, R_TOE,
+    /**
+     * The face's points ([FACE_JOINTS]): no bone runs to them, they turn the head ([retarget]). Optional: a rig has no rest position
+     * for them, and nothing else measures on them.
+     */
+    NOSE, L_EAR, R_EAR,
 }
+
+/**
+ * The furthest the head turns from the chest, degrees, whatever the face reads: a person's neck turns about 70 either way. On the
+ * 26.8 build a face reading folded the head chin to chest all plank (11 Dec screenshots); 50 at first, then 70 when a turn was
+ * read larger ([HEAD_TURN_GAIN]).
+ */
+const val HEAD_TURN_LIMIT_DEG = 70.0
+
+/**
+ * How many times over the head's turn about the neck is read: the detector's face points read a turn at a fraction of its size.
+ * On the 13 Dec log (26.9) each look over the left shoulder at the phone read +20 to +29 degrees against -5 face down, while the
+ * picture showed the face square to the camera then (eyes 0.03-0.04 of the picture apart, ears 0.05-0.07) and in profile face
+ * down (0.01, 0.02): a real turn of 70 or more. Nod and tilt are read as they are.
+ */
+const val HEAD_TURN_GAIN = 2.5
+
+/**
+ * How far below the ear line the nose tip lies on a head looking straight ahead, degrees (seen from the side, ears to nose). The
+ * 13 Dec log (26.9) read a relaxed plank's head at a median 10 below in its first 15 s, and anatomy puts it near 15; taken as
+ * level, it drew every relaxed head tucked chin to chest.
+ */
+const val NEUTRAL_NOSE_DROP_DEG = 12.0
+
+/** The joints that only turn the head: the nose and the ears. */
+val FACE_JOINTS: Set<HumanJoint> = setOf(HumanJoint.NOSE, HumanJoint.L_EAR, HumanJoint.R_EAR)
 
 /**
  * The bones the pose drives: each points from [from] to [to], hangs from [parent], and (the trunk and head) gets its twist from the
@@ -128,7 +158,10 @@ enum class HumanBone(
 ) {
     HIPS(null, HumanJoint.HIPS, HumanJoint.CHEST, HumanJoint.R_HIP, HumanJoint.L_HIP),
     CHEST(HIPS, HumanJoint.HIPS, HumanJoint.CHEST, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
-    HEAD(CHEST, HumanJoint.CHEST, HumanJoint.HEAD, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
+    /** Chest to the head (between the ears): carries the head to where it is. Its rig bone is optional ([BoneMap.optional]). */
+    NECK(CHEST, HumanJoint.CHEST, HumanJoint.HEAD, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
+    /** The skull, turned as the face is ([headFromFace]); without the face, along the neck. */
+    HEAD(NECK, HumanJoint.CHEST, HumanJoint.HEAD, HumanJoint.R_SHOULDER, HumanJoint.L_SHOULDER),
     L_UPPER_ARM(CHEST, HumanJoint.L_SHOULDER, HumanJoint.L_ELBOW),
     L_FOREARM(L_UPPER_ARM, HumanJoint.L_ELBOW, HumanJoint.L_WRIST),
     R_UPPER_ARM(CHEST, HumanJoint.R_SHOULDER, HumanJoint.R_ELBOW),
@@ -158,7 +191,13 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
         val sf = bone.sideFrom; val st = bone.sideTo
         val rs0 = sf?.let { rest[it] }; val rs1 = st?.let { rest[it] }
         val ms0 = sf?.let { measured[it] }; val ms1 = st?.let { measured[it] }
-        out[bone] = if (rs0 != null && rs1 != null && ms0 != null && ms1 != null) {
+        out[bone] = if (bone == HumanBone.HEAD && headFromFace(rest, measured) != null) {
+            // no further than [HEAD_TURN_LIMIT_DEG] from the chest (its parent), however the face reads
+            val rel = headFromFace(rest, measured)!! * parentDelta.conjugate()
+            val angle = rel.angleTo(Quat.IDENTITY)
+            val limit = HEAD_TURN_LIMIT_DEG * kotlin.math.PI / 180
+            (if (angle > limit) Quat.IDENTITY.slerp(rel, limit / angle) else rel) * parentDelta
+        } else if (rs0 != null && rs1 != null && ms0 != null && ms1 != null) {
             Quat.fromToWithTwist(restDir, rs1 - rs0, nowDir, ms1 - ms0)
         } else {
             // a limb: carry the rest direction along with the parent, then the smallest turn onto the measured direction,
@@ -167,6 +206,48 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
         }
     }
     return out
+}
+
+/**
+ * The head's turn from the face ([measured]'s nose and ears): the ear-to-ear line gives its turn about the neck and its tilt, the
+ * nose (in front of the ears) its nod. At rest the head faces the way the body does (from [rest]'s torso: across the shoulders,
+ * then up the spine) with the ears level, so a face looking straight ahead turns it by nothing. Null without all three, or with
+ * them on top of each other; the head then points along the neck, chest to between the ears, as it always did.
+ */
+fun headFromFace(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Quat? {
+    val nose = measured[HumanJoint.NOSE] ?: return null
+    val le = measured[HumanJoint.L_EAR] ?: return null; val re = measured[HumanJoint.R_EAR] ?: return null
+    val ls = rest[HumanJoint.L_SHOULDER] ?: return null; val rs = rest[HumanJoint.R_SHOULDER] ?: return null
+    val hips = rest[HumanJoint.HIPS] ?: return null; val chest = rest[HumanJoint.CHEST] ?: return null
+    val restSide = ls - rs
+    val restUp = (chest - hips).normalized()
+    // the nose's direction from the ears on a head looking straight ahead: forward, and a little down ([NEUTRAL_NOSE_DROP_DEG])
+    val drop = NEUTRAL_NOSE_DROP_DEG * kotlin.math.PI / 180
+    val restForward = (restSide cross restUp).normalized().let { f -> f * kotlin.math.cos(drop) - restUp * kotlin.math.sin(drop) }
+    val side = le - re
+    if (side.length < 1e-6 || restForward.length < 1e-9) return null
+    var forward = (nose - Vec3.midpoint(le, re)).perpendicularTo(side.normalized())
+    if (forward.length < 1e-6) return null
+    var ears = side
+    // the turn about the neck read [HEAD_TURN_GAIN] times over: the face's heading round the body's own up (its spine), from the
+    // body's forward, turned on by the rest of the gain, nose and ears together
+    val mls = measured[HumanJoint.L_SHOULDER]; val mrs = measured[HumanJoint.R_SHOULDER]
+    val mlh = measured[HumanJoint.L_HIP]; val mrh = measured[HumanJoint.R_HIP]
+    if (mls != null && mrs != null && mlh != null && mrh != null) {
+        val up = Vec3.midpoint(mls, mrs) - Vec3.midpoint(mlh, mrh)
+        val bodySide = mls - mrs
+        if (up.length > 1e-6 && bodySide.length > 1e-6) {
+            val u = up.normalized()
+            val bodyForward = (bodySide cross u).normalized()
+            val h = forward.perpendicularTo(u)
+            if (h.length > 1e-6) {
+                val yaw = kotlin.math.atan2((bodyForward cross h) dot u, bodyForward dot h)
+                val more = Quat.axisAngle(u, yaw * (HEAD_TURN_GAIN - 1))
+                forward = more.rotate(forward); ears = more.rotate(ears)
+            }
+        }
+    }
+    return Quat.fromToWithTwist(restForward, restSide, forward, ears)
 }
 
 /**
@@ -247,7 +328,11 @@ fun poseSkeleton(bones: List<RigBone>, deltas: Map<String, Quat>): Map<String, Q
 }
 
 /** Which bone of a particular rig each [HumanBone] drives. */
-class BoneMap(val names: Map<HumanBone, String>) {
+class BoneMap(
+    val names: Map<HumanBone, String>,
+    /** Bones a rig of this kind may lack: it still loads, and they are left at rest (they follow their parent). */
+    val optional: Set<HumanBone> = emptySet(),
+) {
     fun deltasByName(deltas: Map<HumanBone, Quat>): Map<String, Quat> =
         deltas.mapNotNull { (bone, q) -> names[bone]?.let { it to q } }.toMap()
 
@@ -260,6 +345,8 @@ class BoneMap(val names: Map<HumanBone, String>) {
             mapOf(
                 HumanBone.HIPS to "CC_Base_Hip",
                 HumanBone.CHEST to "CC_Base_Spine02",
+                // the neck: undriven, the Stylized Skeleton's rest neck leans 40 degrees forward, which in a plank points at the floor
+                HumanBone.NECK to "CC_Base_NeckTwist01",
                 HumanBone.HEAD to "CC_Base_Head",
                 HumanBone.L_UPPER_ARM to "CC_Base_L_Upperarm",
                 HumanBone.L_FOREARM to "CC_Base_L_Forearm",
@@ -272,6 +359,7 @@ class BoneMap(val names: Map<HumanBone, String>) {
                 HumanBone.R_CALF to "CC_Base_R_Calf",
                 HumanBone.R_FOOT to "CC_Base_R_Foot",
             ),
+            optional = setOf(HumanBone.NECK),
         )
     }
 }
@@ -302,6 +390,7 @@ fun jointsFromLandmarks(p: (Int) -> Vec3?): Map<HumanJoint, Vec3> {
     if (lh != null && rh != null) put(HumanJoint.HIPS, Vec3.midpoint(lh, rh))
     val le = p(PoseIdx.L_EAR); val re = p(PoseIdx.R_EAR)
     put(HumanJoint.HEAD, if (le != null && re != null) Vec3.midpoint(le, re) else p(PoseIdx.NOSE))
+    put(HumanJoint.NOSE, p(PoseIdx.NOSE)); put(HumanJoint.L_EAR, le); put(HumanJoint.R_EAR, re)
     put(HumanJoint.L_ELBOW, p(PoseIdx.L_ELBOW)); put(HumanJoint.L_WRIST, p(PoseIdx.L_WRIST))
     put(HumanJoint.R_ELBOW, p(PoseIdx.R_ELBOW)); put(HumanJoint.R_WRIST, p(PoseIdx.R_WRIST))
     put(HumanJoint.L_KNEE, p(PoseIdx.L_KNEE)); put(HumanJoint.L_ANKLE, p(PoseIdx.L_ANKLE)); put(HumanJoint.L_TOE, p(PoseIdx.L_FOOT_INDEX))
@@ -466,6 +555,70 @@ const val PLANK_ELBOW_HEIGHT = 0.02
  * 9 cm it floated 4.5 cm). The forearm rises gently from the elbow to it.
  */
 const val PLANK_WRIST_HEIGHT = 0.06
+/**
+ * How far above the floor a knee's joint sits in a knee plank, metres: the kneecap and the top of the shin under it. An adult's
+ * knee is about 10 cm deep front to back, so about half of that; not yet measured on the Stylized Skeleton's mesh.
+ */
+const val PLANK_KNEE_HEIGHT = 0.05
+
+/**
+ * What a plank rests on at the front: the forearms (the elbows a forearm's thickness over the floor, the fists propping the wrists)
+ * or the hands (a high plank: the arms straight, the wrists over flat hands). [left] and [right] are the contacts, [height] how far
+ * their joints sit over the floor.
+ */
+enum class Prop(val left: HumanJoint, val right: HumanJoint, val height: Double) {
+    FOREARMS(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW, PLANK_ELBOW_HEIGHT),
+    HANDS(HumanJoint.L_WRIST, HumanJoint.R_WRIST, PLANK_WRIST_HEIGHT),
+}
+
+/**
+ * What a plank rests on at the back: the balls of the feet, or the knees in a knee plank (the picture's type: [PlankType.KNEE],
+ * [PlankType.HIGH_KNEE]). [left] and [right] are the contacts.
+ */
+enum class Base(val left: HumanJoint, val right: HumanJoint) {
+    FEET(HumanJoint.L_TOE, HumanJoint.R_TOE),
+    KNEES(HumanJoint.L_KNEE, HumanJoint.R_KNEE);
+
+    companion object {
+        /** What a plank of [type] rests on at the front and at the back. */
+        fun of(type: PlankType): Pair<Prop, Base> = when (type) {
+            PlankType.FOREARM -> Prop.FOREARMS to FEET
+            PlankType.HIGH -> Prop.HANDS to FEET
+            PlankType.KNEE -> Prop.FOREARMS to KNEES
+            PlankType.HIGH_KNEE -> Prop.HANDS to KNEES
+        }
+    }
+}
+
+/**
+ * The turn, about [root], that brings [contact] to height [targetY] in the vertical plane through them (keeping its heading
+ * along the floor), or null when it is already within [tolerance]. Out of reach, it goes as near as the limb allows.
+ */
+fun swingTo(root: Vec3, contact: Vec3, targetY: Double, tolerance: Double = 0.0): Quat? {
+    if (abs(contact.y - targetY) <= tolerance) return null
+    val v = contact - root
+    val up = Vec3(0.0, 1.0, 0.0)
+    val h = v.perpendicularTo(up).takeIf { it.length > 1e-6 }?.normalized() ?: return null
+    val sinNew = ((targetY - root.y) / v.length).coerceIn(-1.0, 1.0)
+    return Quat.fromTo(v, (h * sqrt(1 - sinNew * sinNew) + up * sinNew) * v.length)
+}
+
+/**
+ * Kneeling ([m], levelled, changed in place): a shin whose ball of the foot would sink under the floor (a kneecap,
+ * [PLANK_KNEE_HEIGHT], under the lower knee) swings up about its knee until it is [ballHeight] over it. The detector's depth keeps
+ * a kneeler's legs near straight (14 Dec 26.20 run), so set on its knees the feet would go through the floor.
+ */
+fun liftShins(m: MutableMap<HumanJoint, Vec3>, ballHeight: Double) {
+    val floor = listOfNotNull(m[HumanJoint.L_KNEE], m[HumanJoint.R_KNEE]).minOfOrNull { it.y }?.minus(PLANK_KNEE_HEIGHT) ?: return
+    for ((knee, ankle, toe) in listOf(
+        Triple(HumanJoint.L_KNEE, HumanJoint.L_ANKLE, HumanJoint.L_TOE), Triple(HumanJoint.R_KNEE, HumanJoint.R_ANKLE, HumanJoint.R_TOE),
+    )) {
+        val k = m[knee] ?: continue; val t = m[toe] ?: m[ankle] ?: continue
+        if (t.y >= floor + ballHeight) continue
+        val q = swingTo(k, t, floor + ballHeight) ?: continue
+        for (j in listOf(ankle, toe)) m[j]?.let { m[j] = k + q.rotate(it - k) }
+    }
+}
 
 /**
  * A forearm plank's floor found from the body itself, for when gravity can't be trusted: the detector's 3D points don't follow the
@@ -482,7 +635,9 @@ const val PLANK_WRIST_HEIGHT = 0.06
  *
  * Returns the joints and the turn applied (for the camera, as levelling's), or null when the arms or hips aren't there.
  */
-fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>): Pair<Map<HumanJoint, Vec3>, Quat>? {
+fun groundPlank(
+    joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS, base: Base = Base.FEET,
+): Pair<Map<HumanJoint, Vec3>, Quat>? {
     val m = LinkedHashMap(joints)
     fun need(k: HumanJoint) = m[k]
     val ls = need(HumanJoint.L_SHOULDER) ?: return null; val rs = need(HumanJoint.R_SHOULDER) ?: return null
@@ -491,28 +646,15 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
     val chest = Vec3.midpoint(ls, rs); val hips = Vec3.midpoint(lh, rh)
     val restTorso = (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
     val scale = (chest - hips).length / restTorso
-    val restThigh = (rest.getValue(HumanJoint.L_KNEE) - rest.getValue(HumanJoint.L_HIP)).length
-    val restShin = (rest.getValue(HumanJoint.L_ANKLE) - rest.getValue(HumanJoint.L_KNEE)).length
     val ankleHeight = (rest.getValue(HumanJoint.L_ANKLE).y - rest.getValue(HumanJoint.L_TOE).y) * scale
     val side = ((ls - rs) + (lh - rh)).normalized()
 
     // 1. the legs, rebuilt where the picture lost them
-    val legs = listOf(
-        Triple(HumanJoint.L_HIP, HumanJoint.L_KNEE, HumanJoint.L_ANKLE), Triple(HumanJoint.R_HIP, HumanJoint.R_KNEE, HumanJoint.R_ANKLE),
-    )
-    for ((hipJ, kneeJ, ankleJ) in legs) {
-        val hip = m.getValue(hipJ)
-        val bodyLine = (hips - chest).normalized()
-        val kneeOk = m[kneeJ] != null && kneeJ !in unreliable
-        val thighLen = if (kneeOk) (m.getValue(kneeJ) - hip).length else restThigh * scale
-        if (!kneeOk) m[kneeJ] = hip + bodyLine * thighLen
-        if (m[ankleJ] == null || ankleJ in unreliable) {
-            val knee = m.getValue(kneeJ)
-            m[ankleJ] = knee + (knee - hip).normalized() * (restShin * thighLen / restThigh)
-        }
-    }
+    rebuildPlankLegs(m, unreliable, rest)
     val la = m.getValue(HumanJoint.L_ANKLE); val ra = m.getValue(HumanJoint.R_ANKLE)
-    val elbowMid = Vec3.midpoint(le, re); val ankleMid = Vec3.midpoint(la, ra)
+    // the front contacts: the elbows, or in a high plank the wrists ([prop])
+    val lc = m[prop.left] ?: return null; val rc = m[prop.right] ?: return null
+    val elbowMid = Vec3.midpoint(lc, rc); val ankleMid = Vec3.midpoint(la, ra)
 
     // 2. the floor through the elbows and the balls of the feet, holding the shoulder line; found in two passes, since the balls
     //    sit below the ankles along the floor's normal
@@ -521,22 +663,95 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
         val n = (side cross along).normalized()
         return if (n.dot(chest - elbowMid) >= 0) n else n * -1.0
     }
-    var n = normalFor(ankleMid, elbowMid)
-    repeat(2) { n = normalFor(ankleMid - n * ankleHeight, elbowMid - n * (PLANK_ELBOW_HEIGHT * scale)) }
+    // (kneeling, through the elbows and the knees, a kneecap under them)
+    val backMid = if (base == Base.KNEES) Vec3.midpoint(m.getValue(HumanJoint.L_KNEE), m.getValue(HumanJoint.R_KNEE)) else ankleMid
+    val backHeight = if (base == Base.KNEES) PLANK_KNEE_HEIGHT * scale else ankleHeight
+    var n = normalFor(backMid, elbowMid)
+    repeat(2) { n = normalFor(backMid - n * backHeight, elbowMid - n * (prop.height * scale)) }
 
     // the balls of the feet: seen toes are kept; lost ones sit an ankle's height below the ankle
     for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
         if (m[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) m[toeJ] = m.getValue(ankleJ) - n * ankleHeight
     }
-    // 3. forearms flat on the floor
-    for ((elbowJ, wristJ) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST)) {
+    // 3. forearms flat on the floor (in a forearm plank)
+    if (prop == Prop.FOREARMS) for ((elbowJ, wristJ) in listOf(HumanJoint.L_ELBOW to HumanJoint.L_WRIST, HumanJoint.R_ELBOW to HumanJoint.R_WRIST)) {
         val w = m[wristJ] ?: continue
         val e = m.getValue(elbowJ)
         m[wristJ] = w - n * ((w - e) dot n)
     }
     // 4. level the floor, about the elbows
     val turn = Quat.fromTo(n, Vec3(0.0, 1.0, 0.0))
-    return m.mapValues { (_, v) -> elbowMid + turn.rotate(v - elbowMid) } to turn
+    val levelled = LinkedHashMap(m.mapValues { (_, v) -> elbowMid + turn.rotate(v - elbowMid) })
+    if (base == Base.KNEES) liftShins(levelled, ankleHeight)
+    return levelled to turn
+}
+
+/**
+ * The legs of a plank ([m], changed in place) rebuilt where the picture lost them ([unreliable]): a lost knee carries on along the
+ * body line a thigh's length from the hip (the rest pose's, to the body's scale), a lost ankle along the thigh a shin's length.
+ */
+fun rebuildPlankLegs(m: MutableMap<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>) {
+    val ls = m[HumanJoint.L_SHOULDER] ?: return; val rs = m[HumanJoint.R_SHOULDER] ?: return
+    val lh = m[HumanJoint.L_HIP] ?: return; val rh = m[HumanJoint.R_HIP] ?: return
+    val chest = Vec3.midpoint(ls, rs); val hips = Vec3.midpoint(lh, rh)
+    val scale = (chest - hips).length / (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
+    val restThigh = (rest.getValue(HumanJoint.L_KNEE) - rest.getValue(HumanJoint.L_HIP)).length
+    val restShin = (rest.getValue(HumanJoint.L_ANKLE) - rest.getValue(HumanJoint.L_KNEE)).length
+    val bodyLine = (hips - chest).normalized()
+    for ((hipJ, kneeJ, ankleJ) in listOf(
+        Triple(HumanJoint.L_HIP, HumanJoint.L_KNEE, HumanJoint.L_ANKLE), Triple(HumanJoint.R_HIP, HumanJoint.R_KNEE, HumanJoint.R_ANKLE),
+    )) {
+        val hip = m.getValue(hipJ)
+        val kneeOk = m[kneeJ] != null && kneeJ !in unreliable
+        val thighLen = if (kneeOk) (m.getValue(kneeJ) - hip).length else restThigh * scale
+        if (!kneeOk) m[kneeJ] = hip + bodyLine * thighLen
+        if (m[ankleJ] == null || ankleJ in unreliable) {
+            val knee = m.getValue(kneeJ)
+            m[ankleJ] = knee + (knee - hip).normalized() * (restShin * thighLen / restThigh)
+        }
+    }
+}
+
+/**
+ * A plank turned by a ground found earlier ([turn], from the detector's axes to level ground: [plankGroundTurn] of a seated
+ * plank) rather than found again on this frame: the legs rebuilt where the picture lost them ([rebuildPlankLegs]), the balls of lost
+ * feet an ankle's height under the ankle, the forearms laid on the floor ([layForearms]), and every limb the detector saw left where
+ * it saw it, so a foot lifted a few centimetres is drawn lifted. Null without shoulders and hips.
+ */
+fun heldPlank(
+    joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest: Map<HumanJoint, Vec3>, turn: Quat, prop: Prop = Prop.FOREARMS,
+    base: Base = Base.FEET,
+    /** Lay the forearms on the floor (false: as seen). */
+    lay: Boolean = true,
+): Map<HumanJoint, Vec3>? {
+    val m = LinkedHashMap(joints)
+    val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
+    val lh = m[HumanJoint.L_HIP] ?: return null; val rh = m[HumanJoint.R_HIP] ?: return null
+    if (m[HumanJoint.L_ELBOW] == null || m[HumanJoint.R_ELBOW] == null || m[prop.left] == null || m[prop.right] == null) return null
+    rebuildPlankLegs(m, unreliable, rest)
+    val scale = (Vec3.midpoint(ls, rs) - Vec3.midpoint(lh, rh)).length / (rest.getValue(HumanJoint.CHEST) - rest.getValue(HumanJoint.HIPS)).length
+    val ankleHeight = (rest.getValue(HumanJoint.L_ANKLE).y - rest.getValue(HumanJoint.L_TOE).y) * scale
+    val turned = LinkedHashMap(m.mapValues { (_, v) -> turn.rotate(v) })
+    for ((ankleJ, toeJ) in listOf(HumanJoint.L_ANKLE to HumanJoint.L_TOE, HumanJoint.R_ANKLE to HumanJoint.R_TOE)) {
+        if (turned[toeJ] == null || toeJ in unreliable || ankleJ in unreliable) turned[toeJ] = turned.getValue(ankleJ) - Vec3(0.0, ankleHeight, 0.0)
+    }
+    if (base == Base.KNEES) liftShins(turned, ankleHeight)
+    return if (prop == Prop.FOREARMS && lay) layForearms(turned) else turned
+}
+
+/**
+ * The turn that takes a plank from the detector's axes ([seen]) to how it was seated ([seated]: the posed joints), read off the
+ * torso (hips to chest, and the shoulder and hip lines), which no limb fix moves. Null without shoulders and hips in both.
+ */
+fun plankGroundTurn(seen: Map<HumanJoint, Vec3>, seated: Map<HumanJoint, Vec3>): Quat? {
+    fun frame(m: Map<HumanJoint, Vec3>): Pair<Vec3, Vec3>? {
+        val ls = m[HumanJoint.L_SHOULDER] ?: return null; val rs = m[HumanJoint.R_SHOULDER] ?: return null
+        val lh = m[HumanJoint.L_HIP] ?: return null; val rh = m[HumanJoint.R_HIP] ?: return null
+        return (Vec3.midpoint(ls, rs) - Vec3.midpoint(lh, rh)) to ((ls - rs) + (lh - rh))
+    }
+    val (fd, fs) = frame(seen) ?: return null; val (td, ts) = frame(seated) ?: return null
+    if (fd.length < 1e-9 || td.length < 1e-9) return null
+    return Quat.fromToWithTwist(fd, fs, td, ts).normalized()
 }
 
 /**
@@ -551,10 +766,12 @@ fun groundPlank(joints: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, rest
  * [measured] (a plank) tipped by [angle] about the shoulder line through the elbows (the axis [plankTipAxis] gives), the forearms
  * then laid on the floor: each wrist [PLANK_WRIST_HEIGHT] - [PLANK_ELBOW_HEIGHT] above its elbow, propped by the fist.
  */
-fun tipPlank(measured: Map<HumanJoint, Vec3>, angle: Double): Map<HumanJoint, Vec3> {
-    val (axis, pivot) = plankTipAxis(measured) ?: return measured
+fun tipPlank(measured: Map<HumanJoint, Vec3>, angle: Double, prop: Prop = Prop.FOREARMS, base: Base = Base.FEET, ballHeight: Double = 0.0): Map<HumanJoint, Vec3> {
+    val (axis, pivot) = plankTipAxis(measured, prop) ?: return measured
     val q = Quat.axisAngle(axis, angle)
-    return layForearms(measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) })
+    val tipped = LinkedHashMap(measured.mapValues { (_, v) -> pivot + q.rotate(v - pivot) })
+    if (base == Base.KNEES) liftShins(tipped, ballHeight)
+    return if (prop == Prop.FOREARMS) layForearms(tipped) else tipped
 }
 
 /** Each wrist at its elbow's height plus the fist's prop ([PLANK_WRIST_HEIGHT] - [PLANK_ELBOW_HEIGHT]): the forearm on the floor. */
@@ -567,32 +784,37 @@ fun layForearms(m: Map<HumanJoint, Vec3>): Map<HumanJoint, Vec3> {
     return out
 }
 
-/** The shoulder line, level, and the point between the elbows: what a plank tips about. Null without shoulders and elbows. */
-fun plankTipAxis(measured: Map<HumanJoint, Vec3>): Pair<Vec3, Vec3>? {
+/** The shoulder line, level, and the point between the front contacts ([prop]): what a plank tips about. Null without them. */
+fun plankTipAxis(measured: Map<HumanJoint, Vec3>, prop: Prop = Prop.FOREARMS): Pair<Vec3, Vec3>? {
     val ls = measured[HumanJoint.L_SHOULDER] ?: return null; val rs = measured[HumanJoint.R_SHOULDER] ?: return null
-    val le = measured[HumanJoint.L_ELBOW] ?: return null; val re = measured[HumanJoint.R_ELBOW] ?: return null
+    val le = measured[prop.left] ?: return null; val re = measured[prop.right] ?: return null
     val axis = (ls - rs).perpendicularTo(Vec3(0.0, 1.0, 0.0)).takeIf { it.length > 1e-9 }?.normalized() ?: return null
     return axis to Vec3.midpoint(le, re)
 }
 
-/** How far above the floor each joint sits when it is a contact: forearms and fists in a plank, the ball of the foot otherwise. */
+/** How far above the floor each joint sits when it is a contact: forearms, fists and knees in a plank, the ball of the foot otherwise. */
 fun contactClearance(joint: HumanJoint, ballHeight: Double): Double = when (joint) {
     HumanJoint.L_ELBOW, HumanJoint.R_ELBOW -> PLANK_ELBOW_HEIGHT
     HumanJoint.L_WRIST, HumanJoint.R_WRIST -> PLANK_WRIST_HEIGHT
+    HumanJoint.L_KNEE, HumanJoint.R_KNEE -> PLANK_KNEE_HEIGHT
     else -> ballHeight
 }
 
-fun seatPlank(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>, stretch: Map<HumanBone, Double>): Pair<Map<HumanJoint, Vec3>, Quat> {
-    val axis = plankTipAxis(measured)?.first ?: return measured to Quat.IDENTITY
-    fun tipped(angle: Double): Map<HumanJoint, Vec3> = tipPlank(measured, angle)
+fun seatPlank(
+    rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>, stretch: Map<HumanBone, Double>, prop: Prop = Prop.FOREARMS,
+    base: Base = Base.FEET,
+): Pair<Map<HumanJoint, Vec3>, Quat> {
+    val axis = plankTipAxis(measured, prop)?.first ?: return measured to Quat.IDENTITY
     // the ball of the foot's joint sits this far above the floor in the rest pose (the rig's floor is its lowest joint's level,
     // [groundOffset], and the rest pose stands on the floor at y = 0)
     val ballHeight = listOfNotNull(rest[HumanJoint.L_TOE], rest[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: 0.0
+    fun tipped(angle: Double): Map<HumanJoint, Vec3> = tipPlank(measured, angle, prop, base, ballHeight)
+    val backHeight = if (base == Base.KNEES) PLANK_KNEE_HEIGHT else ballHeight
     fun gap(angle: Double): Double? {
         val p = posedJoints(rest, retarget(rest, tipped(angle)), stretch)
-        val e = listOfNotNull(p[HumanJoint.L_ELBOW], p[HumanJoint.R_ELBOW]).minOfOrNull { it.y } ?: return null
-        val t = listOfNotNull(p[HumanJoint.L_TOE], p[HumanJoint.R_TOE]).minOfOrNull { it.y } ?: return null
-        return (e - PLANK_ELBOW_HEIGHT) - (t - ballHeight) // both contacts' floor levels: under the forearm and under the foot
+        val e = listOfNotNull(p[prop.left], p[prop.right]).minOfOrNull { it.y } ?: return null
+        val t = listOfNotNull(p[base.left], p[base.right]).minOfOrNull { it.y } ?: return null
+        return (e - prop.height) - (t - backHeight) // both contacts' floor levels: under the forearm and under the foot (or knee)
     }
     val limit = 30 * kotlin.math.PI / 180
     var lo = -limit; var hi = limit

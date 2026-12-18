@@ -92,34 +92,98 @@ private suspend fun saveTextFile(context: Context, name: String, text: String): 
 }
 
 @Composable
-actual fun rememberDebugScreenshot(): (label: String) -> Unit {
+actual fun rememberDebugScreenshot(): ((label: String) -> Unit)? {
     val context = LocalContext.current
     val activity = context.findActivity()
+    // in release builds too (a beta), off until turned on in the session's options; MediaStore Downloads needs Android 10
+    if (android.os.Build.VERSION.SDK_INT < 29) return null
     return remember(activity) {
         { label: String ->
-            val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
             val window = activity?.window
             val decor = window?.decorView
-            if (debuggable && window != null && decor != null && decor.width > 0 && decor.height > 0 && android.os.Build.VERSION.SDK_INT >= 29) {
+            if (window != null && decor != null && decor.width > 0 && decor.height > 0 && android.os.Build.VERSION.SDK_INT >= 29) {
                 // PixelCopy reads what the screen shows, the 3D TextureView included (drawing the view tree wouldn't)
                 val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
                 android.view.PixelCopy.request(window, bitmap, { result ->
-                    if (result == android.view.PixelCopy.SUCCESS) Thread { saveDebugShot(context, bitmap, label) }.start()
+                    if (result == android.view.PixelCopy.SUCCESS) Thread { saveDebugImage(context, bitmap, "aura-farm-$label-screen") }.start()
                 }, android.os.Handler(android.os.Looper.getMainLooper()))
+                DebugCamera.request(context, label) // and what the camera saw at the same moment
             }
         }
     }
 }
 
-/** Into Pictures/Aura Farm debug, through MediaStore (no permission needed from Android 10), so it shows in the gallery. */
-private fun saveDebugShot(context: Context, bitmap: Bitmap, label: String) {
+@Composable
+actual fun rememberDebugCameraFrame(): ((label: String) -> Unit)? {
+    val context = LocalContext.current
+    // in release builds too (a beta), off until turned on in the session's options; MediaStore Downloads needs Android 10
+    if (android.os.Build.VERSION.SDK_INT < 29) return null
+    return remember(context) { { label: String -> DebugCamera.request(context, label) } }
+}
+
+/**
+ * A debug picture, kept in memory as a JPEG until the session's bundle is saved ([rememberDebugBundleSaver]): saved one by one into
+ * Downloads they were a dozen files a plank to pick out (and in Pictures they filled the owner's gallery).
+ */
+fun saveDebugImage(context: Context, bitmap: Bitmap, name: String, jpeg: Boolean = false) {
+    runCatching {
+        val out = java.io.ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        DebugBundle.add("$name-${System.currentTimeMillis()}.jpg", out.toByteArray())
+    }.onFailure { android.util.Log.w("AuraFarm", "debug image not kept", it) }
+}
+
+/** The session's debug pictures, waiting to be saved with the pose log as one zip. */
+object DebugBundle {
+    private val files = ArrayList<Pair<String, ByteArray>>()
+    @Synchronized fun add(name: String, bytes: ByteArray) { files += name to bytes }
+    @Synchronized fun take(): List<Pair<String, ByteArray>> = files.toList().also { files.clear() }
+}
+
+@Composable
+actual fun rememberDebugBundleSaver(): (suspend (name: String, log: String) -> String?)? {
+    val context = LocalContext.current
+    // in release builds too (a beta), off until turned on in the session's options; MediaStore Downloads needs Android 10
+    if (android.os.Build.VERSION.SDK_INT < 29) return null
+    return remember(context) { { name, log -> saveDebugBundle(context, name, log) } }
+}
+
+/** [log] and the pictures [DebugBundle] holds, as [name].zip in Downloads/Aura Farm (through MediaStore). */
+private suspend fun saveDebugBundle(context: Context, name: String, log: String): String? = withContext(Dispatchers.IO) {
+    val pictures = DebugBundle.take()
     runCatching {
         val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "aura-farm-$label-${System.currentTimeMillis()}.png")
-            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aura Farm debug")
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "$name.zip")
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Aura Farm")
         }
-        val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
-        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }.onFailure { android.util.Log.w("AuraFarm", "debug screenshot not saved", it) }
+        val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+        context.contentResolver.openOutputStream(uri)?.use { raw ->
+            java.util.zip.ZipOutputStream(raw).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("$name.txt")); zip.write(log.toByteArray()); zip.closeEntry()
+                for ((file, bytes) in pictures) { zip.putNextEntry(java.util.zip.ZipEntry(file)); zip.write(bytes); zip.closeEntry() }
+            }
+        } ?: return@runCatching null
+        "Downloads/Aura Farm/$name.zip"
+    }.onFailure { android.util.Log.w("AuraFarm", "debug bundle not saved", it) }.getOrNull()
+}
+
+/**
+ * The camera's own frame at each debug screenshot (debug builds only): the screen grab asks ([request]) and the camera's analyser
+ * saves its next frame ([take]), upright and as the camera saw it (not mirrored), so the person can be compared with the skeleton.
+ * It is a photo of the player: it stays on the phone, beside the screenshots.
+ */
+object DebugCamera {
+    // asked for, not yet taken: a screenshot's and a timed frame's can fall on the same moment, so each is kept
+    private val pending = java.util.concurrent.ConcurrentLinkedQueue<Pair<Context, String>>()
+
+    fun request(context: Context, label: String) { pending.add(context.applicationContext to label) }
+
+    /** Called with each upright camera frame; saves it once for each request waiting. */
+    fun take(frame: Bitmap) {
+        if (pending.isEmpty()) return
+        val asked = generateSequence { pending.poll() }.toList()
+        val copy = frame.copy(Bitmap.Config.ARGB_8888, false) ?: return
+        Thread { asked.forEach { (context, label) -> saveDebugImage(context, copy, "aura-farm-$label-camera") } }.start()
+    }
 }

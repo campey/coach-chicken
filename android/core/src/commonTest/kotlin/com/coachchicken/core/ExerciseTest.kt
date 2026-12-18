@@ -17,4 +17,12 @@ class ExerciseTest {
     }
 
     @Test fun unknownExercisesFallBackToThePlank() = assertEquals(Exercises.PLANK, Exercises.byId("somewhere-newer"))
+
+    /** Pose, next to the plank: free posing for a minute, with no ghost to match. */
+    @Test fun poseIsTheSecondModeAndHasNoGhost() {
+        assertEquals(listOf("Plank", "Pose"), Exercises.all.map { it.name })
+        assertEquals(Exercises.POSE, Exercises.byId("pose"))
+        assertEquals(0, Exercises.POSE.template.size)
+        assertEquals(60_000L, Exercises.POSE_SESSION_MS)
+    }
 }

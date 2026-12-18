@@ -94,8 +94,14 @@ private val JOINTS = (11..16) + (23..28)
 @Composable
 fun SideHud(
     planking: Boolean, reached: Boolean, status: String, hold: Float, timerText: String,
-    onStart: () -> Unit, onStop: () -> Unit, onFlip: () -> Unit, onClose: () -> Unit, onCopyLog: (() -> Unit)?,
+    onStart: () -> Unit, onStop: () -> Unit, onFlip: () -> Unit, onClose: () -> Unit,
     exerciseNames: List<String>, panelW: androidx.compose.ui.unit.Dp,
+    /** Which mode is picked, and picking one (the strip's names can be tapped). */
+    selected: Int = 0, onSelect: (Int) -> Unit = {},
+    /** Opens the session's options ([OptionsPanel]) from the cog, bottom right; null for no cog. */
+    onOptions: (() -> Unit)? = null,
+    /** The camera finds the plank and starts it: a "Scanning…" spinner instead of the record button (a pose session keeps it). */
+    scanning: Boolean = false,
 ) {
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -118,18 +124,21 @@ fun SideHud(
                         GapW(10.dp)
                         CameraRoundButton(onFlip, size = 52.dp) { FlipIcon() }
                     }
-                    ShutterButton(onStart)
-                    Box(Modifier.padding(bottom = 8.dp).height(44.dp)) { if (onCopyLog != null) LogButton(onCopyLog) }
+                    if (scanning) ScanningIndicator() else ShutterButton(onStart)
+                    // the options (the pose model, where it runs, debug pictures, the pose log): a cog, bottom right
+                    Box(Modifier.padding(bottom = 8.dp).height(52.dp)) {
+                        if (onOptions != null) CameraRoundButton(onOptions, size = 52.dp) { CogIcon() }
+                    }
                 }
                 Column(Modifier.fillMaxHeight().padding(start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.Center) {
-                    ModeStrip(exerciseNames, 0)
+                    ModeStrip(exerciseNames, selected, onSelect = onSelect)
                 }
             }
         }
     }
 }
 
-fun statusText(state: UiState, reached: Boolean): String = when {
+fun statusText(state: UiState, reached: Boolean): String = if (state.exercise == com.coachchicken.core.Exercises.POSE.id) poseStatusText(state) else when {
     state.phase == Phase.PLANKING && reached ->
         if (state.cameraOn) "Goal reached! Keep going, then get up or tap the stop button." else "Goal reached! Keep going, then tap Done."
     state.phase == Phase.PLANKING && state.pose?.resumeInMs != null ->
@@ -142,7 +151,7 @@ fun statusText(state: UiState, reached: Boolean): String = when {
         if (state.cameraOn) "Planking. Get up or tap the stop button to end early." else "Planking. Tap Stop to end early."
     !state.cameraOn -> "Get into position, then tap Start plank."
     state.pose == null || state.pose.grade == PlankGrade.NO_BODY ->
-        "Prop the phone so the camera sees you side-on, then plank (or tap the red button)."
+        "Prop the phone so the camera sees you side-on, then get into your plank."
     state.pose.headOutOfFrame ->
         "Your head is out of frame. Move the phone further back."
     state.pose.feetOutOfFrame && state.phase == Phase.READY ->
@@ -150,6 +159,14 @@ fun statusText(state: UiState, reached: Boolean): String = when {
         else "Your feet are out of frame. Move the phone further back."
     state.pose.grade == PlankGrade.NOT_PLANK -> "Get into plank position."
     else -> "Hold it... then keep your hips in the green."
+}
+
+/** The hint in the Pose mode: nothing is judged, the skeleton just follows. */
+private fun poseStatusText(state: UiState): String = when {
+    state.phase == Phase.PLANKING -> if (state.cameraOn) "Posing. Move however you like: the skeleton follows you." else "Posing."
+    !state.cameraOn -> "Pose needs the camera."
+    state.pose == null || state.pose.grade == PlankGrade.NO_BODY -> "Prop the phone so the camera sees you, then tap the red button."
+    else -> "Tap the red button for a minute of posing: the skeleton follows you, nothing is judged."
 }
 
 private val Ink = Color(0xFF3B2A20)         // the hand-drawn outline
@@ -260,9 +277,9 @@ fun PoseOverlay(
         val aspect = pose?.aspect ?: (4f / 3f)
         CharacterPlayer(
             if (seen) pose!!.landmarks else emptyList(), aspect, { view().up }, front = mirror,
-            tint = when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
+            tint = if (pose?.freePose == true) Gold else when (pose?.grade) { PlankGrade.PERFECT -> Gold; PlankGrade.OK -> Yellow; else -> Grey },
             orbit = { avatar.coerceIn(0f, 1f) }, // the camera drifts around the player once they're in the field
-            planking = pose?.grade == PlankGrade.PERFECT || pose?.grade == PlankGrade.OK,
+            planking = pose?.freePose != true && (pose?.grade == PlankGrade.PERFECT || pose?.grade == PlankGrade.OK), // posing: never seated on a plank's floor
             pictureView = {
                 // the overlay's edges in picture units: the frame is fh tall, fw wide, pinned left until the scene centres it; the
                 // front camera's preview is mirrored (by the layer below), so the frame's place is mirrored too
@@ -276,6 +293,7 @@ fun PoseOverlay(
             // the phone's turn moves the 3D world through its camera, not by sliding the view: it fills the screen, and slid it showed
             // its edge (a panel down the left, 6 Dec)
             pan = { val v = view(); val k = avatar.coerceIn(0f, 1f); floatArrayOf(v.yaw * k, v.pitch * k, v.roll * k) },
+            detector = pose?.poseModel ?: "lite",
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
@@ -471,17 +489,26 @@ private val OffLine = Color(0xFFFF6E40)
 /**
  * The three form dots, shoulder, hip and knee on the side being judged, joined by a line: green while the thigh carries
  * straight on from the torso (a plank, or a knee plank), amber as it starts to bend, orange when it is bent as on all fours.
+ * Behind each, a faint disc as wide as the detector is unsure of the point ([uncertaintyRadiusDp]): a sure joint has none to
+ * speak of, a guessed one a wide halo, so a dot drawn from a guess shows it. The knee is drawn down to the detector's own limit
+ * ([PoseUi.legMinVisibility]), as the grading uses it.
  */
 private fun DrawScope.drawFormDots(pose: PoseUi, at: (Landmark) -> Offset) {
     val lms = pose.landmarks
     if (lms.size < PoseIdx.COUNT || pose.grade == PlankGrade.NO_BODY) return
-    val m = plankMetrics(lms, pose.aspect) ?: return
-    val line = m.kneeLineDeg ?: return
+    val m = plankMetrics(lms, pose.aspect, legMinVisibility = pose.legMinVisibility) ?: return
+    val bend = m.thighFlexionDeg?.let { kotlin.math.abs(it) } ?: return
     val ids = if (m.side == 'L') intArrayOf(PoseIdx.L_SHOULDER, PoseIdx.L_HIP, PoseIdx.L_KNEE) else intArrayOf(PoseIdx.R_SHOULDER, PoseIdx.R_HIP, PoseIdx.R_KNEE)
-    if (ids.any { lms[it].visibility < 0.3f }) return
+    if (lms[ids[0]].visibility < 0.3f || lms[ids[1]].visibility < 0.3f || lms[ids[2]].visibility < pose.legMinVisibility) return
     val tol = PlankTolerances()
-    val color = if (line >= tol.perfectKneeLineDeg) InLine else if (line >= tol.okKneeLineDeg) NearLine else OffLine
+    val color = if (bend <= tol.perfectThighFlexionDeg) InLine else if (bend <= tol.okThighFlexionDeg) NearLine else OffLine
     val pts = ids.map { at(lms[it]) }
+    ids.forEachIndexed { k, i ->
+        val unsure = (1f - lms[i].visibility).coerceIn(0f, 1f)
+        val r = uncertaintyRadiusDp(lms[i].visibility).dp.toPx()
+        drawCircle(Color.White.copy(alpha = 0.10f + 0.10f * unsure), r, pts[k])
+        drawCircle(Color.White.copy(alpha = 0.30f * unsure), r, pts[k], style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }
     drawLine(color.copy(alpha = 0.85f), pts[0], pts[1], 2.5.dp.toPx(), StrokeCap.Round)
     drawLine(color.copy(alpha = 0.85f), pts[1], pts[2], 2.5.dp.toPx(), StrokeCap.Round)
     pts.forEach {
@@ -501,3 +528,9 @@ private fun DrawScope.drawCaptureMarks(left: Float, top: Float, width: Float, he
         drawLine(c, Offset(x, y), Offset(x, y + dy * arm), sw, StrokeCap.Round)
     }
 }
+
+/**
+ * The radius (dp) of the disc behind a form dot whose detector confidence is [visibility] (0..1): the dot's own size when sure,
+ * growing with the doubt to 34 dp at none. Drawn faintly, so it reads as "about here" rather than as a second dot.
+ */
+fun uncertaintyRadiusDp(visibility: Float): Float = 7f + 27f * (1f - visibility).coerceIn(0f, 1f)

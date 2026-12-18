@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -30,6 +33,31 @@ val checkCharacter = tasks.register("checkCharacter") {
     }
 }
 tasks.named("preBuild") { dependsOn(syncCharacter) }
+
+// MediaPipe's larger pose models (issue #26): heavy is the app's detector (on the GPU; lite, committed in assets/, is the fallback),
+// and a debug build carries full too, to compare on the phone. They are Google's, downloaded once into the build folder (not
+// committed: 40 MB), checked against the files tested.
+val poseModelsDir = layout.buildDirectory.dir("generated/poseModels")
+val poseModels = mapOf( // model to (its SHA-256, the source set that carries it)
+    "heavy" to ("64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b" to "main"),
+    "full" to ("4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad" to "debug"),
+)
+val downloadPoseModels = tasks.register("downloadPoseModels") {
+    val dir = poseModelsDir
+    outputs.dir(dir)
+    doLast {
+        fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        for ((model, entry) in poseModels) {
+            val (sum, set) = entry
+            val f = dir.get().file("$set/pose_landmarker_$model.task").asFile
+            if (f.isFile && sha256(f) == sum) continue
+            f.parentFile.mkdirs()
+            val url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_$model/float16/latest/pose_landmarker_$model.task"
+            URI(url).toURL().openStream().use { input -> f.outputStream().use { input.copyTo(it) } }
+            if (sha256(f) != sum) { f.delete(); throw GradleException("$url is not the model tested (its checksum changed): check it, then update poseModels") }
+        }
+    }
+}
 tasks.matching { it.name.matches(Regex("(assemble|bundle|install)(Debug|Release)?")) }.configureEach { dependsOn(checkCharacter) }
 
 // Release signing comes from the environment (CI decodes a keystore secret). Without it the release build falls back
@@ -55,6 +83,10 @@ android {
 
     androidResources { noCompress += "task" } // the pose model is memory-mapped
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/character")) // syncCharacter's copy, as assets/character/
+    // downloadPoseModels' output (so whatever reads the assets, lint included, waits for it): heavy, the app's pose model, and full,
+    // debug builds only
+    sourceSets["main"].assets.srcDir(downloadPoseModels.map { poseModelsDir.get().dir("main") })
+    sourceSets["debug"].assets.srcDir(downloadPoseModels.map { poseModelsDir.get().dir("debug") })
 
     signingConfigs {
         if (releaseKeystore != null) {

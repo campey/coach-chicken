@@ -15,9 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.SessionRecord
 import kotlinx.coroutines.launch
@@ -51,6 +49,15 @@ interface AppHost {
     val reminders: ReminderHost
     /** The camera preview and pose detection for the session screen. */
     val camera: @Composable (front: Boolean, modifier: Modifier, onPose: (List<Landmark>?, Float) -> Unit) -> Unit
+    /** The pose detector's models this build carries (a debug build: lite, full and heavy, to compare); the camera uses the state's. */
+    val poseModels: List<String> get() = listOf("lite")
+    /**
+     * Why a pose model this build doesn't offer can't be picked, shown under its greyed-out button in the options (null: not shown
+     * at all). Full is carried only by debug builds; Apple's Vision was tried on the iPhone.
+     */
+    fun poseModelNote(id: String): String? = when (id) { "full" -> "Debug build only"; "vision" -> "iOS only"; else -> null }
+    /** Where the detector can run (a debug build on Android: the CPU or the GPU, to compare); the camera uses the state's. */
+    val poseDelegates: List<String> get() = listOf("cpu")
 }
 
 /** The whole app: theme, the first-launch reminder question, and which screen shows. Shared by Android and iOS. */
@@ -59,20 +66,37 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         Surface(Modifier.fillMaxSize()) {
             val state by coach.state.collectAsState()
-            val clipboard = LocalClipboardManager.current
             val uriHandler = LocalUriHandler.current
             val onStartSession = { host.requestCamera { granted -> coach.openSession(camera = granted) } }
             val saveText = rememberTextFileSaver()
             val shareScope = rememberCoroutineScope()
-            // the pose log is saved as a file to attach (a pasted log is hundreds of kilobytes of chat); the clipboard keeps a copy too
+            // the pose log is saved as a file to attach (a pasted log is hundreds of kilobytes of chat); no longer copied as well
             val copyLog: (() -> Unit)? = if (coach.hasPoseLog()) ({
                 val text = coach.poseLogText()
-                clipboard.setText(AnnotatedString(text))
                 shareScope.launch {
                     val at = saveText(coach.poseLogFileName(Clock.System.now().toString()), text)
-                    host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log; it's on the clipboard")
+                    host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log")
                 }
             }) else null
+            // with Save pose log on (the session's options), each run's log is saved when it ends, in one zip with its debug pictures
+            // if they're on: nothing to remember to save, and one file to attach
+            val saveBundle = rememberDebugBundleSaver()
+            val wasActive = androidx.compose.runtime.remember { booleanArrayOf(false) }
+            LaunchedEffect(state.phase) {
+                val active = state.phase == Phase.PLANKING
+                // a run just ended: with Save pose log on, its log is saved, in one zip with its pictures if they were taken
+                if (wasActive[0] && !active && state.saveLog) {
+                    val name = coach.poseLogFileName(Clock.System.now().toString())
+                    if (state.debugPictures && saveBundle != null) {
+                        val at = saveBundle(name.removeSuffix(".txt"), coach.poseLogText())
+                        host.showMessage(if (at != null) "Pose log and pictures saved to $at" else "Couldn't save the pose log and pictures")
+                    } else {
+                        val at = saveText(name, coach.poseLogText())
+                        host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log")
+                    }
+                }
+                wasActive[0] = active
+            }
             var lore by rememberSaveable { mutableStateOf(false) }
             var showReminders by rememberSaveable { mutableStateOf(false) }
             val reminders = host.reminders
@@ -119,6 +143,16 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     onClose = coach::closeSession,
                     onFlip = coach::flipCamera,
                     onCopyLog = copyLog,
+                    onGravity = coach::useGravity,
+                    onSelectExercise = coach::selectExercise,
+                    onToggleDebug = coach::toggleDebugCapture,
+                    poseModels = host.poseModels,
+                    onSelectPoseModel = coach::selectPoseModel,
+                    poseModelNote = host::poseModelNote,
+                    onResetOptions = coach::resetOptions,
+                    onSetSaveLog = coach::setSaveLog,
+                    poseDelegates = host.poseDelegates,
+                    onSelectPoseDelegate = coach::selectPoseDelegate,
                     camera = host.camera,
                 )
                 Phase.HOME -> HomeScreen(

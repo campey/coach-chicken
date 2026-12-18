@@ -79,9 +79,20 @@ bundling or installing the app without them fails with a pointer to this page; t
    Android and iOS. `mediaPipeWorldToModel` turns its axes (x right, y down, z away) into the rig's (Y up), and
    `jointsFromWorldLandmarks` builds the joints from them. (Not yet in the pose log or the recordings.)
 1. `jointsFromLandmarks`: the canonical joints (hips, chest, head, shoulders, elbows, wrists, hips, knees, ankles, toes) from
-   MediaPipe's landmarks.
-2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk and head get their twist from the hip and
-   shoulder lines; limbs carry their parent's twist.
+   MediaPipe's landmarks, and the face's points (nose, ears: `FACE_JOINTS`), which no bone runs to.
+2. `retarget`: each driven bone's rotation away from the rig's rest pose. The trunk gets its twist from the hip and shoulder
+   lines; limbs carry their parent's twist. The head is turned as the face is (`headFromFace`): the ear-to-ear line gives its turn
+   and tilt, the nose its nod, against a rest head facing the way the body does with the nose tip 12° below the ear line
+   (`NEUTRAL_NOSE_DROP_DEG`: taken as level, a relaxed head was drawn tucked chin to chest). The detector reads a turn of the head
+   at a fraction of its size (13 Dec log: looks over the shoulder at the phone read +20 to +29°, face down −5°, while the picture
+   showed the face square to the camera, then in profile), so the turn about the spine is read 2.5 times over (`HEAD_TURN_GAIN`);
+   nod and tilt as they are. The head turns at most 70° from the chest (`HEAD_TURN_LIMIT_DEG`), whatever the face reads. Replayed,
+   the looks at the phone draw the head 45-68° round, face down it nods 20-30°. Without the nose and both ears it points along the
+   neck (chest to between the ears) with the shoulders' twist, as it did before. The neck itself (`CC_Base_NeckTwist01`, an
+   optional bone: rigs without one still load) points from the chest to between the ears: undriven, the Stylized Skeleton's rest
+   neck leans about 40-55° forward, which in a plank points at the floor, so the skull hung by the fists while the player's head was
+   up level with the shoulders (13 Dec camera frames). Replaying that log, driving it brought the skull's base from 37° off the
+   measured head's direction to 17°, and from 10 cm below it to 5 (the ears sit a little above the skull's base).
 3. `BoneMap`: canonical bones to the rig's names (`CC_BASE` for Reallusion CC/AccuRig rigs, as the Stylized Skeleton; the packs
    get their own maps).
 3b. `levelToGravity`: the pose turned about the hips so the phone's gravity is straight down (a propped phone tilts the camera, so
@@ -179,10 +190,58 @@ showed it levitating. Nobody planks levitating, so `CharacterRig.poseFrom` settl
   **rolls** it about its length (elbows to feet) until both drawn elbows are down (the back elbow's upper arm was already near
   straight down, so no swing of the arm could lower it). Secants on the drawn gaps, a few poses a frame.
 - Then a foot or elbow still higher than its pair swings down about its hip or shoulder, and each wrist is set over its drawn
-  elbow.
+  elbow. A foot more than 0.25 m (`LIFTED_FOOT`) above the other is lifted on purpose and stays up (issue #26).
 - The contacts' clearances were measured on the character's mesh (6 Dec log, 35 s): the elbow's joint 2 cm over the floor
   (`PLANK_ELBOW_HEIGHT`, the forearm under it), the wrist's 6 cm (`PLANK_WRIST_HEIGHT`, propped by the fist on its little-finger
   side), the ball of the foot its rest height. The floor under a body is under its lowest contact by its clearance (`floorUnder`).
+
+**Forearms or hands.** The seating above is written for a forearm plank; a high plank (arms straight, `plankType` HIGH or
+HIGH_KNEE in the picture) rests on its hands instead (`Prop`: the front contacts and how far their joints sit over the floor). Its
+floor runs through the wrists and the balls of the feet, it tips and rolls until the wrists (6 cm over flat hands) and the feet meet
+it, the forearms aren't laid down, and the hands are open, not fists. `CharacterDriver` switches after 6 fresh frames of the other
+type (`PROP_SWITCH_FRAMES`) and finds the ground again. Replayed on the 14 Dec demonstration's high plank: the hands 6-9 cm over
+the floor, the elbows 29-34 cm up, the arms 143-153 degrees straight, the shoulders 0.61-0.64 m up (0.34-0.41 on the forearms);
+about a second to switch each way.
+
+**Knees or feet.** A knee plank (`plankType` KNEE or HIGH_KNEE) rests on its knees at the back instead of the balls of its feet
+(`Base`): the floor runs through the front contacts and the knees, a kneecap (`PLANK_KNEE_HEIGHT`, 5 cm, an estimate not yet
+measured on the mesh) under the knee joints, and a shin whose foot would go through that floor swings up about its knee
+(`liftShins`). The detector's depth never brings a kneeler's knees down: on the 14 Dec 26.20 run its knees stayed 20-25 cm up, as in
+a full plank, with the toes on the floor, while the picture showed them on the rug. So the picture's type decides, switched with the
+front contacts. Replayed on that run's knee plank (68-90 s): the drawn knees 1-7 cm off the lowest point, the hips 12-19 cm (23-31
+before). A knee plank with the shins flat on the floor still reads as a forearm plank in the picture (its knee opens to 153-169
+degrees, like a hip drop's) and is drawn on its toes.
+
+**Holding the ground once the plank has settled** (issue #26). Solved afresh every frame, the seating put the feet back on the floor
+whatever they did, so a lifted leg showed late and came in with a snap. So `CharacterDriver` solves it, as above, only on the
+plank's first 12 fresh detector frames (`PLANK_SEAT_FRAMES`, under a second), reads off the turn it found from the detector's axes
+to level ground (`plankGroundTurn`, from the torso), and then holds that turn (`heldPlank`): lost legs are rebuilt and the forearms
+laid down as before, but the feet are drawn where the detector sees them and the body isn't tipped, so a lift of a few centimetres
+shows on its first frame. The elbows are still rolled and swung down every frame: forearms don't lift in a plank, and without it
+the far, barely seen elbow floated 8 cm. The held turn drifted from the body over a minute (the far elbow 1 cm up at first, 11-14
+by the end, 9 Dec log), so on frames with both feet within 5 cm of each other (`FEET_LEVEL`) it moves 3% of the way towards the
+turn solved afresh (`PLANK_SEAT_FOLLOW`, about 2 s to follow). 15 fresh frames out of a plank (`PLANK_SEAT_RESET_FRAMES`) and it is
+found again. On the 9 Dec log the price was the detector's own noise: in the holds the higher toe sat 4 cm up (6 cm in 1 frame of
+10), where it had been pinned to the floor; the lifts showed 0.4-0.7 m from their first frame. On the 13 Dec log, with camera
+frames, the far foot (at the picture's edge) hung 5 cm up, 11 in 1 frame of 10, while the frames showed both toes on the rug: the
+picture's toes were right and the detector's depth wasn't. So, held, the picture decides whether both feet are down
+(`feetDownInPicture`: the toes level within 0.12 of the torso's length, `TOES_LEVEL_IN_PICTURE`; holds read a median 0.01-0.08,
+lifts 0.35 and up, a 7 cm lift about 0.15), and if they are, a foot drawn higher than the other is swung down onto the floor as a
+seated plank's is. Replayed, the higher toe in the holds sits a median 1 cm up (7 in 1 frame of 10) on 13 Dec and 0 on 9 Dec, and
+the 9 Dec lifts still show 0.34-0.63 m from their first frames.
+
+**With heavy, drawn as seen.** Android's detector since 26.26 is MediaPipe's heavy model, whose 3D held a sag's bend at the hips as
+the picture did (17 Dec 26.28, high plank: 21 and 21 degrees at 56.6 s), where lite's had needed the corrections above. Its legs come
+rated low (0.04-0.4), so at lite's 0.5 they were rebuilt straight on from the torso and the feet floated 6-22 cm. So with heavy
+(`CharacterDriver.detector`) the ground is calibrated as the plank settles (the first 12 frames, solved as above) and then held
+without following, and every frame after is heavy's 3D turned by it and set on the floor: no limb rebuilt (unless out of the picture
+or under 0.1), tipped, rolled or swung onto a contact. Replayed on 26.28: the toes 0-9 cm off the floor and the hands 0-6 (6-22 and up
+to 32 before), the sags drawn at 22-30 degrees (3-5 before). Heavy's 3D reads a good plank 8-10 degrees bent (the picture 2-5), so a
+good plank is drawn a little bent; a neutral bend calibrated with the ground is the next step if it shows. Heavy's depth for forearms on the
+floor wobbles (one fist drawn lowest, the elbows 6-19 cm up, changing every frame), and set on its lowest joint the body bounced at
+the shoulders (17 Dec 26.30). So the forearms are laid on the floor, and the body's height comes from its contacts (the floor under
+both front contacts, averaged with the one under the lower foot or knee), following over a few frames (`CONTACT_HEIGHT_FOLLOW`).
+Replayed: the shoulders' jump per frame a median 0.6 cm (1.4 before), the elbows 5-10 cm off the floor (12-16), the toes on it.
 
 On that log at 15, 35 and 60 s the toes' mesh ends within 1.7 cm of the ground, the forearms within 1.4 cm, the fists within 2 cm.
 
@@ -222,7 +281,9 @@ to the right (`mirror_missing_toe_weights`) and adds the missing bones from the 
 
 Both feet go down: when one posed toe stands more than 1 cm (`TOE_LEVEL_TOLERANCE`) above the other, which happens when one
 foot is barely seen (6 cm on the 6 Dec log), that leg swings about its hip until its toe is as low, and the character is posed
-again.
+again. Not when it is more than 0.25 m up (`LIFTED_FOOT`): that is a leg raised on purpose, which this hid until the plank's grade
+dropped (issue #26). In the 7 and 8 Dec runs, levelled by gravity, the feet of a good hold read at most 0.19 m apart and every
+leg lift passed 0.28 m within 0.2 s.
 
 ### The ground
 
@@ -252,7 +313,10 @@ and no feet (6 Dec, 3d.12: the ankles were past the picture's edge all plank lon
 to drift, the camera drawn with backs off along its aim, and slides, until the whole skeleton as drawn is in view with 22% of the
 view clear all round and its middle in the view's middle (`CharacterFrame.framing`, `dollied`; `FramingPull` smooths it over
 0.8 s and keeps the lens above the floor). It keeps the phone's field of view, so the ground still recedes as it did; it never
-moves in, and backs off at most 4 m (a frame getting up never fitted at all). It is worked out after the drift, which had swung
+moves in, and backs off at most 4 m (a frame getting up never fitted at all). The slide is worked out again for each distance
+tried: the view is the picture's region on screen, so its middle needn't be where the camera points, and backing off draws
+everything towards the camera's axis. Worked out once, close in, it left the body past the margin from far off, the search found
+no distance that fitted and backed off the full 4 m at every leg lift (9 Dec log; now 0.9-1.3 m all plank). It is worked out after the drift, which had swung
 the feet out of view. The fitted camera, which the zone and dots are carried through, doesn't move; they follow the skeleton
 through the camera drawn with. On the 6 Dec log (the phone 0.9 m from the hips) a whole plank needed 0.5 to 0.8 m in the picture's
 own frame. `RigPoseExport` takes `PULL=1` and `ORBIT=<yaw>,<pitch>` (degrees) to render it.
@@ -263,7 +327,7 @@ camera drawn with (`drawCameraCorners`). Before the drift and pull-back they sit
 how far the view has moved from the phone's. A development aid, like the `y p r` readout (ROADMAP decision 5).
 
 **Debug screenshots.** A debug build saves a screenshot of the whole screen, 3D view included (PixelCopy), at 1, 10, 30 and 60 s into
-each plank (`DEBUG_SHOT_SECONDS`), into Pictures/Aura Farm debug: taking one by hand meant reaching over the phone, which the
+each plank (`DEBUG_SHOT_SECONDS`) and the moments a plank is warned (`plank-warn-<s>s`) and pauses (`plank-pause-<s>s`), with the camera's own frame at the same moment (`DebugCamera`), zipped with the pose log into Downloads/Aura Farm when the plank or pose session ends (not Pictures, to keep them out of the gallery; the camera frames are photos of the player and stay on the phone): taking one by hand meant reaching over the phone, which the
 detector saw. Not on iOS yet.
 
 **Holding it steady.** Refitted every frame on the detector's points, the perspective camera shook the whole world, and the world,

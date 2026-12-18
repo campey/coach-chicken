@@ -39,4 +39,6 @@ expect fun CharacterPlayer(
      * joints are drawn (the scene's space), to lay 2D over it.
      */
     onCamera: (fit: CharacterFrame, camera: CharacterFrame, drawn: Map<HumanJoint, Vec3>) -> Unit = { _, _, _ -> },
+    /** The pose detector ("lite", "heavy", ...): with heavy, the body is drawn as seen on a ground calibrated once (core's CharacterDriver.detector). */
+    detector: String = "lite",
 )

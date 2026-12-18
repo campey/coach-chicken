@@ -21,11 +21,21 @@ Principles, as they have shown up in decisions so far:
 
 ## A session
 
-1. **Home.** The streak number (muted until today's plank is in, then gold), a call to action or an affirmation, and the calendar.
+1. **Home.** Always upright (it isn't laid out for landscape). The streak number (muted until today's plank is in, then gold), a call to action or an affirmation, and the calendar.
 2. **Getting ready.** The screen turns landscape. The camera shows as a viewfinder pinned to the left with a ghost skeleton of the target
    position (about 20% opacity electric blue), a dashed frame and crosshair while no one is found, and green corner marks on the camera
-   frame's edges. Camera-app controls sit in the strip on the right: a red record button to start, flip camera, close, and a mode strip
-   (the exercise). The ghost fades once a plank is seen. Hints speak up when something is wrong (head out of frame, feet out of frame).
+   frame's edges. Camera-app controls sit in the strip on the right: flip camera, close, and a mode strip (the exercise: PLANK, or POSE,
+   tapped to pick). In PLANK there is nothing to press: the record button's white ring with a red spinner inside and "Scanning…" under it, and the
+   plank starts when the camera finds it. The ghost fades once a plank is seen. Hints speak up when something is wrong (head
+   out of frame, feet out of frame). In POSE the red button starts a minute of free posing: the field comes in and the gold
+   skeleton follows whatever you do, with nothing judged, no goal zone and no plank floor; it ends by itself and nothing is saved or
+   counted for the streak. It is for trying moves out. A settings cog, bottom right, opens the
+   session's options full screen (the settings on the left, each stepped with ‹ › arrows; the one in focus explained on the right with
+   all its values; RESET and BACK in the bottom bar) (in release builds too, as the app is in beta), each explained: the pose model (Heavy, Lite; Full in a debug
+   build; models a build can't run shown greyed out with why: "Debug build only", "iOS only"), where it runs (graphics chip or processor), saving each run's pose log when it ends, and debug pictures (screenshots and camera
+   frames, zipped with that log, so only with it on; not on iPhone yet, issue #29). Both are off by default in a release, as they
+   record the player. They are remembered
+   (`options.txt`).
 3. **The plank.** Hold a plank for about a second and the timer starts. The camera zooms away and fades, and you are left as a gold
    skeleton in a field, anchored to the ground and moving with the phone's orientation, in the middle of the screen. Only a red timer
    pill and a stop capsule stay on screen. The chicken clucks quietly throughout, loudly every 10 s, and squawks at 60 s. The timer then
@@ -64,12 +74,48 @@ The camera permission can be refused: the session then works with buttons only. 
 ## What counts as a plank
 
 The code is `core/PlankPose.kt`; all numbers are in `PlankTolerances`, with the evidence in comments. In words, for the side of the
-body the camera sees best:
+body the camera sees best. Bends at the hip are given as a clinician would: 0° is straight, flexion is +, extension −.
 
 | Check | Counts (OK) | Perfect | Why |
 |---|---|---|---|
-| **Hip angle** (shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged) | at least 130° | at least 160° | A real phone recording wobbled around 155° with dips into the 130s. |
-| **Thigh line** (shoulder-hip-**knee**) | at least 150° | at least 150° | The ankle angle hid all fours and knees-down: the shin trails out behind, so the ankle line stays long. A good plank reads 150-180° at the knee in three real runs; knees-down frames read 108-144°. A knee plank where the thigh continues the torso still passes. |
+| **Hip flexion** (the bend at the hip, shoulder-hip-ankle, or to the knee if the ankle is out of frame, else not judged): 0° straight, flexion (hips up, a pike) +, extension (hips down, a sag) − | flexion up to +50°, extension down to −16° | +20° to −15° | Flexion: a real phone recording wobbled around +25° with dips to +50°. Extension: two planks filmed from low by the head let the hips down to the floor and carried on; on the forearms the shoulders are low, so hips on the floor read only −16° to −24°, while the good holds stayed within −15°. A tutorial video's plank reads +15° to +17° (a slight pike) and still counts: the same bend the other way, which an unsigned angle couldn't tell apart. More extension ends the plank as getting up does (issue #26). |
+| **Thigh flexion** (shoulder-hip-**knee**: the thigh against the torso, the hip's own flexion) | within 30° either way | within 30° | The line to the ankle hid all fours and knees-down: the shin trails out behind, so that line stays long. A good plank reads 0-30° in three real runs; knees-down frames read 36-72°; all fours about +90°. A knee plank where the thigh continues the torso passes this check, and counts (see the plank types below). |
+| **Arms propping** (the elbow's bend, shoulder-elbow-wrist in the picture) | at least 57° | at least 57° | Lying flat with the head on the hands (14 Dec, 77-88 s) graded OK: the elbows below the shoulders, the body straight, the hips 0.67-0.75 of the shoulders' height. The folded arms gave it away: 33-54°, where every plank frame of the eight 3D runs read 55 or more (almost all 60 and up). |
+| **Knee clearance** (landscape pictures: the lower knee's height above the lowest elbow, wrist or toe, as a share of the torso's length) | measured, not judged | | Tells a knee plank apart (below). Landscape only: perspective lowers whatever is nearer the camera, and a portrait run filmed from the feet had a plank's knee below its elbows. Judged at 0.09 for a day, it cut a real plank's start and flipped near the limit while kneeling. |
+
+**How sure of the legs.** A knee, ankle or toe inside the picture is used when the detector rates it at least 0.3 (lite), or 0.1
+with heavy (Android's model since 26.26, `PlankTolerances.forDetector`). Heavy rates legs lower for the same accuracy: on 119 camera
+frames its knees and ankles under 0.1 sat a median 0.07 torso lengths from lite's sure ones, those over 0.5 0.06. At 0.3, heavy's
+legs were dropped in 43% of one run with the whole body in the picture, so a knee plank was judged on the torso alone and logged a
+forearm plank (16 Dec 26.24). At 0.1, replayed: that run's knee planks (71-75 s) read as knee planks, knees down with the hips up
+(79.5 s) stopped counting, as the photos show; the four other heavy runs barely changed.
+
+**Plank types.** Forearm, high (arms straight, on the hands) and knee planks are all planks (issue #26), told apart in the picture
+(`plankType`) and written to the pose log's `type` column:
+
+- **High**: the elbow straight, at least 120° (shoulder-elbow-wrist, `HIGH_PLANK_ELBOW_DEG`). The 14 Dec demonstration's forearm
+  plank read 74-86°, its high plank 152-167°.
+- **Knee**: the knees on the floor: the knee clearance under 0.14 (`KNEES_DOWN_CLEARANCE`; kneeling read 0.03-0.13 on both 14 Dec
+  runs, full planks 0.15 and up) and the knee bent, under 150° hip-knee-ankle (`KNEE_BENT_DEG`; kneeling a median 136-141, while a
+  hip drop, whose knees come near the floor too, keeps the legs straight at 150-171). A knee plank's body line runs to the knee, its
+  contact: to the lifted ankle its hips read sagging (45 frames of the demonstration's knee plank were NOT_PLANK that way).
+- Both make **high-knee**; neither, **forearm**.
+- The hip-height check (hips on the floor) is a forearm plank's: a knee plank's hips sit lower against its shoulders by nature (0.56
+  in a good knee plank, 14 Dec), and so do a high plank's, up on straight arms. Good high planks read down to 0.45 over every log
+  (a good one at 0.61 paused, 16 Dec 26.24), and every high-plank drop under that the hip angle already caught, so it applies to
+  forearm planks only.
+- Once the steady type is a knee plank, the knee may open to 160 (not 150) before the plank counts as a full one again: a knee
+  plank with the shins nearly flat sits at about 150 and flickered across the limit, read in turn as kneeling (hips straight) and as
+  a forearm plank sagging 15-19 to the ankle, and warned twice (17 Dec 26.26). Onto the toes the knee opens to 164-172, so that
+  still ends it at once; a hip drop in a full plank never starts kneeling, so it is judged against 150 as before. Replayed: that knee
+  plank's NOT_PLANK frames fell from 37 to 11, and 26.24's flat-shin knee plank stopped warning; no other log changed.
+- The type is held steady for the session (`PlankTypeFilter`: a new type takes over after a second of it). When it changes
+  mid-plank the green zone is found again where the hips now are: the 14 Dec high plank never got gold, its hips 1.3-2.1 zones
+  above a zone locked in the forearm plank before it. The pose log marks it (`PLANK_TYPE high`).
+
+The checks are the same for all of them. Replayed, the demonstration's knee plank no longer warns, and every earlier hip drop is
+still caught. The 3D character rests on its forearms or, in a high plank, on its hands, and in a knee plank on its knees (docs/CHARACTERS.md).
+| **Hip height** (in 3D: the hips' height above the floor as a share of the shoulders', the body levelled by the phone's gravity) | at least 0.62 | at least 0.62 | Only judged once the hold has started (that is when the phone's gravity is read) and when the detector gives 3D points. Replaying the two planks with the hips let down: hips on the floor read 0.50-0.62 in their first drops, good holds 0.67 and up. Later drops in one run read 0.64-0.69, which only the extension limit catches, so this adds to the angle checks rather than replacing them: it catches drops with only 15° of extension, and a sag with the legs out of the picture, which no angle can see (issue #26). With the legs measured it fails a plank only alongside at least 6° of sag at the hip: replayed over every 3D log, the height alone failed 160 frames, real drops at 9-16° of sag and straight bodies the 3D read a little low at -7° to +1° (the 17 Dec cat run, whose photos show good planks). 6° released 39 of those and no frame under 0.55. |
 | **Body slope** (shoulder to lowest point, against the camera) | at most 28° | not used | It is measured against the camera's horizon, so a phone propped at a tilt reads a straight plank as 12-17°. Perfect is about shape, not tilt. |
 | **Forearm propped** (elbow below the shoulder) | at least 0.10 of the torso | at least 0.20 | Tells a plank from lying flat (about 0.0). 0.30 was too strict: a moving sleeve dipped single frames to 0.20-0.29. |
 | **Elbow under the shoulder** (sideways offset) | at most 0.9 | at most 0.45 | |
@@ -84,7 +130,9 @@ the shoulder to the lowest usable leg point (through the hip and on, if the legs
 and freezes when the timer starts. For a perfect grade the judged hip must be inside it.
 
 **The three form dots** on the skeleton are the shoulder, hip and knee of the judged side, joined by a line: green when the thigh
-carries on from the torso, amber as it begins to bend, orange when it is bent as on all fours.
+carries on from the torso, amber as it begins to bend, orange when it is bent as on all fours. Behind each dot a faint disc grows with the detector's doubt about
+that point (7 dp when sure, up to 34 dp at none, `uncertaintyRadiusDp`), so a dot drawn from a guess shows it; the knee is drawn
+down to the detector's own limit (0.1 with heavy), as the grading uses it.
 
 **Things deliberately not done:** counting a plank by a minimum body slope for *perfect*; trusting the ankle alone for the leg
 line; making the checks strict about a person's clothing.
@@ -98,10 +146,10 @@ and how many sparkles spawn. Only perfect form feeds them.
 ## The card
 
 After a plank, and from the calendar, a card shows: the plank's duration; a replay of the skeleton you made (with the scene it
-happened in) with a timeline you can scrub; the form at each moment (perfect, good, or not a plank); and a hip-angle graph
-(150-200° range) with its average, range, how much was perfect and the best streak. The replay is smoothed so it does not flicker, and it stops
+happened in) with a timeline you can scrub; the form at each moment (perfect, good, or not a plank); and a hip flexion graph
+(−30° to +30°, flexion up, extension down, with the perfect and OK bands) with its average, range, how much was perfect and the best streak. The replay is smoothed so it does not flicker, and it stops
 at the last frame of *perfect* form before you left it. The data is `core/PlankCard.kt` (`CardTrack`): a Gaussian smoothing of
-the hip angle, grade, aura and joints, a streak filter, and the stop rule. Several planks in a day can be swiped between.
+the hip's flexion, grade, aura and joints, a streak filter, and the stop rule. Several planks in a day can be swiped between.
 
 ## The streak and calendar
 

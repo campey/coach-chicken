@@ -43,7 +43,7 @@ reminders twice. See [docs/RELEASING.md](docs/RELEASING.md#the-package-name-chan
 - **Gold and aura.** Perfect form turns the skeleton gold and builds a glow and sparkles that grow the longer you hold it.
 - **The chicken coaches**: a quiet cluck throughout, a loud one every 10 s, a squawk at 60 s, and a building *bwaaak* if your
   form slips for more than a second (you get 3 s to recover; before the minute is up, the plank then waits another 5 s for you, in case a cat walks past the camera).
-- **A card for every plank**: a replay you can scrub, the form at each moment and a hip-angle graph, shown after the plank
+- **A card for every plank**: a replay you can scrub, the form at each moment and a hip flexion graph, shown after the plank
   and from the calendar. You can share it as a picture.
 - **A streak and a calendar** of golden eggs, with a word from the chicken on day one, at milestones, and to start again
   after a missed day, daily reminders (6:00, 13:00, and a 21:00 streak saver), and backup and restore
@@ -104,7 +104,7 @@ adding one is on the [roadmap](docs/ROADMAP.md).
 
 The rubber chicken is inspired by the one with a pulley in the middle from *The Secret of Monkey Island*. The sounds are
 synthesised placeholders (`tools/generate_sounds.py`). Pose detection is Google's
-[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (the lite model is bundled in the app).
+[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (the heavy model on the GPU on Android, the lite one on iPhone and as Android's fallback).
 The player is the [Free Stylized Dark Fantasy Skeleton](https://hotstrikestudio.itch.io/free-stylized-skeleton/) by Hotstrike
 Studio, and the farm is built from Quaternius's [Low Poly Farm Buildings](https://quaternius.itch.io/lowpoly-farm-buildings) and
 [Ultimate Nature Pack](https://quaternius.com/packs/ultimatenature.html) (CC0), drawn with Google's

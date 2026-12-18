@@ -6,12 +6,13 @@ app**; see [Compatibility](#compatibility).
 
 ## On the phone
 
-The app stores two things in its private storage (`filesDir`):
+The app stores three things in its private storage (`filesDir`):
 
 | | |
 |---|---|
 | `sessions.csv` | One row per plank, finished or not. This is what the calendar and the streak are built from. |
 | `planks/<start time in epoch ms>.txt` | The replay of one plank (see below). Written when a plank ends. |
+| `options.txt` | The session's options as last left (the cog on the session's start screen): lines of `name=value`, `model=heavy\|lite\|full`, `delegate=gpu\|cpu`, `save_log=true\|false`, `debug_pictures=true\|false` (`core/SessionOptions.kt`). A missing file or line, or one it can't read, leaves that option at the platform's default; a model or place the build can't run goes back to the first it offers. Not in the backup: it belongs to the phone. |
 
 The pose log (below) is **not** stored: it lives in memory, is cleared when a camera session opens, and is gone if the app dies.
 Saving it writes `aura-farm-pose-log-<version>-<time>.txt` to the phone's **Downloads/Aura Farm** (iPhone: the app's Documents).
@@ -33,9 +34,14 @@ The data behind the card's replay. One header line, then one row per sample (abo
 to the end).
 
 ```
-#plank v1 startedAt=2026-11-19T19:54:44.762727Z aspect=1.3333 mirror=true goalMs=60000 durationMs=62301 completed=true scene=farm target=0.7581;0.5110;-0.1801;0.5691;0.14;R
--5448,1,0.00,,0.403,0.010,0.737,0.250,...        <- t_ms, grade, aura, hip angle, then 19 joints x (x, y)
+#plank v2 startedAt=2026-11-19T19:54:44.762727Z aspect=1.3333 mirror=true goalMs=60000 durationMs=62301 completed=true scene=farm target=0.7581;0.5110;-0.1801;0.5691;0.14;R
+-5448,1,0.00,,0.403,0.010,0.737,0.250,...        <- t_ms, grade, aura, hip flexion, then 19 joints x (x, y)
 ```
+
+The header's `v2` is the format's version. **v1** (every recording up to 0.8.0) is the same except for the `hip` column, which held
+the angle at the hip (180 = straight, no direction). v1 files still load: the angle becomes flexion, its size 180 minus the angle
+and its direction (flexion or extension) measured again from the row's joints; a row without joints counts as extension. A file
+with a version newer than the app knows is not read (rather than misread).
 
 Header keys:
 
@@ -55,7 +61,7 @@ Row columns:
 | `t_ms` | Milliseconds relative to the plank start (negative = lead-in). |
 | `grade` | 0 `NO_BODY`, 1 `NOT_PLANK`, 2 `OK`, 3 `PERFECT`. |
 | `aura` | The glow, 0..1. |
-| `hip` | The hip angle in degrees (empty if it could not be measured, or if the legs were out of frame). |
+| `hip` | The hip's flexion in degrees from straight: 0 straight, + flexion (hips up), − extension (hips down). Empty if it could not be measured, or if the legs were out of frame. In **v1** files it is the angle at the hip instead (180 = straight, unsigned); see below. |
 | 38 values | x, y for each of the 19 logged joints, in this order: nose, left and right shoulder, elbow, wrist, hip, knee, ankle, then left and right eye, ear and mouth corner. Empty where a joint was not found. |
 
 Frames with no body store no joints (whatever the model guessed was noise).
@@ -81,15 +87,17 @@ for compression: ordinary deflated entries that any zip tool opens. It reads eve
 
 ## The pose log
 
-The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm and puts it on the
-clipboard too. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
+The **Save log** button (**Save pose log** in the home menu) saves this as a text file in Downloads/Aura Farm (it no longer goes
+on the clipboard too). With Save pose log on (the session's options) it is also saved by itself when a plank or pose session ends, as the `.txt`, or
+with debug pictures on too (Android), zipped with that
+session's debug pictures (the screen and the camera's frame at each debug shot): `aura-farm-pose-log-<version>-<time>.zip`. Attach the file to a Claude Code chat rather than pasting the text: it is a few hundred kilobytes, and a file can be
 searched in part. (It was a share sheet first, but that only reaches the Claude app's chat, not Claude Code.) It is how the form checks are tuned from real planks, and how most bugs on
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
-# Aura Farm pose log. Rows: t_ms,phase,grade,plank_s,aura,tgt_off,aspect,side,lower,body_deg,hip_deg,knee_deg,...
-# camera=front on=true app=0.6.0 (t_ms is the on-screen t= clock)
-11720,READY,PERFECT,0.17,0.02,0.35,1.333,R,A,0.3,170.7,161.0,0.49,0.08,0.74,0.909,0.584,...
+# Aura Farm pose log v3. Rows: t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
+# camera=front on=true detector=lite delegate=cpu app=0.8.1 (t_ms is the on-screen t= clock)
+11720,READY,PERFECT,forearm,0.17,0.02,0.35,1.333,0.209,0.452,0.909,0.584,...
 # 13469 PLANK_START
 # 13587 VIEW rot=1 up_dev=0.96,0.00,0.29 screen_up=-0.00,0.96,0.29 yaw=0 pitch=0(abs -17) roll=0
 ```
@@ -102,23 +110,35 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 
 | Column | Meaning |
 |---|---|
-| `t_ms`, `phase` | Milliseconds since the camera opened (the on-screen `t=` clock shows the same number, so a screen recording lines up), and `READY` or `PLANKING`. |
+| `t_ms`, `phase` | Milliseconds since the camera opened (the on-screen `t=` clock shows the same number, so a screen recording lines up), and `READY`, `PLANKING`, or `POSING` (a minute in the Pose mode). |
 | `grade` | `NO_BODY`, `NOT_PLANK`, `OK` or `PERFECT`. |
+| `type` | The plank's type when the frame is one (`OK` or `PERFECT`): `forearm`, `high`, `knee` or `high-knee` (DESIGN.md, plank types); empty otherwise. Added after 0.8.0-26.17. |
 | `plank_s` | The tracker's filtered plank signal, 0..1. The plank starts above 0.7 and a lapse begins below 0.45. |
 | `aura`, `tgt_off` | The glow; and the hip's distance from the green zone (1 = the zone's edge). |
-| `aspect`, `side`, `lower` | Picture aspect; the side judged (`L`/`R`); the lowest leg point used: `A` ankle, `K` knee, `H` hip only (legs out of frame). |
-| `body_deg` | Angle of the shoulder-to-lowest-point line above horizontal (measured against the camera, so it moves with the phone's tilt). |
-| `hip_deg` | Angle at the hip between shoulder and the lowest point: 180 is straight. |
-| `knee_deg` | Angle at the hip between shoulder and **knee**: 180 means the thigh continues the torso. Separates a plank from all fours. Empty when no knee is seen. |
-| `elbow_drop`, `elbow_off` | How far the elbow is below, and sideways of, the shoulder, as a fraction of the torso. |
-| `min_vis` | The lowest MediaPipe visibility among the joints used. |
-| `min_pres` | The lowest MediaPipe *presence* among the same joints (added after 0.6.3, as evidence: it is not used to judge anything yet). |
+| `aspect` | The picture's aspect ratio (width / height). |
 | `nose_x … rmou_y` | x, y for the 19 joints (same order as in a recording). |
 | `lfoot_x … rfoot_y` | x, y for the toes (MediaPipe's foot index points). Added with the 3D character (issue #14); absent from older logs. |
+| `lsho_wx … rmou_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes; then of the rest of the face (`nose`, `leye`, `reye`, `lmou`, `rmou`), which turns its head. Empty when the detector gave none. Added with issue #14; the face's added after 0.8.0-26.7, absent from older logs. |
 | `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
-| `lsho_wx … rfoot_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes. Empty when the detector gave none. Added with issue #14; absent from older logs. |
+| `nose_p … rfoot_p` | Each joint's MediaPipe *presence* (0..1), in the same order: evidence for telling "something is in the way" from "you got up", not used to judge anything yet. Added in v2. |
+| `det_ms` | How long the pose detector took on that frame, milliseconds (Android: MediaPipe's call alone, not the camera or the drawing), to compare models' cost on the phone. Empty where the platform doesn't time it (iOS for now). Added in v3, last in the row. |
 
-Event lines start with `#` and a time: `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
+A row is **raw input and what the app decided**, nothing worked out from the joints: the measures the form checks use (hip flexion,
+thigh flexion, the hip's height in 3D and the rest, see [DESIGN.md](DESIGN.md#what-counts-as-a-plank)) are worked out again by
+whatever replays the log, under the rules it is testing. Logged ones went stale whenever a rule changed.
+
+**Versions.** The first line names the format: `# Aura Farm pose log v3. Rows: …`. v3 adds `det_ms` at the end of the row, and
+the meta line names the detector's model (`detector=lite|full|heavy`) and where it runs (`delegate=cpu|gpu`, from 26.24); v2 is
+the same without them. A log whose first line has no number is v1
+(0.8.0 and before): after `aspect` it also had the derived columns `side`, `lower`, `body_deg`, `hip_deg` (later `hip_flex`),
+`knee_deg` (later `thigh_flex`), `elbow_drop`, `elbow_off`, `min_vis` and `min_pres`, and no `_p` columns. Readers look columns up
+by name, so both versions replay.
+
+Event lines start with `#` and a time: `MODE plank|pose` (the mode picked), `DETECTOR lite|full|heavy` (a debug build's model
+picked before the start), `DELEGATE cpu|gpu` (where it runs, likewise), `DETECTOR_LOADED <model> <cpu|gpu> ms=…` (the model
+loaded there, and how long it took; before 26.24 without the delegate), `DETECTOR_FAILED <model> <cpu|gpu> <error>` (it couldn't:
+lite on the CPU is loaded instead; with neither, no frame is analysed), `DETECTOR_FAILING <error>: falling back to lite on the cpu` (it
+loaded but failed 5 frames in a row), `PLANK_TYPE forearm|high|knee|high-knee` (the plank's steady type changed), `POSE_START`, `POSE_END elapsedMs=…`, `TRACKER_STARTED`, `PLANK_START`, `TRACKER_WARNING`, `TRACKER_RECOVERED`, `TRACKER_PAUSED` and
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's

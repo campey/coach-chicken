@@ -85,6 +85,8 @@ jobs:
           ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
           path: aura-farm-assets
           sparse-checkout: built
+      - name: Get the heavy pose model (downloaded and checksummed by the Android build; ios/project.yml bundles it)
+        run: gradle -p android :app:downloadPoseModels
       - name: Generate the Xcode project
         run: brew install xcodegen && cd ios && xcodegen generate && pod install
       - name: Build the app and its UI tests for the simulator

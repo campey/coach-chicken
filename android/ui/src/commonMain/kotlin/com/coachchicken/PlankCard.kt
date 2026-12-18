@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coachchicken.core.CardTrack
+import com.coachchicken.core.PlankTolerances
 import com.coachchicken.core.Landmark
 import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PoseLog
@@ -99,7 +100,7 @@ private fun gradeColor(score: Double): Color =
 
 /**
  * The summary card of one plank: a replay timeline with a stopwatch, the skeleton's form with the goal zone, and the
- * hip angle. Without a saved recording (older planks) it shows just the header and the length.
+ * hip's flexion. Without a saved recording (older planks) it shows just the header and the length.
  */
 @Composable
 fun PlankCardView(data: CardData, modifier: Modifier = Modifier, active: Boolean = true) {
@@ -240,13 +241,13 @@ private fun ColumnScope.ReplayTiles(track: CardTrack, data: CardData, whenText: 
     Tile {
         val shown = track.hip.getOrNull(i).takeIf { it != null && !it.isNaN() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Hip angle", fontWeight = FontWeight.ExtraBold)
-            Text(shown?.let { "${it.roundToInt()}°" } ?: "–", fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Hip flexion", fontWeight = FontWeight.ExtraBold)
+            Text(shown?.let { signedDeg(it.toFloat()) } ?: "–", fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val s = track.stats
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatChip("avg", s.avgHipDeg?.let { "${it.roundToInt()}°" } ?: "–", Modifier.weight(1f))
-            StatChip("range", if (s.minHipDeg != null) "${s.minHipDeg!!.roundToInt()}–${s.maxHipDeg!!.roundToInt()}°" else "–", Modifier.weight(1f))
+            StatChip("avg hip", s.avgFlexionDeg?.let { signedDeg(it) } ?: "–", Modifier.weight(1f))
+            StatChip("range", if (s.minFlexionDeg != null) "${signedDeg(s.minFlexionDeg!!).removeSuffix("°")}…${signedDeg(s.maxFlexionDeg!!)}" else "–", Modifier.weight(1f))
             StatChip("perfect", "${(s.perfectFraction * 100).roundToInt()}%", Modifier.weight(1f))
             StatChip("best streak", fmt(s.bestStreakMs / 1000.0), Modifier.weight(1f))
         }
@@ -469,6 +470,16 @@ private fun FormCanvas(track: CardTrack, pos: Double, gs: Double, aura: Double, 
     }
 }
 
+/** Degrees from straight with their sign, as the card shows a bend: "+5°" flexion, "−12°" extension, "0°" straight. */
+internal fun signedDeg(v: Float): String {
+    val r = v.roundToInt()
+    return if (r > 0) "+$r°" else if (r < 0) "−${-r}°" else "0°"
+}
+
+/**
+ * The hip's flexion through the plank, degrees from straight: flexion (hips up) above the 0 line, extension (hips sagging) below.
+ * The gold band is what a perfect plank allows, the yellow what still counts ([PlankTolerances]).
+ */
 @Composable
 private fun HipChart(track: CardTrack, pos: Double, onScrub: (Double) -> Unit) {
     val tm = rememberTextMeasurer()
@@ -478,14 +489,17 @@ private fun HipChart(track: CardTrack, pos: Double, onScrub: (Double) -> Unit) {
     val padL = with(density) { Gutter.toPx() }; val padR = with(density) { ChartRight.toPx() }
     Canvas(Modifier.fillMaxWidth().height(140.dp).scrubbable(track, padL, padR, onScrub)) {
         val top = 8.dp.toPx(); val bottom = size.height - 20.dp.toPx()
-        val lo = 150f; val hi = 200f
+        val lo = -30f; val hi = 30f
         fun xOf(t: Double) = padL + (size.width - padL - padR) * frac(track, t)
         fun yOf(v: Double) = top + (bottom - top) * (1 - (v.toFloat().coerceIn(lo, hi) - lo) / (hi - lo))
-        drawRect(CGold.copy(alpha = 0.2f), Offset(padL, yOf(200.0)), Size(size.width - padL - padR, yOf(160.0) - yOf(200.0)))
-        drawRect(CYellow.copy(alpha = 0.16f), Offset(padL, yOf(160.0)), Size(size.width - padL - padR, yOf(150.0) - yOf(160.0)))
-        listOf(150, 160, 180, 200).forEach {
-            drawLine(muted.copy(alpha = 0.25f), Offset(padL, yOf(it.toDouble())), Offset(size.width - padR, yOf(it.toDouble())), 1f)
-            val m = tm.measure("$it°", TextStyle(fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, color = muted))
+        val tol = PlankTolerances()
+        val w = size.width - padL - padR
+        fun band(color: Color, a: Double, b: Double) = drawRect(color, Offset(padL, yOf(b)), Size(w, yOf(a) - yOf(b)))
+        band(CYellow.copy(alpha = 0.16f), -tol.okExtensionDeg, tol.okFlexionDeg)
+        band(CGold.copy(alpha = 0.2f), -tol.perfectExtensionDeg, tol.perfectFlexionDeg)
+        listOf(-30, -15, 0, 15, 30).forEach {
+            drawLine(muted.copy(alpha = if (it == 0) 0.5f else 0.25f), Offset(padL, yOf(it.toDouble())), Offset(size.width - padR, yOf(it.toDouble())), 1f)
+            val m = tm.measure(signedDeg(it.toFloat()), TextStyle(fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, color = muted))
             drawText(m, topLeft = Offset(padL - 6.dp.toPx() - m.size.width, yOf(it.toDouble()) - m.size.height / 2f))
         }
         var s = ceil(track.startS / 10).toInt() * 10

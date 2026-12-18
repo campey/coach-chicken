@@ -22,11 +22,27 @@ expect fun PlatformBackHandler(onBack: () -> Unit)
 expect fun KeepScreenOn(on: Boolean)
 
 /**
- * In a debug build, saves a screenshot of the whole screen (3D view included) to the phone's pictures, named with [label]; does
- * nothing in a release build or where it isn't built yet (iOS). For the plank's debug shots (core's DEBUG_SHOT_SECONDS).
+ * In a debug build, a function that saves a screenshot of the whole screen (3D view included), and the camera's own frame of the
+ * moment, beside the pose logs, named with [label]; null in a release build or where it isn't built yet (iOS). For the session's
+ * debug shots (core's DEBUG_SHOT_SECONDS), which the session's start screen turns on and off.
  */
 @Composable
-expect fun rememberDebugScreenshot(): (label: String) -> Unit
+expect fun rememberDebugScreenshot(): ((label: String) -> Unit)?
+
+/**
+ * In a debug build, a function that keeps the camera's next frame (no screenshot) in the session's debug bundle, named [label]:
+ * frames every couple of seconds to run other pose detectors on afterwards. Null in a release build, or where there is none.
+ */
+@Composable
+expect fun rememberDebugCameraFrame(): ((label: String) -> Unit)?
+
+/**
+ * In a debug build, a function that saves the pose log ([log]) and every debug picture taken since the last call (the screen and
+ * the camera's frame at each debug shot) as one zip named [name] beside the pose logs, and returns where it went (null if it
+ * couldn't); null in a release build or where the pictures aren't taken (iOS).
+ */
+@Composable
+expect fun rememberDebugBundleSaver(): (suspend (name: String, log: String) -> String?)?
 
 /** A function that opens the share sheet with a picture of the card and a line of text. */
 @Composable

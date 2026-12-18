@@ -19,4 +19,10 @@ class AndroidCoachPlatform(private val app: Application) : CoachPlatform {
     override fun elapsedRealtimeMs(): Long = SystemClock.elapsedRealtime()
     override val appVersion: String = BuildConfig.VERSION_NAME
     override fun clearShownReminders() = Reminders.clearShown(app)
+    // heavy on the GPU (16 Dec, 26.24): 35-37 ms a frame, and the steadiest joints and truest 3D of the three (26.23); lite is the
+    // fallback where the GPU can't run it ([PoseAnalyzer])
+    override val defaultPoseModel = "heavy"
+    override val defaultPoseDelegate = "gpu"
+    override val defaultDebugCapture = BuildConfig.DEBUG
+    override val defaultSaveLog = BuildConfig.DEBUG
 }
