@@ -67,6 +67,8 @@ interface CoachPlatform {
     val defaultPoseDelegate: String get() = "cpu"
     /** Whether the debug pictures ([UiState.debugCapture]) start on: in a debug build; off in a release (they're photos of the player). */
     val defaultDebugCapture: Boolean get() = false
+    /** Whether each run's pose log is saved when it ends ([UiState.saveLog]): in a debug build; off in a release. */
+    val defaultSaveLog: Boolean get() = false
 }
 
 /** The chicken's sounds. See docs/DESIGN.md (the session). */
@@ -108,12 +110,12 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     private val saved = SessionOptions.decode(runCatching { platform.files.read(OPTIONS_FILE) }.getOrNull())
     private val _state = MutableStateFlow(UiState(goalMs = timeline.durationMs, calendar = loadCalendar(), streak = loadStreak(),
         poseModel = saved.model ?: platform.defaultPoseModel, poseDelegate = saved.delegate ?: platform.defaultPoseDelegate,
-        debugCapture = saved.debugPictures ?: platform.defaultDebugCapture))
+        debugCapture = saved.debugPictures ?: platform.defaultDebugCapture, saveLog = saved.saveLog ?: platform.defaultSaveLog))
 
     /** Remembers the session's options for the next launch. */
     private fun saveOptions() {
         val s = _state.value
-        runCatching { platform.files.write(OPTIONS_FILE, SessionOptions(s.poseModel, s.poseDelegate, s.debugCapture).encode()) }
+        runCatching { platform.files.write(OPTIONS_FILE, SessionOptions(s.poseModel, s.poseDelegate, s.debugCapture, s.saveLog).encode()) }
     }
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -179,6 +181,12 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
     }
 
     /** A debug build's automatic screenshots and camera frames, on or off (the button on the session's start screen). */
+    /** Whether each run's pose log is saved when it ends (the session's options); off, the debug pictures are off too. */
+    fun setSaveLog(on: Boolean) {
+        _state.update { it.copy(saveLog = on) }
+        saveOptions()
+    }
+
     fun toggleDebugCapture() {
         _state.update { it.copy(debugCapture = !it.debugCapture) }
         saveOptions()
@@ -206,7 +214,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
         if (s.poseModel != platform.defaultPoseModel) poseLog.addEvent(cameraMs(), "DETECTOR ${platform.defaultPoseModel}")
         if (s.poseDelegate != platform.defaultPoseDelegate) poseLog.addEvent(cameraMs(), "DELEGATE ${platform.defaultPoseDelegate}")
         tracker.reset()
-        _state.update { it.copy(poseModel = platform.defaultPoseModel, poseDelegate = platform.defaultPoseDelegate, debugCapture = platform.defaultDebugCapture, pose = null) }
+        _state.update { it.copy(poseModel = platform.defaultPoseModel, poseDelegate = platform.defaultPoseDelegate, debugCapture = platform.defaultDebugCapture, saveLog = platform.defaultSaveLog, pose = null) }
         saveOptions()
     }
 

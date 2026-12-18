@@ -24,4 +24,5 @@ class AndroidCoachPlatform(private val app: Application) : CoachPlatform {
     override val defaultPoseModel = "heavy"
     override val defaultPoseDelegate = "gpu"
     override val defaultDebugCapture = BuildConfig.DEBUG
+    override val defaultSaveLog = BuildConfig.DEBUG
 }

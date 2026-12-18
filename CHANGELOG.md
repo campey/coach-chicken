@@ -10,7 +10,8 @@ What changed in each release, newest first. The full text of each release, as it
 
 ### Added
 - **Options behind a cog** on the session's start screen (release builds too, while the app is in beta), each explained: the
-  pose model, where it runs, debug pictures (off by default in a release) and saving the pose log. They are remembered.
+  pose model, where it runs, saving each run's pose log when it ends, and debug pictures (zipped with that log, so only with it).
+  Both are off by default in a release. They are remembered.
 - **The form dots show how sure the detector is**: a faint disc behind each dot grows as the detector is less sure of that
   point, so a guessed knee shows as a wide halo instead of disappearing.
 - **The pose detector's model can be picked** (Heavy, Lite; Full in a debug build), in the session's options, to compare them on

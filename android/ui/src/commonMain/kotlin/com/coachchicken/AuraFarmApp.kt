@@ -78,15 +78,22 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log")
                 }
             }) else null
-            // a debug build (DBG on) saves the pose log and the session's debug pictures together, as one zip, when a plank or a
-            // pose session ends: nothing to remember to save, and one file to attach
+            // with Save pose log on (the session's options), each run's log is saved when it ends, in one zip with its debug pictures
+            // if they're on: nothing to remember to save, and one file to attach
             val saveBundle = rememberDebugBundleSaver()
             val wasActive = androidx.compose.runtime.remember { booleanArrayOf(false) }
             LaunchedEffect(state.phase) {
                 val active = state.phase == Phase.PLANKING
-                if (wasActive[0] && !active && state.debugCapture && saveBundle != null) {
-                    val at = saveBundle(coach.poseLogFileName(Clock.System.now().toString()).removeSuffix(".txt"), coach.poseLogText())
-                    host.showMessage(if (at != null) "Debug log and pictures saved to $at" else "Couldn't save the debug log and pictures")
+                // a run just ended: with Save pose log on, its log is saved, in one zip with its pictures if they were taken
+                if (wasActive[0] && !active && state.saveLog) {
+                    val name = coach.poseLogFileName(Clock.System.now().toString())
+                    if (state.debugPictures && saveBundle != null) {
+                        val at = saveBundle(name.removeSuffix(".txt"), coach.poseLogText())
+                        host.showMessage(if (at != null) "Pose log and pictures saved to $at" else "Couldn't save the pose log and pictures")
+                    } else {
+                        val at = saveText(name, coach.poseLogText())
+                        host.showMessage(if (at != null) "Pose log saved to $at" else "Couldn't save the pose log")
+                    }
                 }
                 wasActive[0] = active
             }
@@ -143,6 +150,7 @@ fun AuraFarmApp(coach: CoachController, host: AppHost) {
                     onSelectPoseModel = coach::selectPoseModel,
                     poseModelNote = host::poseModelNote,
                     onResetOptions = coach::resetOptions,
+                    onSetSaveLog = coach::setSaveLog,
                     poseDelegates = host.poseDelegates,
                     onSelectPoseDelegate = coach::selectPoseDelegate,
                     camera = host.camera,

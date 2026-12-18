@@ -96,6 +96,8 @@ fun SessionScreen(
     poseModelNote: (String) -> String? = { null },
     /** Puts every option back to the platform's default (RESET in the options). */
     onResetOptions: () -> Unit = {},
+    /** Whether each run's pose log is saved when it ends (the options). */
+    onSetSaveLog: (Boolean) -> Unit = {},
     /** Where the detector may run (more than one only in a debug build), and picking one. */
     poseDelegates: List<String> = listOf("cpu"),
     onSelectPoseDelegate: (String) -> Unit = {},
@@ -125,7 +127,7 @@ fun SessionScreen(
     val shotsUpTo = remember { longArrayOf(0L) }
     LaunchedEffect(state.phase, state.elapsedMs) {
         if (state.phase != Phase.PLANKING) { shotsUpTo[0] = 0L; return@LaunchedEffect }
-        if (state.debugCapture) debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot?.invoke("${state.exercise}-${it}s") }
+        if (state.debugPictures) debugShotsDue(shotsUpTo[0], state.elapsedMs).forEach { debugShot?.invoke("${state.exercise}-${it}s") }
         shotsUpTo[0] = state.elapsedMs
     }
     // ...and, with them on, the camera's frame every [DEBUG_FRAME_EVERY_MS], named by the pose log's clock, to test detectors on
@@ -133,7 +135,7 @@ fun SessionScreen(
     val framesUpTo = remember { longArrayOf(0L) }
     LaunchedEffect(state.phase, state.elapsedMs) {
         if (state.phase != Phase.PLANKING) { framesUpTo[0] = 0L; return@LaunchedEffect }
-        if (state.debugCapture && debugFramesDue(framesUpTo[0], state.elapsedMs) > 0) state.pose?.let {
+        if (state.debugPictures && debugFramesDue(framesUpTo[0], state.elapsedMs) > 0) state.pose?.let {
             debugFrame?.invoke("${state.exercise}-t${formatFixed(it.logMs / 1000.0, 1)}s")
         }
         framesUpTo[0] = state.elapsedMs
@@ -142,11 +144,11 @@ fun SessionScreen(
     // (lost for the grace), to see what the grading saw
     val warned = state.phase == Phase.PLANKING && state.pose?.endsInMs != null
     LaunchedEffect(warned) {
-        if (warned && state.debugCapture) debugShot?.invoke("${state.exercise}-warn-${state.elapsedMs / 1000}s")
+        if (warned && state.debugPictures) debugShot?.invoke("${state.exercise}-warn-${state.elapsedMs / 1000}s")
     }
     val paused = state.phase == Phase.PLANKING && state.pose?.resumeInMs != null
     LaunchedEffect(paused) {
-        if (paused && state.debugCapture) debugShot?.invoke("${state.exercise}-pause-${state.elapsedMs / 1000}s")
+        if (paused && state.debugPictures) debugShot?.invoke("${state.exercise}-pause-${state.elapsedMs / 1000}s")
     }
     val exercise = Exercises.byId(state.exercise)
     val modes = Exercises.all
@@ -184,7 +186,7 @@ fun SessionScreen(
             if (state.poseModel !in poseModels) onSelectPoseModel(poseModels.first())
             if (state.poseDelegate !in poseDelegates) onSelectPoseDelegate(poseDelegates.first())
         }
-        val hasOptions = poseModels.size > 1 || poseDelegates.size > 1 || debugShot != null || onCopyLog != null
+        val hasOptions = true // there is always the pose log to save
         val primaryLabel = if (state.phase == Phase.READY) "Start ${exercise.name.lowercase()}" else if (reached) "Done" else "Stop"
         val primaryClick = if (state.phase == Phase.READY) onStartPlank else onEnd
         val primaryStyle = if (state.phase == Phase.READY || reached) HudStyle.PRIMARY else HudStyle.STOP
@@ -250,7 +252,7 @@ fun SessionScreen(
                 delegates = poseDelegates, delegate = state.poseDelegate, onDelegate = onSelectPoseDelegate,
                 debugCapture = if (debugShot != null) state.debugCapture else null,
                 onDebugCapture = { on -> if (on != state.debugCapture) onToggleDebug() },
-                onSaveLog = onCopyLog,
+                saveLog = state.saveLog, onSaveLog = onSetSaveLog,
             ),
             onReset = onResetOptions,
             onClose = { optionsOpen = false },

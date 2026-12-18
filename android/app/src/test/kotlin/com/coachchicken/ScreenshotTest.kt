@@ -264,20 +264,24 @@ class StartSequenceScreenshotTest {
 
     /**
      * The session's options, full screen: a release build's (Full greyed, "Debug build only"; Vision "iOS only"; debug pictures off)
-     * focused on the pose model, and a debug build's; and the least, the pose log alone.
+     * focused on the pose model, and a debug build's (both saved; Full picked); and the least, one model and the pose log alone.
      */
     @Test fun optionsPanel() {
         fun sections(debug: Boolean) = sessionOptions(
             models = if (debug) listOf("heavy", "full", "lite") else listOf("heavy", "lite"), model = "heavy", onModel = {},
             modelNote = { when (it) { "full" -> "Debug build only"; "vision" -> "iOS only"; else -> null } },
             delegates = listOf("gpu", "cpu"), delegate = "gpu", onDelegate = {},
-            debugCapture = debug, onDebugCapture = {}, onSaveLog = {},
+            debugCapture = debug, onDebugCapture = {}, saveLog = debug, onSaveLog = {},
         )
         for ((name, debug) in listOf("optionsRelease" to false, "optionsDebug" to true)) {
             paparazzi.snapshot(name = name) { OptionsPanel(sections(debug), onReset = {}, onClose = {}) }
         }
+        paparazzi.snapshot(name = "optionsLogOff") {
+            // Save pose log off: Debug pictures greyed out, "Needs Save pose log" (scrolled into view by the narrow list below)
+            OptionsPanel(sessionOptions(listOf("heavy"), "heavy", {}, { null }, listOf("gpu"), "gpu", {}, debugCapture = true, onDebugCapture = {}, saveLog = false, onSaveLog = {}), onReset = {}, onClose = {}, initialFocus = "Debug pictures")
+        }
         paparazzi.snapshot(name = "optionsLogOnly") {
-            OptionsPanel(sessionOptions(listOf("heavy"), "heavy", {}, { null }, listOf("gpu"), "gpu", {}, null, {}, {}), onReset = {}, onClose = {})
+            OptionsPanel(sessionOptions(listOf("heavy"), "heavy", {}, { null }, listOf("gpu"), "gpu", {}, null, {}, saveLog = true, onSaveLog = {}), onReset = {}, onClose = {})
         }
     }
 
