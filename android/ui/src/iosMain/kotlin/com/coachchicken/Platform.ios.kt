@@ -113,23 +113,28 @@ private fun share(picture: ImageBitmap, text: String) {
 }
 
 /**
- * Live phone orientation from CoreMotion, the same rules as Android's rememberWorldView: yaw relative to where the session
- * opened (+-60), pitch relative to how the phone was propped (+-20), roll from where "up" falls on the screen (+-20), eased.
+ * Live phone orientation from CoreMotion, the same rules as Android's rememberWorldView: yaw and pitch from straight ahead,
+ * taken when the plank starts once the readings hold steady ([ViewTurn], issue #31; +-60 and +-20), roll from where "up"
+ * falls on the screen (+-20), eased. Motion runs while [listen], so it has settled before the view needs it.
  * Up and pitch come from gravity (device axes as Android's: x right, y up, z out of the screen). The heading needs the
  * attitude matrix, whose convention is checked against gravity once rather than assumed.
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
+actual fun rememberWorldView(listen: Boolean, enabled: Boolean): State<WorldView> {
     val state = remember { mutableStateOf(WorldView()) }
+    val turn = remember { ViewTurn() }
     DisposableEffect(enabled) {
+        turn.start(enabled)
+        if (enabled) state.value = WorldView()
+        onDispose { }
+    }
+    DisposableEffect(listen) {
         val motion = CMMotionManager()
-        if (!enabled || !motion.deviceMotionAvailable) return@DisposableEffect onDispose { }
-        var heading0: Float? = null
-        var pitch0: Float? = null
+        if (!listen || !motion.deviceMotionAvailable) return@DisposableEffect onDispose { }
         var columnsAreUp: Boolean? = null
-        var smooth = WorldView()
         var lastLog = 0.0
+        var settledLogged: Long? = null
         fun ease(cur: Float, target: Float): Float {
             val d = target - cur
             return if (abs(d) < 0.35f) cur else cur + (d - 0.35f * sign(d)) * 0.08f
@@ -143,14 +148,18 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
             val cols = columnsAreUp ?: (abs(r[2] - ux) + abs(r[5] - uy) + abs(r[8] - uz) < abs(r[6] - ux) + abs(r[7] - uy) + abs(r[8] - uz)).also { columnsAreUp = it }
             // the device's z axis (out of the screen) in the reference frame; the view looks the other way
             val (zx, zy) = if (cols) r[6] to r[7] else r[2] to r[5]
-            val heading = (atan2(-zx, -zy) * 180.0 / PI).toFloat()
-            val h0 = heading0 ?: heading.also { heading0 = it }
-            var yaw = heading - h0
-            while (yaw > 180f) yaw -= 360f
-            while (yaw < -180f) yaw += 360f
+            val heading = atan2(-zx, -zy) * 180.0 / PI
             val pitchAbs = (asin((-uz).coerceIn(-1f, 1f)) * 180.0 / PI).toFloat()
-            val p0 = pitch0 ?: pitchAbs.also { pitch0 = it }
-            val pitch = (pitchAbs - p0).coerceIn(-20f, 20f)
+            val nowMs = (dm.timestamp * 1000).toLong()
+            val turned = turn.reference.update(nowMs, heading, pitchAbs.toDouble())
+            if (!turn.on || turned == null) return@startDeviceMotionUpdatesUsingReferenceFrame
+            turn.reference.settledAtMs?.takeIf { it != settledLogged }?.let {
+                settledLogged = it
+                SessionDebug.sink?.invoke("VIEW_REFERENCE heading=${formatFixed(heading, 0)} pitch=${formatFixed(pitchAbs.toDouble(), 0)}")
+            }
+            val yaw = turned.first.toFloat()
+            val pitch = turned.second.toFloat().coerceIn(-20f, 20f)
+            val smooth = turn.smooth
             // "up" on the screen for the way the interface is turned (iOS landscapeRight = top of the phone to the left = Android ROTATION_90)
             val turned = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.interfaceOrientation
             val quarterTurns = when (turned) {
@@ -162,14 +171,15 @@ actual fun rememberWorldView(enabled: Boolean): State<WorldView> {
             val screenUp = screenUpFromDevice(Vec3(ux.toDouble(), uy.toDouble(), uz.toDouble()), quarterTurns)
             val sx = screenUp.x.toFloat(); val sy = screenUp.y.toFloat()
             val roll = (atan2(sx, sy) * 180.0 / PI).toFloat().coerceIn(-20f, 20f)
-            smooth = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll), screenUp)
-            state.value = state.value.updatedTo(smooth)
+            val eased = WorldView(ease(smooth.yaw, yaw.coerceIn(-60f, 60f)), ease(smooth.pitch, pitch), ease(smooth.roll, roll), screenUp)
+            turn.smooth = eased
+            state.value = state.value.updatedTo(eased)
             if (dm.timestamp - lastLog > 0.5) {
                 lastLog = dm.timestamp
                 SessionDebug.sink?.invoke(
                     "VIEW ios turned=$turned up_dev=${formatFixed(ux.toDouble(), 2)},${formatFixed(uy.toDouble(), 2)},${formatFixed(uz.toDouble(), 2)} " +
-                        "screen_up=${formatFixed(sx.toDouble(), 2)},${formatFixed(sy.toDouble(), 2)},${formatFixed(screenUp.z, 2)} cols=$cols yaw=${formatFixed(smooth.yaw.toDouble(), 0)} " +
-                        "pitch=${formatFixed(smooth.pitch.toDouble(), 0)}(abs ${formatFixed(pitchAbs.toDouble(), 0)}) roll=${formatFixed(smooth.roll.toDouble(), 0)}",
+                        "screen_up=${formatFixed(sx.toDouble(), 2)},${formatFixed(sy.toDouble(), 2)},${formatFixed(screenUp.z, 2)} cols=$cols yaw=${formatFixed(eased.yaw.toDouble(), 0)} " +
+                        "pitch=${formatFixed(eased.pitch.toDouble(), 0)}(abs ${formatFixed(pitchAbs.toDouble(), 0)}) roll=${formatFixed(eased.roll.toDouble(), 0)}",
                 )
             }
         }

@@ -42,6 +42,20 @@ import kotlin.math.sin
  */
 data class WorldView(val yaw: Float = 0f, val pitch: Float = 0f, val roll: Float = 0f, val up: com.coachchicken.core.Vec3? = null)
 
+/**
+ * What a platform's rotation-sensor listener keeps between readings, across recompositions (rememberWorldView): whether the view
+ * turns ([on], the plank), straight ahead ([reference], taken afresh each time it starts; issue #31) and the eased view.
+ */
+class ViewTurn {
+    val reference = com.coachchicken.core.ViewReference()
+    @kotlin.concurrent.Volatile var on = false
+    var smooth = WorldView()
+    fun start(enabled: Boolean) {
+        if (enabled) { reference.reset(); smooth = WorldView() }
+        on = enabled
+    }
+}
+
 /** The new reading, or the old one when nothing visible changed and "up" moved less than about 1.5 degrees (fewer recompositions). */
 fun WorldView.updatedTo(next: WorldView): WorldView {
     val a = up; val b = next.up

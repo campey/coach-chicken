@@ -142,7 +142,7 @@ loaded but failed 5 frames in a row), `PLANK_TYPE forearm|high|knee|high-knee` (
 `TRACKER_RESUMED` (the resume window),
 `TRACKER_ENDED`, `PLANK_END completed=… elapsedMs=…`, `FLIP_CAMERA`, `CAMERA_BOUND display_rot=… front=…` (when the camera attached,
 and with which display rotation), `CAMERA_FOV h=… v=… focal_mm=… sensor_mm=…` (the lens's field of view, degrees, along the sensor's
-long and short sides) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
+long and short sides), `VIEW_REFERENCE heading=… pitch=…` (straight ahead for the 3D view was taken, degrees; from v0.9.2) and `VIEW …` (every half second: the display rotation, gravity in the phone's axes, where "up" is
 on the screen, and the yaw, pitch and roll the scene is using; decimal points always, though older logs used the phone's locale).
 
 ## Compatibility

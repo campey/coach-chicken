@@ -55,6 +55,10 @@ expect fun rememberCardSharer(): suspend (ImageBitmap, String) -> Unit
 @Composable
 expect fun rememberTextFileSaver(): suspend (fileName: String, text: String) -> String?
 
-/** Live phone orientation, steering the field behind the skeleton. See [WorldView]. */
+/**
+ * Live phone orientation, steering the field behind the skeleton. See [WorldView]. The sensor runs while [listen] (the camera is
+ * on), so it has settled before the view needs it; the view turns only while [enabled], from a straight ahead taken afresh each
+ * time it starts ([ViewTurn]).
+ */
 @Composable
-expect fun rememberWorldView(enabled: Boolean): State<WorldView>
+expect fun rememberWorldView(listen: Boolean, enabled: Boolean): State<WorldView>
