@@ -56,6 +56,8 @@ Record what you tested on at the bottom.
 
 Prop the phone on the floor and start a plank. Then, **slowly**:
 
+- [ ] **Before turning anything:** the 3D view faces you side-on, with the skeleton in the middle, and the debug line reads about `y0` (not `y-60` or `y60`; issue #31). The pose log has one `VIEW_REFERENCE` line per plank.
+
 - [ ] **Turn the phone to the right:** the barn and trees should slide **left** (you are looking right). *(This direction has never been confirmed. If it is the wrong way round, flip the yaw sign in `rememberWorldView`.)*
 - [ ] **Tilt the phone up:** the horizon moves **down**. **Tilt it down:** the horizon moves up.
 - [ ] **Roll the phone:** the scene tilts the opposite way, and it never goes upside down.

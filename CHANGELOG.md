@@ -6,6 +6,14 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-22
+
+### Fixed
+- **The 3D view no longer turns to the side for a whole plank on some phones.** On a tester's Android phone it went 60° to one
+  side as the plank started and stayed there, so only the skeleton's limbs showed: the first rotation sensor reading was taken as
+  straight ahead, and it was wrong. Now the sensor starts when the camera opens, straight ahead is taken once its readings hold
+  steady, and the view slowly comes back to centre if it is ever off ([#31](https://github.com/campey/coach-chicken/issues/31)).
+
 ## [0.9.1] - 2026-12-18
 
 ### Fixed

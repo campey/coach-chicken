@@ -154,7 +154,7 @@ fun SessionScreen(
     val modes = Exercises.all
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(onCam) { while (onCam) withFrameNanos { clock.floatValue = it / 1e9f } } // read only while drawing, so no recomposition
-    val worldView = rememberWorldView(enabled = onCam && progress.value > 0.02f)
+    val worldView = rememberWorldView(listen = onCam, enabled = onCam && progress.value > 0.02f)
     DisposableEffect(Unit) {
         onGravity { worldView.value.up }
         onDispose { onGravity { null } }

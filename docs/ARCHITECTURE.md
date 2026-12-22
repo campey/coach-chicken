@@ -103,9 +103,12 @@ camera is gone.
 
 `rememberWorldView` reads the game rotation vector sensor (no compass; the compass-corrected one jumped 32° in its first second
 with the phone lying still, and the view panned the player off the screen), falling back to the rotation vector where a phone has
-no game sensor; the pose log's `VIEW_SENSOR` line says which. **Yaw** (turning) is relative to where the session opened and limited to ±60°;
-**pitch** is relative to how the phone was propped (a propped phone leans back, so absolute pitch would push the horizon off
-screen) and limited to ±20°; **roll** comes from where gravity points on the screen and is limited to ±20°. The mapping from the
+no game sensor; the pose log's `VIEW_SENSOR` line says which. **Yaw** (turning) and **pitch** are relative to straight ahead,
+which core's `ViewReference` takes when the plank starts (issue #31): the sensor runs from when the camera opens, its first 0.5 s
+is ignored, straight ahead is taken once the readings hold within 2° for 0.3 s (or after 2 s regardless; the pose log's
+`VIEW_REFERENCE` line), and it then slowly follows the reading (15 s time constant). A tester's phone took its first, wrong reading
+as straight ahead and showed the whole plank panned 60° to the side. Yaw is limited to ±60°; pitch (relative, as a propped phone
+leans back, so absolute pitch would push the horizon off screen) to ±20°; **roll** comes from where gravity points on the screen and is limited to ±20°. The mapping from the
 sensor's axes to the screen's depends on the display rotation, and the two landscape directions are different, so it is spelled out
 in code (`ROTATION_90` and `ROTATION_270`). It was wrong once and showed the world upside down; the pose log now records the sensor
 values (`VIEW` lines) so this can be checked from a log.
