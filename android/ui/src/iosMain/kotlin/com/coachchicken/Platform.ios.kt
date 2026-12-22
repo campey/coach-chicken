@@ -151,14 +151,14 @@ actual fun rememberWorldView(listen: Boolean, enabled: Boolean): State<WorldView
             val heading = atan2(-zx, -zy) * 180.0 / PI
             val pitchAbs = (asin((-uz).coerceIn(-1f, 1f)) * 180.0 / PI).toFloat()
             val nowMs = (dm.timestamp * 1000).toLong()
-            val turned = turn.reference.update(nowMs, heading, pitchAbs.toDouble())
-            if (!turn.on || turned == null) return@startDeviceMotionUpdatesUsingReferenceFrame
+            val fromAhead = turn.reference.update(nowMs, heading, pitchAbs.toDouble())
+            if (!turn.on || fromAhead == null) return@startDeviceMotionUpdatesUsingReferenceFrame
             turn.reference.settledAtMs?.takeIf { it != settledLogged }?.let {
                 settledLogged = it
                 SessionDebug.sink?.invoke("VIEW_REFERENCE heading=${formatFixed(heading, 0)} pitch=${formatFixed(pitchAbs.toDouble(), 0)}")
             }
-            val yaw = turned.first.toFloat()
-            val pitch = turned.second.toFloat().coerceIn(-20f, 20f)
+            val yaw = fromAhead.first.toFloat()
+            val pitch = fromAhead.second.toFloat().coerceIn(-20f, 20f)
             val smooth = turn.smooth
             // "up" on the screen for the way the interface is turned (iOS landscapeRight = top of the phone to the left = Android ROTATION_90)
             val turned = (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.interfaceOrientation
