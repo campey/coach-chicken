@@ -119,6 +119,16 @@ data class PlankTolerances(
     }
 }
 
+/** The leg points, judged against [PlankTolerances.legMinVisibility] rather than [PlankTolerances.minVisibility]. */
+val LEG_POINTS = setOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+
+/**
+ * Whether the detector was sure enough of point [index] ([landmark]) to draw it: the limits the grading uses, so the live bones,
+ * the card's replay and its hip line show what was judged (a leg against its own limit).
+ */
+fun PlankTolerances.sees(index: Int, landmark: Landmark?): Boolean =
+    landmark != null && landmark.visibility >= (if (index in LEG_POINTS) legMinVisibility else minVisibility)
+
 /**
  * Which plank it is: all are planks (the owner, 14 Dec), told apart in the picture by the arms (straight: on the hands) and the knees
  * (on the floor). [id] is what the pose log writes.

@@ -11,38 +11,53 @@ class PlankCardTest {
     private fun rec(frames: List<RecFrame>, durationMs: Long = 20_000) =
         PlankRecording(Instant.parse("2026-11-04T05:19:13Z"), 1.3333f, true, 60_000, durationMs, false, frames)
 
-    private fun frame(tMs: Long, grade: Int = 3, hip: Float? = -5f, joints: FloatArray? = null) = RecFrame(tMs, grade, 0.5f, hip, joints)
+    private fun frame(tMs: Long, grade: Int = 3, hip: Float? = -5f, landmarks: List<Landmark>? = null) = RecFrame(tMs, grade, 0.5f, hip, landmarks)
+
+    /** A detector pose as the session gets it: every point with a position, a visibility and a 3D point; the legs at [legs]. */
+    private fun seen(legs: Float = 0.9f) = List(PoseIdx.COUNT) { i ->
+        val leg = i in listOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        Landmark(0.1f + i / 100f, 0.5f - i / 200f, if (leg) legs else 0.9f, world = Vec3(i / 10.0, -0.2, 0.05 * i))
+    }
 
     @Test fun codecRoundTrips() {
-        val j = FloatArray(PlankRecordingCodec.JOINT_VALUES) { it / 30f }.also { it[3] = Float.NaN }
-        val r = rec(listOf(frame(-500, 1, null), frame(0, 3, -7.5f, j)))
+        val r = rec(listOf(frame(-500, 1, null), frame(0, 3, -7.5f, seen())))
         val back = assertNotNull(PlankRecordingCodec.decode(PlankRecordingCodec.encode(r)))
         assertEquals(r.startedAt, back.startedAt)
         assertEquals(true, back.mirror)
         assertEquals(2, back.frames.size)
         assertEquals(-500, back.frames[0].tMs)
         assertNull(back.frames[0].hipFlexionDeg)
-        assertNull(back.frames[0].joints)
+        assertNull(back.frames[0].landmarks) // no body
         assertEquals(-7.5f, back.frames[1].hipFlexionDeg)
-        assertTrue(back.frames[1].joints!![3].isNaN())
-        assertEquals(0.2f, back.frames[1].joints!![6], 0.001f)
     }
 
-    @Test fun the3dPointsRoundTripAndReplayAsLandmarks() {
-        // a detector pose with world positions, as the session sees it
-        val lms = List(PoseIdx.COUNT) { i -> Landmark(0.1f + i / 100f, 0.5f, if (i == PoseIdx.L_ANKLE) 0.4f else 0.9f, world = Vec3(i / 10.0, -0.2, 0.05 * i)) }
-        val r = rec(listOf(RecFrame(0, 3, 0.5f, -5f, jointsOf(lms), worldOf(lms)), frame(250, 3, -5f, jointsOf(lms))))
+    /**
+     * The card replays what the session saw (issue: a tester's knees and ankles, past the picture's edge, rated 0.00-0.05 by heavy;
+     * the session drew him, the card drew nothing, as the recording dropped every point under 0.3). Every stored point keeps its
+     * position, visibility and 3D point, and the plank keeps its detector, so the replay can judge them as the session did.
+     */
+    @Test fun aPlankKeepsWhatTheSessionSaw() {
+        val lms = seen(legs = 0.02f)
+        val r = PlankRecording(Instant.parse("2026-11-04T05:19:13Z"), 1.3333f, true, 60_000, 1000, true, listOf(frame(0, 3, -5f, lms)), detector = "heavy")
         val back = assertNotNull(PlankRecordingCodec.decode(PlankRecordingCodec.encode(r)))
-        val l = assertNotNull(back.frames[0].landmarks())
+        assertEquals("heavy", back.detector)
+        val l = assertNotNull(back.frames[0].landmarks)
         assertEquals(PoseIdx.COUNT, l.size)
-        for (i in PlankRecordingCodec.WORLD_JOINTS) {
+        for (i in PlankRecordingCodec.KEPT) {
             assertEquals(lms[i].x, l[i].x, 0.001f); assertEquals(lms[i].y, l[i].y, 0.001f)
+            assertEquals(lms[i].visibility, l[i].visibility, 0.01f)
             assertEquals(lms[i].world!!.z, l[i].world!!.z, 0.001)
-            assertEquals(lms[i].visibility, l[i].visibility, 0.01f) // kept: the 3D character mistrusts joints under 0.5
         }
-        assertNull(back.frames[1].world) // a frame without the block replays in 2D
-        assertNull(back.frames[1].landmarks())
-        assertNull(worldOf(lms.map { it.copy(world = null) })) // no world positions: nothing to keep
+        assertEquals(0.02f, l[PoseIdx.L_KNEE].visibility, 0.01f) // a leg past the picture's edge is still there, unsure
+    }
+
+    @Test fun aDetectorWithoutWorldPointsStillRecords() {
+        val lms = seen().map { it.copy(world = null) }
+        val back = assertNotNull(PlankRecordingCodec.decode(PlankRecordingCodec.encode(rec(listOf(frame(0, 3, -5f, lms))))))
+        val l = assertNotNull(back.frames[0].landmarks)
+        assertEquals(lms[PoseIdx.L_HIP].x, l[PoseIdx.L_HIP].x, 0.001f)
+        assertNull(l[PoseIdx.L_HIP].world)
+        assertNull(back.detector) // planks from before it was kept
     }
 
     @Test fun replayedPosesMoveSmoothlyBetweenFrames() {
@@ -54,14 +69,35 @@ class PlankCardTest {
         assertEquals(a[1], m[1]) // not seen in the next frame: stays put
     }
 
+    /** An old (v1/v2) row: t, grade, aura, hip, then x,y per [PoseLog.LOGGED] joint ([xy], blank when not seen), then [world] cells. */
+    private fun oldRow(t: Int, hip: String, xy: List<Pair<Float, Float>?>, world: List<String> = emptyList()) =
+        "$t,3,0.50,$hip," + xy.joinToString(",") { p -> p?.let { "${it.first},${it.second}" } ?: "," } + (if (world.isEmpty()) "" else "," + world.joinToString(","))
+
     @Test fun oldRecordingsWithoutTheHeadPointsStillLoad() {
         val old = "#plank v1 startedAt=2026-11-04T05:19:13Z aspect=1.3333 mirror=true goalMs=60000 durationMs=5000 completed=true\n" +
             "0,3,0.50,172.0," + (0 until 26).joinToString(",") { "0.5" } + "\n"
         val back = assertNotNull(PlankRecordingCodec.decode(old))
-        val j = back.frames[0].joints!!
-        assertEquals(PlankRecordingCodec.JOINT_VALUES, j.size)
-        assertEquals(0.5f, j[25], 0.001f)
-        assertTrue(j[26].isNaN()) // the eyes, ears and mouth were not recorded
+        val l = assertNotNull(back.frames[0].landmarks)
+        assertEquals(0.5f, l[PoseIdx.R_ANKLE].x, 0.001f) // the 13th joint, the last of the old 26 values
+        assertEquals(0f, l[PoseIdx.L_EAR].visibility) // the eyes, ears and mouth were not recorded
+        assertNull(l[PoseIdx.L_HIP].world) // 2D only: no replay
+    }
+
+    /** A v2 recording with its 3D block (0.7.0-3d.8 to 0.9.2): its points load, and a joint it dropped (under 0.3) stays unseen. */
+    @Test fun aV2RecordingWithItsThreeDPointsStillLoads() {
+        val xy = PoseLog.LOGGED.map { i -> if (i == PoseIdx.L_KNEE) null else (0.1f + i / 100f) to 0.5f }
+        val world = listOf("0.900", "0.600", "0.910", "0.610") + // the feet's picture x,y
+            (PoseLog.LOGGED + PoseLog.FEET).flatMap { i -> listOf("${i / 10.0}", "-0.200", "${0.05 * i}", if (i == PoseIdx.L_KNEE) "0.02" else "0.90") }
+        val old = "#plank v2 startedAt=2026-11-04T05:19:13Z aspect=1.3333 mirror=true goalMs=60000 durationMs=5000 completed=true scene=farm\n" +
+            oldRow(0, "-5.0", xy, world) + "\n"
+        val back = assertNotNull(PlankRecordingCodec.decode(old))
+        val l = assertNotNull(back.frames[0].landmarks)
+        assertEquals(0.1f + PoseIdx.L_HIP / 100f, l[PoseIdx.L_HIP].x, 0.001f)
+        assertEquals(0.9f, l[PoseIdx.L_HIP].visibility, 0.01f)
+        assertEquals(PoseIdx.L_HIP / 10.0, l[PoseIdx.L_HIP].world!!.x, 0.001)
+        assertEquals(0.9f, l[PoseIdx.L_FOOT_INDEX].x, 0.001f)
+        assertEquals(0f, l[PoseIdx.L_KNEE].visibility) // dropped when it was recorded
+        assertNull(back.detector)
     }
 
     @Test fun theLocationIsKeptAndOldRecordingsAreOnTheFarm() {
@@ -118,28 +154,27 @@ class PlankCardTest {
         assertEquals(9.75, track.stopS, 0.01)
     }
 
-    /** A side-on plank's joints with the hip at [hipY]: below the shoulder-to-ankle line sags (extension), above it pikes. */
-    private fun plankJoints(hipY: Float): FloatArray {
-        val l = MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }
-        l[PoseIdx.L_SHOULDER] = Landmark(0.25f, 0.50f, 1f); l[PoseIdx.L_ELBOW] = Landmark(0.25f, 0.62f, 1f)
-        l[PoseIdx.L_HIP] = Landmark(0.50f, hipY, 1f); l[PoseIdx.L_KNEE] = Landmark(0.65f, 0.57f, 1f); l[PoseIdx.L_ANKLE] = Landmark(0.80f, 0.58f, 1f)
-        return jointsOf(l)
+    /** A side-on plank's joints (picture x,y per [PoseLog.LOGGED], null = unseen) with the hip at [hipY]: below the shoulder-to-ankle line sags (extension), above it pikes. */
+    private fun plankJoints(hipY: Float): List<Pair<Float, Float>?> {
+        val at = mapOf(PoseIdx.L_SHOULDER to (0.25f to 0.50f), PoseIdx.L_ELBOW to (0.25f to 0.62f), PoseIdx.L_HIP to (0.50f to hipY),
+            PoseIdx.L_KNEE to (0.65f to 0.57f), PoseIdx.L_ANKLE to (0.80f to 0.58f))
+        return PoseLog.LOGGED.map { at[it] }
     }
 
     @Test fun aV1RecordingStillLoadsWithItsHipAngleAsFlexion() {
         // v1 (up to 0.8.0) stored the hip as an angle, 180 = straight: 160 is 20 from straight, which way the row's joints say
-        val v1 = PlankRecordingCodec.encode(rec(listOf(frame(0, 2, 160f, plankJoints(0.62f)), frame(250, 2, 160f, plankJoints(0.40f)),
-            frame(500, 2, 175f, null)))).replace("#plank v2 ", "#plank v1 ")
+        val v1 = "#plank v1 startedAt=2026-11-04T05:19:13Z aspect=1.3333 mirror=true goalMs=60000 durationMs=5000 completed=true\n" +
+            oldRow(0, "160.0", plankJoints(0.62f)) + "\n" + oldRow(250, "160.0", plankJoints(0.40f)) + "\n" + oldRow(500, "175.0", PoseLog.LOGGED.map { null }) + "\n"
         val back = assertNotNull(PlankRecordingCodec.decode(v1))
         assertEquals(-20f, back.frames[0].hipFlexionDeg!!, 0.01f) // hips below the line: extension
         assertEquals(20f, back.frames[1].hipFlexionDeg!!, 0.01f) // above: flexion
         assertEquals(-5f, back.frames[2].hipFlexionDeg!!, 0.01f) // no joints to tell: taken as extension
     }
 
-    @Test fun recordingsAreWrittenAsV2() = assertTrue(PlankRecordingCodec.encode(rec(emptyList())).startsWith("#plank v2 "))
+    @Test fun recordingsAreWrittenAsV3() = assertTrue(PlankRecordingCodec.encode(rec(emptyList())).startsWith("#plank v3 "))
 
     @Test fun aRecordingFromANewerVersionIsNotMisread() =
-        assertNull(PlankRecordingCodec.decode(PlankRecordingCodec.encode(rec(emptyList())).replace("#plank v2 ", "#plank v3 ")))
+        assertNull(PlankRecordingCodec.decode(PlankRecordingCodec.encode(rec(emptyList())).replace("#plank v3 ", "#plank v4 ")))
 
     @Test fun targetSurvivesTheCodec() {
         val r = PlankRecording(Instant.parse("2026-11-04T05:19:13Z"), 1.5f, false, 60_000, 1000, true, emptyList(), PlankTarget(0.1f, 0.2f, 0.9f, 0.5f, 0.07f, 'L'))
@@ -154,5 +189,22 @@ class PlankCardTest {
         assertEquals(1f, s.perfectFraction, 0.01f)
         assertEquals(-4f, s.avgFlexionDeg!!, 0.5f)
         assertTrue(s.bestStreakMs in 8_000..10_000)
+    }
+
+    /** A plank whose knees were never seen has almost no hip readings: the card says so instead of drawing an empty chart. */
+    @Test fun aPlankWithItsKneesUnseenSaysSo() {
+        // the tester's plank: 16 of 242 frames had a hip angle
+        val frames = (0 until 242).map { i -> frame(i * 250L, hip = if (i % 15 == 0) 1f else null) }
+        assertTrue(CardTrack(rec(frames, 60_000)).kneesUnseen)
+        assertTrue(!CardTrack(rec((0 until 242).map { frame(it * 250L) }, 60_000)).kneesUnseen)
+    }
+
+    /** The card, the overlay and the grading judge a point alike: the legs against the detector's own limit. */
+    @Test fun theLegsAreJudgedByTheDetectorsLimit() {
+        val heavy = PlankTolerances.forDetector("heavy"); val lite = PlankTolerances.forDetector("lite")
+        val knee = Landmark(0.5f, 0.5f, 0.2f)
+        assertTrue(heavy.sees(PoseIdx.L_KNEE, knee))
+        assertTrue(!lite.sees(PoseIdx.L_KNEE, knee))
+        assertTrue(!heavy.sees(PoseIdx.L_SHOULDER, knee)) // the body keeps its own limit
     }
 }

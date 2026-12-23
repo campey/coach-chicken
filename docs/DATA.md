@@ -34,14 +34,18 @@ The data behind the card's replay. One header line, then one row per sample (abo
 to the end).
 
 ```
-#plank v2 startedAt=2026-11-19T19:54:44.762727Z aspect=1.3333 mirror=true goalMs=60000 durationMs=62301 completed=true scene=farm target=0.7581;0.5110;-0.1801;0.5691;0.14;R
--5448,1,0.00,,0.403,0.010,0.737,0.250,...        <- t_ms, grade, aura, hip flexion, then 19 joints x (x, y)
+#plank v3 startedAt=2026-12-23T07:50:54.124Z aspect=1.3333 mirror=true goalMs=60000 durationMs=61552 completed=true scene=farm target=0.3756;0.2995;0.9744;0.6360;0.0991;L detector=heavy
+-5448,1,0.00,,0.403,0.010,0.98,0.012,-0.561,-0.301,...   <- t_ms, grade, aura, hip flexion, then 21 points x (x, y, visibility, wx, wy, wz)
 ```
 
-The header's `v2` is the format's version. **v1** (every recording up to 0.8.0) is the same except for the `hip` column, which held
-the angle at the hip (180 = straight, no direction). v1 files still load: the angle becomes flexion, its size 180 minus the angle
-and its direction (flexion or extension) measured again from the row's joints; a row without joints counts as extension. A file
-with a version newer than the app knows is not read (rather than misread).
+The header's `v3` is the format's version. A file with a version newer than the app knows is not read (rather than misread). Older
+versions still load:
+- **v2** (0.8.1 to 0.9.2) stored, after the four first columns, only the picture x,y of the 19 logged joints, and **dropped any joint
+  seen at under 0.3**; from 0.7.0-3d.8 a block of 88 3D values followed (the feet's picture x,y, then the 21 points' world x,y,z and
+  visibility). Its dropped joints load as unseen, so a plank whose legs were rated under 0.3 (heavy rates legs low; a tester's knees
+  were past the picture's edge) replays without them. Planks without the 3D block don't replay.
+- **v1** (up to 0.8.0) is v2 with the `hip` column holding the angle at the hip (180 = straight, no direction). It becomes flexion,
+  its size 180 minus the angle and its direction measured again from the row's joints; a row without joints counts as extension.
 
 Header keys:
 
@@ -53,24 +57,19 @@ Header keys:
 | `goalMs`, `durationMs`, `completed` | The goal (60 s), how long the plank lasted, and whether it reached the goal. |
 | `scene` | The location it happened in. Optional: missing or unknown means `farm`. |
 | `target` | The green goal zone when the plank started: `ax;ay;bx;by;halfWidth;side` (two endpoints in normalised image coordinates, the half width in image-height units, and `L` or `R`). Optional. |
+| `detector` | The pose model it was graded with (`lite`, `heavy`, ...): the card judges the points with that model's limits, as the session did. Optional (from v3): missing means `lite`. |
 
-Row columns:
+Row columns (v3):
 
 | Column | Meaning |
 |---|---|
 | `t_ms` | Milliseconds relative to the plank start (negative = lead-in). |
 | `grade` | 0 `NO_BODY`, 1 `NOT_PLANK`, 2 `OK`, 3 `PERFECT`. |
 | `aura` | The glow, 0..1. |
-| `hip` | The hip's flexion in degrees from straight: 0 straight, + flexion (hips up), − extension (hips down). Empty if it could not be measured, or if the legs were out of frame. In **v1** files it is the angle at the hip instead (180 = straight, unsigned); see below. |
-| 38 values | x, y for each of the 19 logged joints, in this order: nose, left and right shoulder, elbow, wrist, hip, knee, ankle, then left and right eye, ear and mouth corner. Empty where a joint was not found. |
+| `hip` | The hip's flexion in degrees from straight: 0 straight, + flexion (hips up), − extension (hips down). Empty if it could not be measured (the knee not seen well enough for the detector's limits). |
+| 126 values | For each of 21 points (nose, left and right shoulder, elbow, wrist, hip, knee, ankle, left and right eye, ear and mouth corner, then the left and right toes): picture x, y (normalised), the detector's visibility (0..1), and its world x, y, z (metres, hips at the origin, y down, as MediaPipe gives them; empty if the detector gives none). **Nothing is dropped for being unsure**: the card's replay and the live view judge each point the same way, from the visibility and the detector. |
 
-Frames with no body store no joints (whatever the model guessed was noise).
-
-Since 0.7.0-3d.8 a row may carry **88 more values**: the 3D points, so the card can replay the plank with the 3D character. First
-x, y for the left and right foot (in the picture, as above), then for each of the 19 joints and the two feet (21) the detector's
-world x, y, z (metres, hips at the origin, y down, as MediaPipe gives them) and the joint's visibility (0..1; the 3D character
-mistrusts joints under 0.5). Optional: rows without them (every recording before 3d.8, and frames with no body) replay in 2D,
-and readers take a row with 42, 4 + 38 or 4 + 38 + 88 cells.
+A frame with no body leaves all 126 empty (whatever the model guessed was noise).
 
 ## Backup: `aura-farm-backup-<date>.zip`
 

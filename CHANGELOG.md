@@ -6,6 +6,18 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+### Fixed
+- **A plank's card replays it even when the detector was unsure of parts of you.** The card dropped every point rated under 0.3, so
+  a tester whose far arm was hidden and knees past the picture's edge got a card with no skeleton and an empty hip chart, though the
+  session had drawn him (replayed, 20 of 242 frames could be posed; with every point kept, all 242). Planks now keep every point as the session saw it and the card replays them through the session's own 3D
+  drawing, with the same detector's limits.
+- The hip chart shows a reading with none either side as a dot, and says "Knees out of frame" when the hip mostly couldn't be measured.
+- With the heavy model, the hip line and the live bones count leg points from heavy's own limit, as the grading does.
+
+### Changed
+- **The card no longer replays in 2D.** Planks from before 3D points were kept (before 0.7.0-3d.8) show their chart and stats with no
+  replay. Plank files are now version 3 (docs/DATA.md); older files still load.
+
 ## [0.9.2] - 2026-12-22
 
 ### Fixed

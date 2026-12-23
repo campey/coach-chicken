@@ -207,6 +207,24 @@ class HandsTest {
     }
 
     /**
+     * The card replays what the session drew only if it keeps the points the detector was unsure of. A tester's plank (23 Dec,
+     * iPhone, heavy) had the far elbow and wrist rated 0.01-0.02 and the knees and ankles 0.00-0.05 (past the picture's edge); the
+     * recording dropped every point under 0.3, and the 3D driver posed 20 of its 242 plank frames, so the card drew no one. Replayed
+     * with its dropped points put back from the file's 3D block: 242 of 242 (the far arm is what mattered; the legs and face changed
+     * nothing). That plank can't be a fixture (a person's own recording), and this synthetic plank is posed with the far arm dropped
+     * too, so here: unsure points (0.02), kept, are posed on every frame.
+     */
+    @Test fun aPlankIsPosedFromItsUnsurePoints() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val unsure = setOf(PoseIdx.R_ELBOW, PoseIdx.R_WRIST, PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE)
+        val lms = asLandmarks(forearmPlank(), tilt).mapIndexed { i, l -> if (i in unsure) l.copy(visibility = 0.02f) else l }
+        val driver = CharacterDriver(rig, LimbFit.OWN).also { it.detector = "heavy" }
+        // a fresh list each frame, as the replay gives
+        val posed = (0 until PLANK_SEAT_FRAMES + 10).count { driver.pose(lms.toList(), null, front = false, planking = true, aspect = 1f) != null }
+        assertEquals(PLANK_SEAT_FRAMES + 10, posed)
+    }
+
+    /**
      * Heavy's depth for forearms on the floor wobbles: on 17 Dec 26.30 one fist was drawn lowest and the elbows 6-19 cm up, changing
      * every frame, and set on its lowest joint the body bounced at the shoulders. The forearms lie on the floor and the body's height
      * comes from its contacts (both elbows, the lower foot), steadied: with the fist's depth jumping 8 cm frame to frame, the
