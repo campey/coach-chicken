@@ -66,6 +66,8 @@ After the workflow finishes:
       `apksigner verify --print-certs` shows the release certificate (`e99254b4…`).
 - [ ] Installs over the previous release on a phone, and the planks are still there.
 - [ ] The release page shows the notes from `docs/release-notes/vX.Y.Z.md` (not the generic text, which means the file was missing).
+- [ ] The *iOS TestFlight* run ends with "submitted for beta review" (or "already submitted"); if it stopped at the testers step, see
+      [the iPhone app](#the-iphone-app-testflight) for what to do.
 
 ## Release notes
 
@@ -124,10 +126,19 @@ Signing is Xcode's automatic signing through an **App Store Connect API key**: n
 
 Without them the workflow says so and stops (it doesn't fail). Keep the `.p8` in the password manager; never commit it.
 
-After an upload Apple processes the build for a few minutes. Then, in App Store Connect, TestFlight: add testers (internal testers
-see it at once; external testers need Apple's quick beta review the first time). Testers install the **TestFlight** app and accept.
-Anyone can join through the **public link**, https://testflight.apple.com/join/wnNdTvkX (in the README and the release notes);
-a new build can need Apple's beta review before the link offers it.
+After the upload the workflow sends the build to the testers outside the team (`tools/testflight_distribute.py`, through the same
+API key): it waits for Apple to process it, sets **What to Test** from the release notes' opening line, adds it to **every external
+tester group** (the public link's group among them; to limit it, set the repository variable `TESTFLIGHT_GROUPS` to group names,
+comma-separated) and **submits it for beta review**. Internal testers see a build at once; external testers once Apple approves it,
+usually within a day. Anyone can join through the **public link**, https://testflight.apple.com/join/wnNdTvkX (in the README and
+the release notes).
+
+If that step stops, the upload has still worked; the job says why and what to do:
+- **Missing Compliance**: the build waits for its export compliance answer. That's a declaration to Apple, so the workflow doesn't
+  make it: answer it in App Store Connect (TestFlight, the build), then run the workflow by hand (Actions, iOS TestFlight, Run
+  workflow) with **distribute_only** set to the build number. That skips the build and only sends it to the testers.
+- **Still processing** after 30 minutes: the same, once App Store Connect shows the build.
+- Each step is safe to repeat: a build already in a group, or already submitted, is left as it is.
 
 ## If something goes wrong
 
