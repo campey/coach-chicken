@@ -6,8 +6,8 @@ import kotlinx.datetime.Instant
  * One sampled moment of a plank, for replaying it later on the summary card.
  * [tMs] is relative to the plank's start (negative = the lead-in), [grade] is 0 no body, 1 not a plank, 2 ok, 3 perfect,
  * [hipFlexionDeg] is the bend at the hip in degrees from straight (flexion +, extension -; [PlankMetrics.hipFlexionDeg]), null
- * when it could not be measured, and [landmarks] are the detector's points as the session saw them ([PoseIdx.COUNT] of them, those
- * in [PlankRecordingCodec.KEPT] filled: picture position, visibility and 3D point), null when no body was seen. Nothing is dropped
+ * when it could not be measured, and [landmarks] are the detector's points as the session saw them (all [PoseIdx.COUNT]: picture
+ * position, visibility and 3D point), null when no body was seen. Nothing is dropped
  * for being unsure: the card judges each point as the session did, from the plank's [PlankRecording.detector].
  */
 class RecFrame(val tMs: Long, val grade: Int, val aura: Float, val hipFlexionDeg: Float?, val landmarks: List<Landmark>? = null)
@@ -40,7 +40,7 @@ class PlankRecording(
 )
 
 /**
- * Plain text, one file per plank: a `#plank v3` header line, then rows of `t_ms,grade,aura,hip` and, for each of [KEPT], the
+ * Plain text, one file per plank: a `#plank v3` header line, then rows of `t_ms,grade,aura,hip` and, for each of the 33 points, the
  * point's picture x,y, visibility and 3D x,y,z (all blank when no body was seen). See docs/DATA.md. Older versions still load:
  * v1 (up to 0.8.0) stored `hip` as the angle at the hip, 180 = straight and unsigned (it becomes flexion, signed from the row's own
  * joints: [v1Flexion]); v1 and v2 stored only the picture x,y of the points seen at 0.3 or more, and (from 0.7.0-3d.8) a block of
@@ -49,15 +49,17 @@ class PlankRecording(
 object PlankRecordingCodec {
     /** The version written now. */
     const val VERSION = 3
-    /** The points kept: [PoseLog.LOGGED] and the feet, everything the grading and the 3D character use. */
-    val KEPT = PoseLog.LOGGED + PoseLog.FEET
+    /** The points kept: all the detector's, as the session gets them (hands, heels and eye corners too, used or not). */
+    val KEPT = (0 until PoseIdx.COUNT).toList()
+    /** The points of v2's 3D block, and of v3 rows from the 0.9.3-33.1 test build: [PoseLog.LOGGED] and the feet. */
+    private val V2_POINTS = PoseLog.LOGGED + PoseLog.FEET
     private const val PER_POINT = 6
 
     // v1 and v2: x,y for each of [PoseLog.LOGGED] (the oldest only the first 13), then optionally the 3D block: the feet's picture
-    // x,y, then for each of [KEPT] the 3D x,y,z and visibility
+    // x,y, then for each of [V2_POINTS] the 3D x,y,z and visibility
     private val V2_JOINT_VALUES = 2 * PoseLog.LOGGED.size
     private const val V1_JOINT_VALUES = 26
-    private val V2_WORLD_VALUES = 2 * PoseLog.FEET.size + 4 * KEPT.size
+    private val V2_WORLD_VALUES = 2 * PoseLog.FEET.size + 4 * V2_POINTS.size
 
     fun encode(r: PlankRecording): String = buildString {
         append("#plank v$VERSION startedAt=${r.startedAt} aspect=${f(r.aspect, 4)} mirror=${r.mirror} goalMs=${r.goalMs} durationMs=${r.durationMs} completed=${r.completed} scene=${r.scene.id}")
@@ -112,10 +114,14 @@ object PlankRecordingCodec {
     }
 
     private fun v3Frame(p: List<String>): RecFrame? {
-        if (p.size != 4 + PER_POINT * KEPT.size) return null
+        val points = when (p.size) {
+            4 + PER_POINT * KEPT.size -> KEPT
+            4 + PER_POINT * V2_POINTS.size -> V2_POINTS // the 0.9.3-33.1 test build kept 21
+            else -> return null
+        }
         val body = p.subList(4, p.size)
         val lms = if (body.all { it.isEmpty() }) null else MutableList(PoseIdx.COUNT) { Landmark(0f, 0f, 0f) }.also { out ->
-            KEPT.forEachIndexed { k, i ->
+            points.forEachIndexed { k, i ->
                 val c = body.subList(PER_POINT * k, PER_POINT * (k + 1))
                 val x = c[0].toFloatOrNull() ?: return@forEachIndexed; val y = c[1].toFloatOrNull() ?: return@forEachIndexed
                 val wx = c[3].toDoubleOrNull(); val wy = c[4].toDoubleOrNull(); val wz = c[5].toDoubleOrNull()
@@ -138,7 +144,7 @@ object PlankRecordingCodec {
                 val f = PoseLog.FEET.indexOf(i)
                 return worldCells.getOrNull(2 * f)?.toFloatOrNull()?.let { x -> worldCells.getOrNull(2 * f + 1)?.toFloatOrNull()?.let { x to it } }
             }
-            KEPT.forEachIndexed { k, i ->
+            V2_POINTS.forEachIndexed { k, i ->
                 val (x, y) = xy(i) ?: return@forEachIndexed
                 if (!hasWorld) { if (i in PoseLog.LOGGED) out[i] = Landmark(x, y, 1f); return@forEachIndexed }
                 val o = 2 * PoseLog.FEET.size + 4 * k

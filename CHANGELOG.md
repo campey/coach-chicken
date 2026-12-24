@@ -16,7 +16,7 @@ What changed in each release, newest first. The full text of each release, as it
 
 ### Changed
 - **The card no longer replays in 2D.** Planks from before 3D points were kept (before 0.7.0-3d.8) show their chart and stats with no
-  replay. Plank files are now version 3 (docs/DATA.md); older files still load.
+  replay. Plank files are now version 3 (docs/DATA.md), keeping all 33 of the detector's points; older files still load.
 
 ## [0.9.2] - 2026-12-22
 

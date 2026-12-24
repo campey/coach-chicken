@@ -43,12 +43,23 @@ class PlankCardTest {
         assertEquals("heavy", back.detector)
         val l = assertNotNull(back.frames[0].landmarks)
         assertEquals(PoseIdx.COUNT, l.size)
-        for (i in PlankRecordingCodec.KEPT) {
+        for (i in 0 until PoseIdx.COUNT) { // all 33, as the session gets them: hands and heels too
             assertEquals(lms[i].x, l[i].x, 0.001f); assertEquals(lms[i].y, l[i].y, 0.001f)
             assertEquals(lms[i].visibility, l[i].visibility, 0.01f)
             assertEquals(lms[i].world!!.z, l[i].world!!.z, 0.001)
         }
         assertEquals(0.02f, l[PoseIdx.L_KNEE].visibility, 0.01f) // a leg past the picture's edge is still there, unsure
+    }
+
+    /** The 0.9.3-33.1 test build wrote v3 rows of 21 points (the logged joints and the feet): they still load. */
+    @Test fun testBuildRowsOf21PointsStillLoad() {
+        val points = PoseLog.LOGGED + PoseLog.FEET
+        val row = "0,3,0.50,-5.0," + points.joinToString(",") { i -> "${0.1f + i / 100f},0.500,0.02,${i / 10.0},-0.200,0.000" }
+        val back = assertNotNull(PlankRecordingCodec.decode("#plank v3 startedAt=2026-12-23T07:50:54Z aspect=1.3333 mirror=true goalMs=60000 durationMs=1000 completed=true scene=farm detector=heavy\n$row\n"))
+        val l = assertNotNull(back.frames[0].landmarks)
+        assertEquals(0.02f, l[PoseIdx.R_ELBOW].visibility, 0.001f)
+        assertEquals(PoseIdx.R_FOOT_INDEX / 10.0, l[PoseIdx.R_FOOT_INDEX].world!!.x, 0.001)
+        assertEquals(0f, l[1].visibility) // not kept by that build
     }
 
     @Test fun aDetectorWithoutWorldPointsStillRecords() {
