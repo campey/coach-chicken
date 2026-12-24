@@ -15,6 +15,7 @@ What changed in each release, newest first. The full text of each release, as it
 - With the heavy model, the hip line and the live bones count leg points from heavy's own limit, as the grading does.
 
 ### Changed
+- The pose log (Save pose log) records all 33 of the detector's points, hands and heels included (v4), to tune the 3D character's feet.
 - **The card no longer replays in 2D.** Planks from before 3D points were kept (before 0.7.0-3d.8) show their chart and stats with no
   replay. Plank files are now version 3 (docs/DATA.md), keeping all 33 of the detector's points; older files still load.
 

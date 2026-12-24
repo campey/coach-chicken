@@ -23,6 +23,9 @@ object PoseIdx {
     const val L_KNEE = 25; const val R_KNEE = 26
     const val L_ANKLE = 27; const val R_ANKLE = 28
     const val L_EAR = 7; const val R_EAR = 8
+    const val L_EYE_INNER = 1; const val L_EYE_OUTER = 3; const val R_EYE_INNER = 4; const val R_EYE_OUTER = 6
+    const val L_PINKY = 17; const val R_PINKY = 18; const val L_INDEX = 19; const val R_INDEX = 20; const val L_THUMB = 21; const val R_THUMB = 22
+    const val L_HEEL = 29; const val R_HEEL = 30
     const val L_FOOT_INDEX = 31; const val R_FOOT_INDEX = 32 // the toes
     const val COUNT = 33
 }

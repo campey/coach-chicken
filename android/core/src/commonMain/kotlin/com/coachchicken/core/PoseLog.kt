@@ -55,7 +55,14 @@ class PoseLog(
         }
         val vis = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.visibility.toDouble(), 2) } ?: "" }
         val pres = (LOGGED + FEET).joinToString(",") { i -> landmarks?.getOrNull(i)?.let { f(it.presence.toDouble(), 2) } ?: "" }
-        push("$tMs,$phase,$grade,${type?.id ?: ""},${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres,${detectMs ?: ""}")
+        // the rest of the 33 (v4): eye corners, hands, heels, each whole
+        val extra = EXTRA.joinToString(",") { i ->
+            val l = landmarks?.getOrNull(i) ?: return@joinToString ",,,,,,"
+            val w = l.world
+            "${f(l.x.toDouble(), 3)},${f(l.y.toDouble(), 3)}," + (if (w == null) ",," else "${f(w.x, 3)},${f(w.y, 3)},${f(w.z, 3)}") +
+                ",${f(l.visibility.toDouble(), 2)},${f(l.presence.toDouble(), 2)}"
+        }
+        push("$tMs,$phase,$grade,${type?.id ?: ""},${f(smoothed.toDouble(), 2)},${f(aura.toDouble(), 2)},${targetOffset?.let { f(it.toDouble(), 2) } ?: ""},${f(aspect.toDouble(), 3)},$joints,$feet,$world,$vis,$pres,$extra,${detectMs ?: ""}")
     }
 
     fun render(): String = buildString {
@@ -79,9 +86,10 @@ class PoseLog(
         /**
          * The row format. 2: raw input and decisions only (the derived measures side..min_pres dropped; each joint's presence added
          * after its visibility). 3: the detector's time on the frame (`det_ms`) at the end of the row. Logs before 2 carry no number
-         * (call them 1).
+         * (call them 1). 4: the rest of the detector's 33 points (eye corners, hands, heels), each as x, y, 3D x/y/z, visibility,
+         * presence, before det_ms.
          */
-        const val VERSION = 3
+        const val VERSION = 4
         /** Nose, shoulders, elbows, wrists, hips, knees, ankles, then the rest of the head: eyes, ears, mouth corners. */
         val LOGGED = listOf(0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 2, 5, 7, 8, 9, 10)
         private val NAMES = listOf(
@@ -97,10 +105,15 @@ class PoseLog(
         private val WORLD = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 7, 8, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX, 0, 2, 5, 9, 10)
         private val WORLD_NAMES = listOf("lsho", "rsho", "lelb", "relb", "lwri", "rwri", "lhip", "rhip", "lkne", "rkne", "lank", "rank", "lear", "rear", "lfoot", "rfoot",
             "nose", "leye", "reye", "lmou", "rmou")
+        /** The points not in the columns above (v4), named for their columns: every one of the 33 is logged. */
+        private val EXTRA = listOf(PoseIdx.L_EYE_INNER, PoseIdx.L_EYE_OUTER, PoseIdx.R_EYE_INNER, PoseIdx.R_EYE_OUTER, PoseIdx.L_PINKY, PoseIdx.R_PINKY,
+            PoseIdx.L_INDEX, PoseIdx.R_INDEX, PoseIdx.L_THUMB, PoseIdx.R_THUMB, PoseIdx.L_HEEL, PoseIdx.R_HEEL)
+        private val EXTRA_NAMES = listOf("leyei", "leyeo", "reyei", "reyeo", "lpinky", "rpinky", "lindex", "rindex", "lthumb", "rthumb", "lheel", "rheel")
         private val HEADER = "t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect," +
             NAMES.joinToString(",") { "${it}_x,${it}_y" } + ",lfoot_x,lfoot_y,rfoot_x,rfoot_y," +
             WORLD_NAMES.joinToString(",") { "${it}_wx,${it}_wy,${it}_wz" } + "," +
             (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_v" } + "," +
-            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_p" } + ",det_ms"
+            (NAMES + listOf("lfoot", "rfoot")).joinToString(",") { "${it}_p" } + "," +
+            EXTRA_NAMES.joinToString(",") { "${it}_x,${it}_y,${it}_wx,${it}_wy,${it}_wz,${it}_v,${it}_p" } + ",det_ms"
     }
 }
