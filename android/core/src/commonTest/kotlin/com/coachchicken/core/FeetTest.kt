@@ -95,9 +95,22 @@ class HeelFollowsTheFootTest {
         fun lms(edit: (MutableList<Landmark>) -> Unit) = MutableList(PoseIdx.COUNT) { Landmark(0.5f, 0.5f, 0.9f) }.also(edit)
         assertTrue(HumanJoint.L_HEEL !in unreliableJoints(lms { }))
         assertTrue(HumanJoint.L_HEEL in unreliableJoints(lms { it[PoseIdx.L_HEEL] = Landmark(0.5f, 0.5f, 0.05f) }), "unsure")
-        assertTrue(HumanJoint.L_HEEL in unreliableJoints(lms { it[PoseIdx.L_HEEL] = Landmark(1.2f, 0.5f, 0.9f) }), "past the edge")
+        assertTrue(HumanJoint.L_HEEL in unreliableJoints(lms { it[PoseIdx.L_HEEL] = Landmark(1.5f, 0.5f, 0.9f) }), "far past the edge")
         assertTrue(HumanJoint.L_HEEL in unreliableJoints(lms { it[PoseIdx.L_ANKLE] = Landmark(1.2f, 0.5f, 0.9f) }), "its ankle rebuilt")
         assertTrue(HumanJoint.L_HEEL in unreliableJoints(lms { it[PoseIdx.L_FOOT_INDEX] = Landmark(0.5f, 0.5f, 0.05f) }), "its toe rebuilt")
         assertTrue(HumanJoint.R_HEEL !in unreliableJoints(lms { it[PoseIdx.L_ANKLE] = Landmark(1.2f, 0.5f, 0.9f) }), "the other foot is its own")
+    }
+
+    /**
+     * A heel just past the picture's edge that the detector is sure of counts, as a leg point does in the grading
+     * ([PlankTolerances.offFrameMinVisibility], [PlankTolerances.offFrameMargin]). On 26 Dec (0.9.3-34.1, heavy) the feet were at the
+     * picture's left edge: the near heel 0-15% past it (median 4%) on 470 of 502 plank frames, rated 0.58-0.65, with the same shape
+     * as heels inside the picture (4 cm to the ankle, 10-11 to the toe, 8 above the toe); the far heel past it was rated 0.22.
+     */
+    @Test fun aSureHeelJustPastTheEdgeCounts() {
+        fun lms(edit: (MutableList<Landmark>) -> Unit) = MutableList(PoseIdx.COUNT) { Landmark(0.5f, 0.5f, 0.9f) }.also(edit)
+        assertTrue(HumanJoint.R_HEEL !in unreliableJoints(lms { it[PoseIdx.R_HEEL] = Landmark(-0.04f, 0.65f, 0.6f) }, 0.1f), "sure, 4% past")
+        assertTrue(HumanJoint.L_HEEL in unreliableJoints(lms { it[PoseIdx.L_HEEL] = Landmark(-0.04f, 0.65f, 0.22f) }, 0.1f), "unsure, past")
+        assertTrue(HumanJoint.L_HEEL !in unreliableJoints(lms { it[PoseIdx.L_HEEL] = Landmark(0.1f, 0.65f, 0.22f) }, 0.1f), "unsure but inside: heavy's 0.1")
     }
 }

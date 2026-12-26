@@ -825,9 +825,13 @@ fun unreliableJoints(landmarks: List<Landmark>, minVisibility: Float = UNRELIABL
     if (bad(PoseIdx.R_ANKLE)) { out += HumanJoint.R_ANKLE; out += HumanJoint.R_TOE }
     if (bad(PoseIdx.L_FOOT_INDEX)) out += HumanJoint.L_TOE
     if (bad(PoseIdx.R_FOOT_INDEX)) out += HumanJoint.R_TOE
-    // a heel turns its foot only while it and its foot are trusted: a rebuilt foot no longer matches the heel the detector saw
-    if (bad(PoseIdx.L_HEEL) || HumanJoint.L_ANKLE in out || HumanJoint.L_TOE in out) out += HumanJoint.L_HEEL
-    if (bad(PoseIdx.R_HEEL) || HumanJoint.R_ANKLE in out || HumanJoint.R_TOE in out) out += HumanJoint.R_HEEL
+    // a heel turns its foot only while it counts as the grading counts a leg point (a sure one a little past the picture's edge too:
+    // on 26 Dec the near heel sat 0-15% past it on 470 of 502 plank frames, rated 0.58-0.65) and its foot is trusted: a rebuilt
+    // foot no longer matches the heel the detector saw
+    val tol = PlankTolerances()
+    fun heelBad(i: Int) = !tol.legPointCounts(landmarks.getOrNull(i), minVisibility)
+    if (heelBad(PoseIdx.L_HEEL) || HumanJoint.L_ANKLE in out || HumanJoint.L_TOE in out) out += HumanJoint.L_HEEL
+    if (heelBad(PoseIdx.R_HEEL) || HumanJoint.R_ANKLE in out || HumanJoint.R_TOE in out) out += HumanJoint.R_HEEL
     return out
 }
 

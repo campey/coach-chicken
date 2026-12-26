@@ -264,6 +264,13 @@ data class PlankMetrics(
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
 private fun Landmark.within(margin: Float) = x in -margin..(1f + margin) && y in -margin..(1f + margin)
 
+/**
+ * Whether a leg point counts, as the grading has it: inside the picture and seen at [legMinVisibility], or a little past its edge
+ * (within [PlankTolerances.offFrameMargin]) and seen at [PlankTolerances.offFrameMinVisibility]. The heels turn the 3D feet by it.
+ */
+fun PlankTolerances.legPointCounts(l: Landmark?, legMinVisibility: Float = this.legMinVisibility): Boolean =
+    l != null && ((l.visibility >= legMinVisibility && l.inFrame()) || (l.visibility >= offFrameMinVisibility && l.within(offFrameMargin)))
+
 /** The joints a plank is judged on: the better-seen side of the body, with the lowest usable leg point. */
 internal class PlankJoints(
     val left: Boolean,

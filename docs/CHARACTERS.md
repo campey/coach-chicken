@@ -278,9 +278,12 @@ each foot about its length until "up its back" (ankle minus heel) points where t
 that is straight up), as the chest is turned by its shoulders. Replayed through the driver on that log: 0 and 0 degrees (10-90%
 within 2). The heels are among the surest leg points (0.94 near, 0.67 far, where that far ankle was 0.27 and the far knee 0.09).
 
-A heel is used only while it and its foot are trusted (`unreliableJoints`): not when it is unsure or past the picture's edge, nor
-when its ankle or toe is (the foot is rebuilt, and no longer matches the heel the detector saw); then the foot is aimed ankle to
-toe as before. Wherever a leg is swung whole (a lifted shin, a lifted foot brought down), its heel goes with it. Heels are joints
+A heel is used only while it counts as the grading counts a leg point (`PlankTolerances.legPointCounts`: inside the picture at
+the detector's leg limit, or up to 40% past its edge at 0.5) and its foot is trusted (`unreliableJoints`): not when its ankle or toe
+is rebuilt, which no longer matches the heel the detector saw; then the foot is aimed ankle to toe as before. On 26 Dec the feet
+were at the picture's left edge: with the driver's own edge rule (2%) the near heel was set aside on 470 of 502 plank frames,
+though rated 0.58-0.65 and shaped like heels inside the picture; with the grading's, the near foot's roll in the forearm plank
+went from 52 degrees off (median) to 0. Frames whose toes were past the edge too still fall back, as the toes are rebuilt. Wherever a leg is swung whole (a lifted shin, a lifted foot brought down), its heel goes with it. Heels are joints
 no bone runs to (`UNBONED_JOINTS`, with the face's points): optional in a rig, and not part of the body's floor in grading.
 
 ### Toes
