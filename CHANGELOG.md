@@ -15,6 +15,9 @@ What changed in each release, newest first. The full text of each release, as it
 - With the heavy model, the hip line and the live bones count leg points from heavy's own limit, as the grading does.
 
 ### Changed
+- **The 3D character's feet turn as yours do.** Each foot was aimed ankle to toe and its roll was left to the shin, so in a forearm
+  plank the feet were drawn 27-51 degrees rolled, the near one twisted onto its side. The heels the detector sees now turn each
+  foot (0 degrees off on the same plank, replayed); a heel that is unsure or past the picture's edge is left out.
 - The pose log (Save pose log) records all 33 of the detector's points, hands and heels included (v4), to tune the 3D character's feet.
 - **The card no longer replays in 2D.** Planks from before 3D points were kept (before 0.7.0-3d.8) show their chart and stats with no
   replay. Plank files are now version 3 (docs/DATA.md), keeping all 33 of the detector's points; older files still load.

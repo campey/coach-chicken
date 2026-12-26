@@ -1,7 +1,7 @@
 
 *.mp4
 *.csv
-!android/core/src/test/resources/*.csv
+!android/core/src/commonTest/resources/*.csv
 *.jks
 *.keystore
 __pycache__/

@@ -29,8 +29,9 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         legMinVisibility: Float = UNRELIABLE_VISIBILITY,
     ): Pair<Map<HumanJoint, Vec3>, Quat>? {
         if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
-        val seen = jointsFromWorldLandmarks(landmarks)
-        if (planking) groundPlank(seen, unreliableJoints(landmarks, legMinVisibility), rest, prop, base)?.let { return it }
+        val unsure = unreliableJoints(landmarks, legMinVisibility)
+        val seen = jointsToPose(landmarks, unsure)
+        if (planking) groundPlank(seen, unsure, rest, prop, base)?.let { return it }
         val up = screenUp?.let { cameraUpInModel(it, front) }?.takeIf { it.length > 1e-9 }
         val turn = up?.let { Quat.fromTo(it, Vec3(0.0, 1.0, 0.0)) } ?: Quat.IDENTITY
         return (if (up != null) levelToGravity(seen, up) else seen) to turn
@@ -105,8 +106,8 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
         // not a foot lifted on purpose ([LIFTED_FOOT]), and each wrist as high over its drawn elbow as the fist props it; twice, as
         // the drawn limbs only follow the measured ones
         repeat(2) {
-            val feet = if (base == Base.KNEES) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_KNEE, HumanJoint.R_KNEE, maxGap = LIFTED_FOOT)
-                else if (seat || plantFeet) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT) else cur
+            val feet = if (base == Base.KNEES) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE", "HEEL"), HumanJoint.L_KNEE, HumanJoint.R_KNEE, maxGap = LIFTED_FOOT)
+                else if (seat || plantFeet) lowerHigher(cur, pose.joints, HumanJoint.L_HIP, HumanJoint.R_HIP, listOf("KNEE", "ANKLE", "TOE", "HEEL"), HumanJoint.L_TOE, HumanJoint.R_TOE, maxGap = LIFTED_FOOT) else cur
             val arms = lowerHigher(feet, pose.joints, HumanJoint.L_SHOULDER, HumanJoint.R_SHOULDER, listOf("ELBOW", "WRIST"), prop.left, prop.right)
             val wrists = if (prop == Prop.FOREARMS) settleWrists(arms, pose.joints) else arms
             val lowered = if (base == Base.KNEES) liftDrawnShins(wrists, pose.joints) else wrists
@@ -144,7 +145,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
             val pk = posed[k] ?: continue; val pt = posed[t] ?: continue; val mk = out[k] ?: continue
             if (pt.y >= floor + floorHeight - CONTACT_TOLERANCE / 2) continue
             val q = swingTo(pk, pt, floor + floorHeight) ?: continue
-            for (j in listOf(HumanJoint.valueOf(s + "ANKLE"), t)) out[j]?.let { out[j] = mk + q.rotate(it - mk) }
+            for (j in listOf(HumanJoint.valueOf(s + "ANKLE"), t, HumanJoint.valueOf(s + "HEEL"))) out[j]?.let { out[j] = mk + q.rotate(it - mk) }
         }
         return out
     }
@@ -419,7 +420,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
                     }
                 }
             }
-            val missingJoints = HumanJoint.entries.filter { it !in rest && it !in FACE_JOINTS }
+            val missingJoints = HumanJoint.entries.filter { it !in rest && it !in UNBONED_JOINTS }
             require(missingJoints.isEmpty()) { "the rig has no rest position for $missingJoints" }
             val names = bones.map { it.name }.toSet()
             val missingBones = map.names.filter { (b, n) -> n !in names && b !in map.optional }.values
@@ -749,7 +750,7 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
         val hands = if (prop == Prop.HANDS) Hands.OPEN else Hands.FIST
         if (planking) heldGround?.let { turn ->
             if (landmarks.size < PoseIdx.COUNT || landmarks.none { it.world != null }) return null
-            val seen = jointsFromWorldLandmarks(landmarks)
+            val seen = jointsToPose(landmarks, unreliableJoints(landmarks, legMinVisibility))
             if (asSeen) {
                 // the forearms on the floor (heavy's depth for them wobbles: one fist drawn lowest, the elbows 6-19 cm up, 26.30)...
                 val held = heldPlank(seen, unreliableJoints(landmarks, legMinVisibility), rig.rest, turn, prop, base) ?: return null
@@ -812,7 +813,8 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
 
 /**
  * The joints whose detector positions can't be trusted: their landmark lies past the picture's edge (the detector guesses where it
- * would be) or is barely visible. Knees, ankles and toes, which is where it happens in a side-on plank.
+ * would be) or is barely visible. Knees, ankles, toes and heels, which is where it happens in a side-on plank; a heel also when its
+ * ankle or toe is.
  */
 fun unreliableJoints(landmarks: List<Landmark>, minVisibility: Float = UNRELIABLE_VISIBILITY): Set<HumanJoint> {
     val out = HashSet<HumanJoint>()
@@ -823,6 +825,9 @@ fun unreliableJoints(landmarks: List<Landmark>, minVisibility: Float = UNRELIABL
     if (bad(PoseIdx.R_ANKLE)) { out += HumanJoint.R_ANKLE; out += HumanJoint.R_TOE }
     if (bad(PoseIdx.L_FOOT_INDEX)) out += HumanJoint.L_TOE
     if (bad(PoseIdx.R_FOOT_INDEX)) out += HumanJoint.R_TOE
+    // a heel turns its foot only while it and its foot are trusted: a rebuilt foot no longer matches the heel the detector saw
+    if (bad(PoseIdx.L_HEEL) || HumanJoint.L_ANKLE in out || HumanJoint.L_TOE in out) out += HumanJoint.L_HEEL
+    if (bad(PoseIdx.R_HEEL) || HumanJoint.R_ANKLE in out || HumanJoint.R_TOE in out) out += HumanJoint.R_HEEL
     return out
 }
 
