@@ -114,10 +114,10 @@ private fun DrawScope.thinBone(a: Offset, b: Offset, width: Float, pal: BonePale
 /**
  * The whole skeleton, hand-drawn: spine (vertebrae), ribs, pelvis, and for each arm a humerus with a radius
  * and ulna, and for each leg a femur with a tibia and fibula. The far side of the body is dimmer and thinner.
- * [at] maps a landmark to a screen position; joints below 0.3 visibility are left out.
+ * [at] maps a landmark to a screen position; joints the detector wasn't sure of ([seen]) are left out.
  */
-fun DrawScope.drawBoneSkeleton2D(lms: List<Landmark>, at: (Landmark) -> Offset, judgedSide: Char?, pal: BonePalette) {
-    fun vis(i: Int) = lms[i].visibility >= 0.3f
+fun DrawScope.drawBoneSkeleton2D(lms: List<Landmark>, at: (Landmark) -> Offset, judgedSide: Char?, pal: BonePalette, seen: (Int) -> Boolean = { lms[it].visibility >= 0.3f }) {
+    fun vis(i: Int) = seen(i)
     fun pos(i: Int) = at(lms[i])
     val inkW = 2.2.dp.toPx()
 
@@ -226,13 +226,15 @@ private val SKULL = listOf(
  */
 fun DrawScope.drawBoneSkeleton(
     lms: List<Landmark>, at: (Landmark) -> Offset, judgedSide: Char?, pal: BonePalette, yaw: Float = 0f, pitch: Float = 0f,
+    /** Whether point i was seen well enough to draw: the grading's limits ([PlankTolerances.sees]). */
+    seen: (Int) -> Boolean = { (lms.getOrNull(it)?.visibility ?: 0f) >= 0.3f },
 ) {
-    fun vis(i: Int) = (lms.getOrNull(i)?.visibility ?: 0f) >= 0.3f
+    fun vis(i: Int) = lms.getOrNull(i) != null && seen(i)
     fun pos(i: Int) = at(lms[i])
     val inkW = 2.2.dp.toPx()
     val shoulders = listOf(11, 12).filter(::vis)
     val hips = listOf(23, 24).filter(::vis)
-    if (shoulders.isEmpty() || hips.isEmpty()) return drawBoneSkeleton2D(lms, at, judgedSide, pal)
+    if (shoulders.isEmpty() || hips.isEmpty()) return drawBoneSkeleton2D(lms, at, judgedSide, pal, seen)
     val neck = shoulders.map(::pos).reduce { a, b -> mid(a, b) }
     val pelvis = hips.map(::pos).reduce { a, b -> mid(a, b) }
     val torso = (pelvis - neck).getDistance().coerceAtLeast(60.dp.toPx())

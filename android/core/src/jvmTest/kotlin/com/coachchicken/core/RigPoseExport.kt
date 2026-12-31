@@ -133,11 +133,11 @@ class RigPoseExport {
     /** A recording's frame (RECORDING=<path to a recording, e.g. app/src/test/resources/run.txt>; the first at or after [t] with joints). */
     private fun landmarksFromRecording(name: String, t: Long): Pair<List<Landmark>, Double> {
         val rec = PlankRecordingCodec.decode(File(name).readText())!!
-        val frame = rec.frames.first { it.tMs >= t && it.joints != null }
+        val frame = rec.frames.first { it.tMs >= t && it.landmarks != null }
         val xy = HashMap<Int, Pair<Double, Double>>()
-        PoseLog.LOGGED.forEachIndexed { q, idx ->
-            val x = frame.joints!![2 * q]; val y = frame.joints!![2 * q + 1]
-            if (!x.isNaN() && !y.isNaN()) xy[idx] = x.toDouble() to y.toDouble()
+        PoseLog.LOGGED.forEach { idx ->
+            val l = frame.landmarks!![idx]
+            if (l.visibility > 0f) xy[idx] = l.x.toDouble() to l.y.toDouble()
         }
         return withGuessedDepth(xy, rec.aspect.toDouble())
     }

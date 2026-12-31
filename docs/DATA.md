@@ -34,14 +34,19 @@ The data behind the card's replay. One header line, then one row per sample (abo
 to the end).
 
 ```
-#plank v2 startedAt=2026-11-19T19:54:44.762727Z aspect=1.3333 mirror=true goalMs=60000 durationMs=62301 completed=true scene=farm target=0.7581;0.5110;-0.1801;0.5691;0.14;R
--5448,1,0.00,,0.403,0.010,0.737,0.250,...        <- t_ms, grade, aura, hip flexion, then 19 joints x (x, y)
+#plank v3 startedAt=2026-12-23T07:50:54.124Z aspect=1.3333 mirror=true goalMs=60000 durationMs=61552 completed=true scene=farm target=0.3756;0.2995;0.9744;0.6360;0.0991;L detector=heavy
+-5448,1,0.00,,0.403,0.010,0.98,0.012,-0.561,-0.301,...   <- t_ms, grade, aura, hip flexion, then 33 points x (x, y, visibility, wx, wy, wz)
 ```
 
-The header's `v2` is the format's version. **v1** (every recording up to 0.8.0) is the same except for the `hip` column, which held
-the angle at the hip (180 = straight, no direction). v1 files still load: the angle becomes flexion, its size 180 minus the angle
-and its direction (flexion or extension) measured again from the row's joints; a row without joints counts as extension. A file
-with a version newer than the app knows is not read (rather than misread).
+The header's `v3` is the format's version. A file with a version newer than the app knows is not read (rather than misread). Older
+versions still load:
+- **v2** (0.8.1 to 0.9.2) stored, after the four first columns, only the picture x,y of the 19 logged joints, and **dropped any joint
+  seen at under 0.3**; from 0.7.0-3d.8 a block of 88 3D values followed (the feet's picture x,y, then the 21 points' world x,y,z and
+  visibility). Its dropped joints load as unseen, so a plank whose legs were rated under 0.3 (heavy rates legs low; a tester's knees
+  were past the picture's edge) replays without them. Planks without the 3D block don't replay. (v3 rows of 21 points, the logged
+  joints and the toes, written only by the 0.9.3-33.1 test build, also load.)
+- **v1** (up to 0.8.0) is v2 with the `hip` column holding the angle at the hip (180 = straight, no direction). It becomes flexion,
+  its size 180 minus the angle and its direction measured again from the row's joints; a row without joints counts as extension.
 
 Header keys:
 
@@ -53,24 +58,19 @@ Header keys:
 | `goalMs`, `durationMs`, `completed` | The goal (60 s), how long the plank lasted, and whether it reached the goal. |
 | `scene` | The location it happened in. Optional: missing or unknown means `farm`. |
 | `target` | The green goal zone when the plank started: `ax;ay;bx;by;halfWidth;side` (two endpoints in normalised image coordinates, the half width in image-height units, and `L` or `R`). Optional. |
+| `detector` | The pose model it was graded with (`lite`, `heavy`, ...): the card judges the points with that model's limits, as the session did. Optional (from v3): missing means `lite`. |
 
-Row columns:
+Row columns (v3):
 
 | Column | Meaning |
 |---|---|
 | `t_ms` | Milliseconds relative to the plank start (negative = lead-in). |
 | `grade` | 0 `NO_BODY`, 1 `NOT_PLANK`, 2 `OK`, 3 `PERFECT`. |
 | `aura` | The glow, 0..1. |
-| `hip` | The hip's flexion in degrees from straight: 0 straight, + flexion (hips up), − extension (hips down). Empty if it could not be measured, or if the legs were out of frame. In **v1** files it is the angle at the hip instead (180 = straight, unsigned); see below. |
-| 38 values | x, y for each of the 19 logged joints, in this order: nose, left and right shoulder, elbow, wrist, hip, knee, ankle, then left and right eye, ear and mouth corner. Empty where a joint was not found. |
+| `hip` | The hip's flexion in degrees from straight: 0 straight, + flexion (hips up), − extension (hips down). Empty if it could not be measured (the knee not seen well enough for the detector's limits). |
+| 198 values | For each of the detector's 33 points, in MediaPipe Pose's order (0 nose, 1-6 eyes, 7-8 ears, 9-10 mouth, 11-16 shoulders, elbows, wrists, 17-22 hands, 23-28 hips, knees, ankles, 29-32 heels and toes): picture x, y (normalised), the detector's visibility (0..1), and its world x, y, z (metres, hips at the origin, y down, as MediaPipe gives them; empty if the detector gives none). **Nothing is dropped for being unsure**: the card's replay and the live view judge each point the same way, from the visibility and the detector. |
 
-Frames with no body store no joints (whatever the model guessed was noise).
-
-Since 0.7.0-3d.8 a row may carry **88 more values**: the 3D points, so the card can replay the plank with the 3D character. First
-x, y for the left and right foot (in the picture, as above), then for each of the 19 joints and the two feet (21) the detector's
-world x, y, z (metres, hips at the origin, y down, as MediaPipe gives them) and the joint's visibility (0..1; the 3D character
-mistrusts joints under 0.5). Optional: rows without them (every recording before 3d.8, and frames with no body) replay in 2D,
-and readers take a row with 42, 4 + 38 or 4 + 38 + 88 cells.
+A frame with no body leaves all 198 empty (whatever the model guessed was noise).
 
 ## Backup: `aura-farm-backup-<date>.zip`
 
@@ -95,7 +95,7 @@ searched in part. (It was a share sheet first, but that only reaches the Claude 
 the phone are diagnosed. It holds the last 1000 lines.
 
 ```
-# Aura Farm pose log v3. Rows: t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
+# Aura Farm pose log v4. Rows: t_ms,phase,grade,type,plank_s,aura,tgt_off,aspect,nose_x,nose_y,...
 # camera=front on=true detector=lite delegate=cpu app=0.8.1 (t_ms is the on-screen t= clock)
 11720,READY,PERFECT,forearm,0.17,0.02,0.35,1.333,0.209,0.452,0.909,0.584,...
 # 13469 PLANK_START
@@ -121,13 +121,15 @@ Each data row is one frame (about 8 a second; 4 before the 3D character) and is 
 | `lsho_wx … rmou_wz` | The detector's 3D **world** position (metres from between the hips; x right, y down, z away from the camera) of the 16 points the 3D character is posed from: shoulders, elbows, wrists, hips, knees, ankles, ears, toes; then of the rest of the face (`nose`, `leye`, `reye`, `lmou`, `rmou`), which turns its head. Empty when the detector gave none. Added with issue #14; the face's added after 0.8.0-26.7, absent from older logs. |
 | `nose_v … rfoot_v` | Each joint's MediaPipe visibility (0..1), in the order of the joints above then the toes. Added with issue #14; absent from older logs. |
 | `nose_p … rfoot_p` | Each joint's MediaPipe *presence* (0..1), in the same order: evidence for telling "something is in the way" from "you got up", not used to judge anything yet. Added in v2. |
-| `det_ms` | How long the pose detector took on that frame, milliseconds (Android: MediaPipe's call alone, not the camera or the drawing), to compare models' cost on the phone. Empty where the platform doesn't time it (iOS for now). Added in v3, last in the row. |
+| `leyei_x … rheel_p` | The rest of the detector's 33 points, each as x, y, world x, y, z, visibility and presence: the inner and outer eye corners (`leyei`, `leyeo`, `reyei`, `reyeo`), the hands' pinky, index and thumb points (`lpinky` … `rthumb`) and the heels (`lheel`, `rheel`). Logged so the 3D character's heels (then hands and head) can be tuned on real runs. Added in v4. |
+| `det_ms` | How long the pose detector took on that frame, milliseconds (Android: MediaPipe's call alone, not the camera or the drawing), to compare models' cost on the phone. Empty where the platform doesn't time it (iOS for now). Added in v3, last in the row (v4's points come before it). |
 
 A row is **raw input and what the app decided**, nothing worked out from the joints: the measures the form checks use (hip flexion,
 thigh flexion, the hip's height in 3D and the rest, see [DESIGN.md](DESIGN.md#what-counts-as-a-plank)) are worked out again by
 whatever replays the log, under the rules it is testing. Logged ones went stale whenever a rule changed.
 
-**Versions.** The first line names the format: `# Aura Farm pose log v3. Rows: …`. v3 adds `det_ms` at the end of the row, and
+**Versions.** The first line names the format: `# Aura Farm pose log v4. Rows: …`. v4 adds the rest of the 33 points before
+`det_ms`; v3 adds `det_ms` at the end of the row, and
 the meta line names the detector's model (`detector=lite|full|heavy`) and where it runs (`delegate=cpu|gpu`, from 26.24); v2 is
 the same without them. A log whose first line has no number is v1
 (0.8.0 and before): after `aspect` it also had the derived columns `side`, `lower`, `body_deg`, `hip_deg` (later `hip_flex`),

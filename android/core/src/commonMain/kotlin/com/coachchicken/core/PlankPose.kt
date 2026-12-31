@@ -23,6 +23,9 @@ object PoseIdx {
     const val L_KNEE = 25; const val R_KNEE = 26
     const val L_ANKLE = 27; const val R_ANKLE = 28
     const val L_EAR = 7; const val R_EAR = 8
+    const val L_EYE_INNER = 1; const val L_EYE_OUTER = 3; const val R_EYE_INNER = 4; const val R_EYE_OUTER = 6
+    const val L_PINKY = 17; const val R_PINKY = 18; const val L_INDEX = 19; const val R_INDEX = 20; const val L_THUMB = 21; const val R_THUMB = 22
+    const val L_HEEL = 29; const val R_HEEL = 30
     const val L_FOOT_INDEX = 31; const val R_FOOT_INDEX = 32 // the toes
     const val COUNT = 33
 }
@@ -118,6 +121,16 @@ data class PlankTolerances(
         fun forDetector(model: String): PlankTolerances = if (model == "heavy") PlankTolerances(legMinVisibility = 0.1f) else PlankTolerances()
     }
 }
+
+/** The leg points, judged against [PlankTolerances.legMinVisibility] rather than [PlankTolerances.minVisibility]. */
+val LEG_POINTS = setOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+
+/**
+ * Whether the detector was sure enough of point [index] ([landmark]) to draw it: the limits the grading uses, so the live bones,
+ * the card's replay and its hip line show what was judged (a leg against its own limit).
+ */
+fun PlankTolerances.sees(index: Int, landmark: Landmark?): Boolean =
+    landmark != null && landmark.visibility >= (if (index in LEG_POINTS) legMinVisibility else minVisibility)
 
 /**
  * Which plank it is: all are planks (the owner, 14 Dec), told apart in the picture by the arms (straight: on the hands) and the knees
@@ -250,6 +263,13 @@ data class PlankMetrics(
 
 private fun Landmark.inFrame() = x in -0.02f..1.02f && y in -0.02f..1.02f
 private fun Landmark.within(margin: Float) = x in -margin..(1f + margin) && y in -margin..(1f + margin)
+
+/**
+ * Whether a leg point counts, as the grading has it: inside the picture and seen at [legMinVisibility], or a little past its edge
+ * (within [PlankTolerances.offFrameMargin]) and seen at [PlankTolerances.offFrameMinVisibility]. The heels turn the 3D feet by it.
+ */
+fun PlankTolerances.legPointCounts(l: Landmark?, legMinVisibility: Float = this.legMinVisibility): Boolean =
+    l != null && ((l.visibility >= legMinVisibility && l.inFrame()) || (l.visibility >= offFrameMinVisibility && l.within(offFrameMargin)))
 
 /** The joints a plank is judged on: the better-seen side of the body, with the lowest usable leg point. */
 internal class PlankJoints(

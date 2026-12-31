@@ -10,8 +10,6 @@ import com.coachchicken.core.Landmark
 import com.coachchicken.core.PlankGrade
 import com.coachchicken.core.PlankRecorder
 import com.coachchicken.core.PlankRecording
-import com.coachchicken.core.jointsOf
-import com.coachchicken.core.worldOf
 import com.coachchicken.core.TrackingWatch
 import com.coachchicken.core.PlankTarget
 import com.coachchicken.core.PlankTimeline
@@ -344,6 +342,7 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
                 startedAt = startedAt, aspect = lastAspect, mirror = _state.value.frontCamera, goalMs = timeline.durationMs,
                 durationMs = elapsed, completed = completed, frames = recorder.framesFor(plankStartCameraMs, cameraMs()),
                 target = plankTarget, scene = Scene.FARM, // the only location so far
+                detector = _state.value.poseModel,
             )
         } else null
         if (recording != null) runCatching { plankStore.save(recording) } // a failed save must not lose the session
@@ -447,8 +446,11 @@ class CoachController(private val scope: CoroutineScope, private val platform: C
 
             poseLog.addFrame(cameraMs(), if (freePose && before.phase == Phase.PLANKING) "POSING" else before.phase.name, landmarks, aspect, grade, tracker.smoothed, auraNow, offset, type, detectMs)
             lastAspect = aspect
-            val hipDeg = landmarks?.let { plankMetrics(it, aspect) }?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat() // flexion +, extension -
-            if (!freePose) recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { jointsOf(it) }, if (grade == PlankGrade.NO_BODY) null else landmarks?.let { worldOf(it) }) // no body: whatever the model guessed is noise
+            // flexion +, extension -; measured with the detector's limits, as graded (heavy's legs count from 0.1)
+            val hipDeg = landmarks?.let { plankMetrics(it, aspect, tol.minVisibility, tol.offFrameMinVisibility, tol.offFrameMargin, legMinVisibility = tol.legMinVisibility) }
+                ?.takeIf { it.lower != 'H' }?.hipFlexionDeg?.toFloat()
+            // the points as the session saw them, unsure ones too: the card judges them as the session did (no body: whatever the model guessed is noise)
+            if (!freePose) recorder.add(cameraMs(), grade.ordinal, auraNow, hipDeg, if (grade == PlankGrade.NO_BODY) null else landmarks)
             when (event) {
                 PlankTracker.Event.STARTED -> {
                     poseLog.addEvent(cameraMs(), "TRACKER_STARTED")

@@ -103,15 +103,25 @@ class ScreenshotTest {
         val base = card()
         val rec = base.recording!!
         val frames = rec.frames.map { fr ->
-            val j = fr.joints ?: return@map fr
-            val lms = MutableList(com.coachchicken.core.PoseIdx.COUNT) { com.coachchicken.core.Landmark(0f, 0f, 0f) }
-            com.coachchicken.core.PoseLog.LOGGED.forEachIndexed { q, idx ->
-                if (!j[2 * q].isNaN()) lms[idx] = com.coachchicken.core.Landmark(j[2 * q], j[2 * q + 1], 0.9f, world = com.coachchicken.core.Vec3(j[2 * q] * 1.33, j[2 * q + 1].toDouble(), 0.0))
-            }
-            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipFlexionDeg, fr.joints, com.coachchicken.core.worldOf(lms))
+            val lms = fr.landmarks ?: return@map fr
+            com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, fr.hipFlexionDeg, lms.map {
+                if (it.visibility <= 0f) it else it.copy(visibility = 0.9f, world = com.coachchicken.core.Vec3(it.x * 1.33, it.y.toDouble(), 0.0))
+            })
         }
-        val rec3d = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene)
+        val rec3d = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene, detector = "heavy")
         paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(base.copy(recording = rec3d)) } } } }
+    }
+
+    /**
+     * A plank whose knees were out of the picture (a tester's: 16 of 242 frames with a hip angle): the chart shows the few readings as
+     * dots and says why the rest are missing.
+     */
+    @Test fun plankCardKneesUnseen() {
+        val base = card()
+        val rec = base.recording!!
+        val frames = rec.frames.mapIndexed { i, fr -> com.coachchicken.core.RecFrame(fr.tMs, fr.grade, fr.aura, if (fr.tMs >= 0 && i % 15 != 0) null else fr.hipFlexionDeg, fr.landmarks) }
+        val sparse = com.coachchicken.core.PlankRecording(rec.startedAt, rec.aspect, rec.mirror, rec.goalMs, rec.durationMs, rec.completed, frames, rec.target, rec.scene)
+        paparazzi.snapshot { MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { PlankCardView(base.copy(recording = sparse)) } } } }
     }
 
     /** The first frame of the win beat has the egg at scale 0; that used to crash on a zero-radius gradient. */
@@ -210,12 +220,8 @@ class StartSequenceScreenshotTest {
     private fun pose(): PoseUi {
         val text = javaClass.classLoader!!.getResource("run.txt")!!.readText()
         val rec = com.coachchicken.core.PlankRecordingCodec.decode(text)!!
-        val frame = rec.frames.first { it.tMs >= 20_000 && it.joints != null }
-        val lms = MutableList(33) { com.coachchicken.core.Landmark(0f, 0f, 0f) }
-        com.coachchicken.core.PoseLog.LOGGED.forEachIndexed { q, idx ->
-            val x = frame.joints!![2 * q]; val y = frame.joints!![2 * q + 1]
-            if (!x.isNaN() && !y.isNaN()) lms[idx] = com.coachchicken.core.Landmark(x, y, 1f)
-        }
+        val frame = rec.frames.first { it.tMs >= 20_000 && it.landmarks != null }
+        val lms = frame.landmarks!!
         return PoseUi(lms, rec.aspect, com.coachchicken.core.PlankGrade.PERFECT, 1f, aura = 0.8f, streak = 0.5f, judgedSide = rec.target?.side, target = rec.target)
     }
 

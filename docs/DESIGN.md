@@ -149,7 +149,13 @@ After a plank, and from the calendar, a card shows: the plank's duration; a repl
 happened in) with a timeline you can scrub; the form at each moment (perfect, good, or not a plank); and a hip flexion graph
 (−30° to +30°, flexion up, extension down, with the perfect and OK bands) with its average, range, how much was perfect and the best streak. The replay is smoothed so it does not flicker, and it stops
 at the last frame of *perfect* form before you left it. The data is `core/PlankCard.kt` (`CardTrack`): a Gaussian smoothing of
-the hip's flexion, grade, aura and joints, a streak filter, and the stop rule. Several planks in a day can be swiped between.
+the hip's flexion, grade and aura, a streak filter, and the stop rule. Several planks in a day can be swiped between.
+
+The replay is the session's own 3D drawing fed the points the plank kept: every point the detector gave, unsure ones included, judged
+with the plank's detector's limits (`PlankTolerances.sees`, the same rule as the live bones and the grading), so the card shows what
+the session showed. There is no 2D replay: planks from before 3D points were kept show the place and a note. When under a third of
+a plank's frames have a hip angle (`CardTrack.kneesUnseen`: the hip is measured to the knee, and a tester's knees past the picture's
+edge left 16 of 242), the graph says "Knees out of frame"; a lone reading shows as a dot.
 
 ## The streak and calendar
 

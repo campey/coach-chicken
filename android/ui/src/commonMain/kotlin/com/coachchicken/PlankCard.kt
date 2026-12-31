@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import com.coachchicken.core.lerpLandmarks
+import com.coachchicken.core.sees
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -390,20 +391,22 @@ private fun DrawScope.label(tm: TextMeasurer, text: String, at: Offset, color: C
 @Composable
 private fun FormCanvas(track: CardTrack, pos: Double, gs: Double, aura: Double, wallMs: Long, yaw: Float, pitch: Float, active: Boolean = true) {
     val rec = track.rec
-    // planks that kept the detector's 3D points replay with the 3D character (issue #14); older ones, 2D only, as the 2D skeleton
-    val in3d = drawsCharacter && remember(track) { rec.frames.any { it.world != null } }
-    val poses3d = remember(track) { if (in3d) rec.frames.map { it.landmarks() } else emptyList() }
-    // frame the skeleton once, from where the body was during the plank
+    val tol = track.tolerances
+    // the plank replays as the session drew it: the 3D character, from the points it saw, judged with the same detector's limits.
+    // Planks from before the 3D points were kept show the place alone
+    val in3d = drawsCharacter && track.replays
+    val poses = remember(track) { rec.frames.map { it.landmarks } }
+    // frame the body once, from the points seen during the plank
     val fit = remember(track) {
         val xs = ArrayList<Double>(); val ys = ArrayList<Double>()
         for (k in 0 until track.n) {
             if (track.t[k] < 0 || track.t[k] > track.stopS) continue
-            val j = track.joints[k] ?: continue
-            for (q in 0 until 13) {
-                val x = j[2 * q]; val y = j[2 * q + 1]
-                if (x.isNaN() || y.isNaN()) continue
-                xs += if (rec.mirror) rec.aspect - x * rec.aspect else x * rec.aspect
-                ys += y
+            val lms = poses[k] ?: continue
+            for (i in PoseLog.LOGGED) {
+                val l = lms[i]
+                if (!tol.sees(i, l)) continue
+                xs += (if (rec.mirror) rec.aspect - l.x * rec.aspect else l.x * rec.aspect).toDouble()
+                ys += l.y.toDouble()
             }
         }
         fun pct(v: List<Double>, f: Double): Double = v.sorted().let { if (it.isEmpty()) 0.0 else it[((it.size - 1) * f).toInt()] }
@@ -417,47 +420,49 @@ private fun FormCanvas(track: CardTrack, pos: Double, gs: Double, aura: Double, 
         val oy = (h * 0.8 - s * fit[3]).toFloat() // the body lies on the grass, below the horizon
         return Triple(s, ox, oy)
     }
+    /** The recorded points [f] of the way between the frames either side of the playhead. */
+    fun posesAt(pos: Double): Pair<List<Landmark>?, Int> {
+        val i = track.indexAt(pos)
+        val a = poses.getOrNull(i) ?: (0 until i).reversed().firstNotNullOfOrNull { poses.getOrNull(it) }
+        val b = poses.getOrNull(min(i + 1, track.n - 1)) ?: a
+        val f = if (i < track.n - 1 && track.t[i + 1] > track.t[i]) ((pos - track.t[i]) / (track.t[i + 1] - track.t[i])).coerceIn(0.0, 1.0) else 0.0
+        return (if (a != null && b != null) lerpLandmarks(a, b, f) else a) to i
+    }
+    val noReplay = rememberTextMeasurer()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(2.4f).padding(top = 6.dp)) {
     val boxW = constraints.maxWidth.toFloat(); val boxH = constraints.maxHeight.toFloat()
     Canvas(Modifier.matchParentSize()) {
         val w = size.width; val h = size.height
         val (s, ox, oy) = place(w, h)
-        // the scene where the plank happened: the field, level, behind the skeleton
+        // the scene where the plank happened: the field, level, behind the player
         val corner = 10.dp.toPx()
         clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(corner))) }) { drawScene(rec.scene, WorldView(), 0f, skyOnly = in3d && active) }
-        val i = track.indexAt(pos)
-        val a = track.joints.getOrNull(i) ?: (0 until i).reversed().firstNotNullOfOrNull { track.joints[it] } ?: return@Canvas
-        val b = track.joints.getOrNull(min(i + 1, track.n - 1)) ?: a
-        val f = if (i < track.n - 1 && track.t[i + 1] > track.t[i]) ((pos - track.t[i]) / (track.t[i + 1] - track.t[i])).coerceIn(0.0, 1.0) else 0.0
-        val lms = MutableList(33) { Landmark(0f, 0f, 0f) }
-        PoseLog.LOGGED.forEachIndexed { q, idx ->
-            val x0 = a[2 * q]; val y0 = a[2 * q + 1]
-            if (x0.isNaN() || y0.isNaN()) return@forEachIndexed
-            val x1 = b[2 * q].takeIf { !it.isNaN() } ?: x0; val y1 = b[2 * q + 1].takeIf { !it.isNaN() } ?: y0
-            lms[idx] = Landmark((x0 + (x1 - x0) * f).toFloat(), (y0 + (y1 - y0) * f).toFloat(), 1f)
+        if (!track.replays) {
+            val m = noReplay.measure("No replay: recorded before the app kept 3D points", TextStyle(fontSize = 11.sp, color = muted))
+            drawText(m, topLeft = Offset((w - m.size.width) / 2f, h - m.size.height - 8.dp.toPx()))
+            return@Canvas
         }
+        val (lms, i) = posesAt(pos)
+        if (lms == null) return@Canvas
         val inPlank = pos >= 0 && pos <= track.stopS + 1e-6
         val streak = if (inPlank) track.streak[i].toFloat() else 0f
         val grade = if (gs > 0.75) PlankGrade.PERFECT else if (gs > 0.3) PlankGrade.OK else PlankGrade.NOT_PLANK
-        val pose = PoseUi(lms, rec.aspect, grade, 0f, aura = aura.toFloat(), streak = streak, judgedSide = rec.target?.side, target = rec.target)
+        val pose = PoseUi(lms, rec.aspect, grade, 0f, aura = aura.toFloat(), streak = streak, judgedSide = rec.target?.side, target = rec.target,
+            legMinVisibility = tol.legMinVisibility)
         fun at(x: Float, y: Float) = Offset(ox + (if (rec.mirror) 1 - x else x) * rec.aspect * s, oy + y * s)
-        if (!in3d) drawGroundShadow(pose, 1f, ::at) // the 3D character brings its own
-        drawPoseScene(pose, wallMs, baseColor = gradeColor(gs), heightPx = s, yaw = yaw, pitch = pitch, bones = !in3d) { x, y -> at(x, y) }
+        // the zone, form dots and hip marker over the 3D player, as in the session
+        drawPoseScene(pose, wallMs, baseColor = gradeColor(gs), heightPx = s, yaw = yaw, pitch = pitch, bones = false) { x, y -> at(x, y) }
     }
     if (in3d && active) {
-        // the recorded 3D points between the two frames either side of the playhead, laid over the box as the 2D skeleton would be
-        val i = track.indexAt(pos)
-        val a = poses3d.getOrNull(i) ?: (0 until i).reversed().firstNotNullOfOrNull { poses3d.getOrNull(it) }
-        val b = poses3d.getOrNull(min(i + 1, track.n - 1)) ?: a
-        val f = if (i < track.n - 1 && track.t[i + 1] > track.t[i]) ((pos - track.t[i]) / (track.t[i + 1] - track.t[i])).coerceIn(0.0, 1.0) else 0.0
-        val lms = if (a != null && b != null) lerpLandmarks(a, b, f) else emptyList()
+        val (lms, i) = posesAt(pos)
         val grade = rec.frames.getOrNull(i)?.grade ?: 0
         CharacterPlayer(
-            lms, rec.aspect, { null }, front = rec.mirror,
+            lms ?: emptyList(), rec.aspect, { null }, front = rec.mirror,
             tint = when { gs > 0.75 -> Gold; gs > 0.3 -> Yellow; else -> Grey },
             orbit = { 0f }, // the card holds still: the replay is the thing to watch
             pan = { floatArrayOf(0f, 0f, 0f) },
-            planking = grade >= 2,
+            planking = grade >= 2, // ok or perfect, as the session decides it
             pictureView = {
                 // the box's edges in picture units; mirrored pictures are drawn flipped (below), so the unmirrored picture's place
                 val (s, ox, oy) = place(boxW, boxH)
@@ -465,6 +470,7 @@ private fun FormCanvas(track: CardTrack, pos: Double, gs: Double, aura: Double, 
                 floatArrayOf(-left / s, (boxW - left) / s, -oy / s, (boxH - oy) / s)
             },
             modifier = Modifier.matchParentSize().graphicsLayer { if (rec.mirror) scaleX = -1f },
+            detector = rec.detector ?: "lite",
         )
     }
     }
@@ -519,8 +525,22 @@ private fun HipChart(track: CardTrack, pos: Double, onScrub: (Double) -> Unit) {
         drawPath(path, muted.copy(alpha = 0.45f), style = Stroke(1.5.dp.toPx()))
         val cx = xOf(pos.coerceIn(track.startS, track.endS))
         clipRect(left = 0f, right = cx) { drawPath(path, ink, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round)) }
+        // a reading with none either side has no line to join: a dot, so a sparse plank still shows what was measured
+        for (k in 0 until track.n) {
+            val v = track.hip[k]
+            if (v.isNaN() || (k > 0 && !track.hip[k - 1].isNaN()) || (k < track.n - 1 && !track.hip[k + 1].isNaN())) continue
+            val x = xOf(track.t[k])
+            drawCircle(if (x <= cx) ink else muted.copy(alpha = 0.6f), 1.6.dp.toPx(), Offset(x, yOf(v)))
+        }
         drawLine(Violet, Offset(cx, top), Offset(cx, bottom), 1.5.dp.toPx())
         val v = track.hip.getOrNull(track.indexAt(pos))
         if (v != null && !v.isNaN()) drawCircle(Violet, 4.5.dp.toPx(), Offset(cx, yOf(v)))
+        // last, over the playhead
+        if (track.kneesUnseen) {
+            val m = tm.measure("Knees out of frame: the hip couldn't be measured", TextStyle(fontSize = 11.sp, color = ink))
+            val x = padL + (size.width - padL - padR - m.size.width) / 2f; val y = top + (bottom - top - m.size.height) / 2f
+            drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(x - 8.dp.toPx(), y - 4.dp.toPx()), Size(m.size.width + 16.dp.toPx(), m.size.height + 8.dp.toPx()), CornerRadius(6.dp.toPx()))
+            drawText(m, topLeft = Offset(x, y))
+        }
     }
 }

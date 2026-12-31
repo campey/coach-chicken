@@ -46,10 +46,32 @@ class PoseLogTest {
 
     @Test fun theFormatVersionIsInTheFirstLine() {
         assertTrue(PoseLog().render().lines().first().startsWith("# Aura Farm pose log v${PoseLog.VERSION}. Rows: t_ms,"))
-        assertEquals(3, PoseLog.VERSION)
+        assertEquals(4, PoseLog.VERSION)
     }
 
     /** How long the detector took on the frame (ms): the row's last column, to compare models' cost on the phone; empty if unknown. */
+    /**
+     * v4 logs all 33 of the detector's points, so the heels, hands and eye corners can be tuned on real runs (the 3D character's
+     * heels first): each extra point's picture x,y, its 3D point, visibility and presence, by name, before det_ms.
+     */
+    @Test fun allThirtyThreePointsAreLogged() {
+        val l = pose().toMutableList()
+        l[PoseIdx.L_HEEL] = Landmark(0.71f, 0.62f, 0.44f, 0.9f, world = Vec3(0.30, 0.65, -0.05))
+        val log = PoseLog()
+        log.addFrame(0, "PLANKING", l, 1f, PlankGrade.PERFECT)
+        val header = log.render().lines().first { it.startsWith("t_ms,") }.split(',')
+        val row = rows(log).single().split(',')
+        assertEquals(header.size, row.size)
+        fun cell(name: String) = row[header.indexOf(name).also { assertTrue(it >= 0, name) }]
+        assertEquals("0.710", cell("lheel_x")); assertEquals("0.620", cell("lheel_y"))
+        assertEquals("0.300", cell("lheel_wx")); assertEquals("0.650", cell("lheel_wy")); assertEquals("-0.050", cell("lheel_wz"))
+        assertEquals("0.44", cell("lheel_v")); assertEquals("0.90", cell("lheel_p"))
+        for (name in listOf("leyei", "leyeo", "reyei", "reyeo", "lpinky", "rpinky", "lindex", "rindex", "lthumb", "rthumb", "rheel")) {
+            assertTrue("${name}_x" in header && "${name}_wz" in header && "${name}_p" in header, name)
+        }
+        assertEquals("det_ms", header.last())
+    }
+
     @Test fun theDetectorsTimeEndsTheRow() {
         val log = PoseLog()
         log.addFrame(0, "READY", pose(), 1f, PlankGrade.OK, detectMs = 23)
@@ -81,7 +103,7 @@ class PoseLogTest {
         assertEquals("0.90", row[header.indexOf("lhip_v")])
         assertEquals("0.37", row[header.indexOf("lhip_p")], rows(log).single())
         assertTrue(header.indexOf("rfoot_v") < header.indexOf("nose_p"))
-        assertEquals(header.size - 2, header.indexOf("rfoot_p")) // then only the detector's time (v3)
+        assertEquals(header.indexOf("leyei_x") - 1, header.indexOf("rfoot_p")) // then the rest of the 33 (v4), then the detector's time
     }
 
     @Test fun theDetectorsWorldPositionsAndTheToesComeAtTheEndOfARow() {

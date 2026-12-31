@@ -13,7 +13,7 @@ data class CardStats(
 )
 
 /**
- * Everything the summary card draws, prepared from a [PlankRecording]: the hip's flexion, grade, aura and joints smoothed
+ * Everything the summary card draws, prepared from a [PlankRecording]: the hip's flexion, grade, aura smoothed
  * over time (so replaying looks calm rather than jittery), and where the plank stops being a plank.
  * Times are seconds relative to the plank start.
  */
@@ -40,14 +40,6 @@ class CardTrack(val rec: PlankRecording) {
         }
         out
     }
-    /** Per frame: 26 smoothed values (NaN = missing), or null when no body was seen. */
-    val joints: List<DoubleArray?> = run {
-        val sm = (0 until PlankRecordingCodec.JOINT_VALUES).map { k ->
-            gaussian(t, DoubleArray(n) { rec.frames[it].joints?.get(k)?.toDouble() ?: Double.NaN }, 0.3, keepMissing = true)
-        }
-        List(n) { i -> if (rec.frames[i].joints == null) null else DoubleArray(PlankRecordingCodec.JOINT_VALUES) { k -> sm[k][i] } }
-    }
-
     /**
      * Where the timer stops: the last frame of perfect form that is still before the final curve out. It needs two
      * perfect samples in a row (a lone blip does not count), a smoothed grade of at least ok, and the smoothed hip
@@ -64,6 +56,22 @@ class CardTrack(val rec: PlankRecording) {
             ?: inPlank.lastOrNull { rawGrade[it] >= 2 && nearUsual(it) }?.let { t[it] }
             ?: 0.0
         maxOf(stop, 1.0).coerceAtMost(maxOf(durS, 1.0))
+    }
+
+    /** The detector's limits for this plank's points ([sees]): planks from before the detector was kept were lite's. */
+    val tolerances: PlankTolerances = PlankTolerances.forDetector(rec.detector ?: "lite")
+
+    /** Whether the plank can be replayed: its points have 3D positions (planks from before 0.7.0-3d.8 have none). */
+    val replays: Boolean = rec.frames.any { f -> f.landmarks?.any { it.world != null } == true }
+
+    /**
+     * The knees were out of sight for most of the plank, so the hip, which is measured to the knee, mostly could not be: under a
+     * third of its frames have a hip angle (a tester's phone, the knees past the picture's edge: 16 of 242).
+     */
+    val kneesUnseen: Boolean = run {
+        val durS = rec.durationMs / 1000.0
+        val inPlank = (0 until n).filter { t[it] >= 0 && t[it] <= durS }
+        inPlank.isNotEmpty() && inPlank.count { !rawHip[it].isNaN() } < inPlank.size / 3.0
     }
 
     val startS: Double = if (n == 0) 0.0 else t[0]

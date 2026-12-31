@@ -1,5 +1,6 @@
 package com.coachchicken
 
+import com.coachchicken.core.sees
 import com.coachchicken.core.Exercise
 import com.coachchicken.core.Exercises
 import com.coachchicken.core.PoseIdx
@@ -421,7 +422,9 @@ fun DrawScope.drawPoseScene(
 
         if (pose.landmarks.size < 29) return
         val lms = pose.landmarks
-        fun visible(i: Int) = lms[i].visibility >= 0.3f
+        // seen well enough to draw: the grading's limits, the legs against the detector's own (heavy's from 0.1)
+        val tol = PlankTolerances(legMinVisibility = pose.legMinVisibility)
+        fun visible(i: Int) = tol.sees(i, lms[i])
         val base = baseColor ?: when (pose.grade) {
             PlankGrade.PERFECT -> Gold
             PlankGrade.OK -> Yellow
@@ -456,7 +459,7 @@ fun DrawScope.drawPoseScene(
         }
 
         val palette = BonePalette(ink = Ink, fill = base, shine = Color.White)
-        if (bones) drawBoneSkeleton(lms, { at(it) }, pose.judgedSide, palette, yaw, pitch)
+        if (bones) drawBoneSkeleton(lms, { at(it) }, pose.judgedSide, palette, yaw, pitch, seen = ::visible)
         drawFormDots(pose) { at(it) }
         if (pose.hipInZone == true) {
             val judgedHip = if (pose.judgedSide == 'L') 23 else 24

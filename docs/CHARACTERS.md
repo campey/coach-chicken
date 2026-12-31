@@ -269,6 +269,23 @@ stretch as the limbs. Finger bones are found by their CC/AccuRig names (`_L_Inde
 In a plank the fists are turned about the hand's length until the palm faces the other hand (`plankFists`), so each rests on its
 little-finger side with the thumb up, as people hold them; palm down, the curled fingers sank into the floor (the 6 Dec log).
 
+### Feet: the heels turn them
+
+Each foot bone is aimed ankle to toe (the ball of the foot). That alone leaves how it rolls about that line to the shin it hangs
+from, and on 25 Dec (0.9.3-34.1, heavy, a forearm plank on the toes) the feet were drawn rolled 27 (far) and 51 degrees (near)
+off what the detector saw, every frame, the near foot twisted onto its side. The detector's heel points fix it: `retarget` turns
+each foot about its length until "up its back" (ankle minus heel) points where the heel puts it (at rest the sole is flat, so
+that is straight up), as the chest is turned by its shoulders. Replayed through the driver on that log: 0 and 0 degrees (10-90%
+within 2). The heels are among the surest leg points (0.94 near, 0.67 far, where that far ankle was 0.27 and the far knee 0.09).
+
+A heel is used only while it counts as the grading counts a leg point (`PlankTolerances.legPointCounts`: inside the picture at
+the detector's leg limit, or up to 40% past its edge at 0.5) and its foot is trusted (`unreliableJoints`): not when its ankle or toe
+is rebuilt, which no longer matches the heel the detector saw; then the foot is aimed ankle to toe as before. On 26 Dec the feet
+were at the picture's left edge: with the driver's own edge rule (2%) the near heel was set aside on 470 of 502 plank frames,
+though rated 0.58-0.65 and shaped like heels inside the picture; with the grading's, the near foot's roll in the forearm plank
+went from 52 degrees off (median) to 0. Frames whose toes were past the edge too still fall back, as the toes are rebuilt. Wherever a leg is swung whole (a lifted shin, a lifted foot brought down), its heel goes with it. Heels are joints
+no bone runs to (`UNBONED_JOINTS`, with the face's points): optional in a rig, and not part of the body's floor in grading.
+
 ### Toes
 
 In a plank the ball of the foot carries the weight and the toes bend up so their pads lie flat. Grounding puts the ball (the lowest

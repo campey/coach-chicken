@@ -117,6 +117,8 @@ enum class HumanJoint {
      * for them, and nothing else measures on them.
      */
     NOSE, L_EAR, R_EAR,
+    /** The heels ([HEEL_JOINTS]): no bone runs to them either; each turns its foot about the ankle-to-toe line ([retarget]). Optional. */
+    L_HEEL, R_HEEL,
 }
 
 /**
@@ -143,6 +145,12 @@ const val NEUTRAL_NOSE_DROP_DEG = 12.0
 
 /** The joints that only turn the head: the nose and the ears. */
 val FACE_JOINTS: Set<HumanJoint> = setOf(HumanJoint.NOSE, HumanJoint.L_EAR, HumanJoint.R_EAR)
+
+/** The heels: they only turn the feet, and a rig needs no rest position for them. */
+val HEEL_JOINTS: Set<HumanJoint> = setOf(HumanJoint.L_HEEL, HumanJoint.R_HEEL)
+
+/** The joints no bone runs to (the face's points and the heels): optional in a rig, and not part of the body's extent or floor. */
+val UNBONED_JOINTS: Set<HumanJoint> = FACE_JOINTS + HEEL_JOINTS
 
 /**
  * The bones the pose drives: each points from [from] to [to], hangs from [parent], and (the trunk and head) gets its twist from the
@@ -172,6 +180,10 @@ enum class HumanBone(
     R_THIGH(HIPS, HumanJoint.R_HIP, HumanJoint.R_KNEE),
     R_CALF(R_THIGH, HumanJoint.R_KNEE, HumanJoint.R_ANKLE),
     R_FOOT(R_CALF, HumanJoint.R_ANKLE, HumanJoint.R_TOE),
+    ;
+
+    /** The foot's heel, which turns it about its length ([retarget]); null for every other bone. */
+    val heel: HumanJoint? get() = when (this) { L_FOOT -> HumanJoint.L_HEEL; R_FOOT -> HumanJoint.R_HEEL; else -> null }
 }
 
 /**
@@ -199,6 +211,11 @@ fun retarget(rest: Map<HumanJoint, Vec3>, measured: Map<HumanJoint, Vec3>): Map<
             (if (angle > limit) Quat.IDENTITY.slerp(rel, limit / angle) else rel) * parentDelta
         } else if (rs0 != null && rs1 != null && ms0 != null && ms1 != null) {
             Quat.fromToWithTwist(restDir, rs1 - rs0, nowDir, ms1 - ms0)
+        } else if (bone.heel?.let { measured[it] } != null) {
+            // a foot with its heel seen: aimed ankle to toe, and turned about that line until up its back (ankle minus heel) is
+            // where the heel puts it; at rest the sole is flat, so that is straight up. Carried over from the shin instead, the
+            // feet were rolled 27 and 51 degrees off on a forearm plank (25 Dec, FeetTest)
+            Quat.fromToWithTwist(restDir, Vec3(0.0, 1.0, 0.0), nowDir, m0 - measured.getValue(bone.heel!!))
         } else {
             // a limb: carry the rest direction along with the parent, then the smallest turn onto the measured direction,
             // so its twist follows the parent instead of spinning freely
@@ -376,6 +393,13 @@ fun jointsFromWorldLandmarks(landmarks: List<Landmark>): Map<HumanJoint, Vec3> =
     jointsFromLandmarks { i -> landmarks.getOrNull(i)?.world?.let(::mediaPipeWorldToModel) }
 
 /**
+ * The joints to pose from: [jointsFromWorldLandmarks] without a heel that can't be trusted ([unreliable]: unsure, past the picture's
+ * edge, or its foot rebuilt), so that foot is aimed ankle to toe alone rather than turned by a heel that no longer matches it.
+ */
+fun jointsToPose(landmarks: List<Landmark>, unreliable: Set<HumanJoint>): Map<HumanJoint, Vec3> =
+    jointsFromWorldLandmarks(landmarks).filterKeys { it !in HEEL_JOINTS || it !in unreliable }
+
+/**
  * The canonical joints from MediaPipe's 33 landmarks, given as model-space points (see the caller for the conversion from
  * MediaPipe's axes). Joints whose landmarks are missing are left out.
  */
@@ -395,6 +419,7 @@ fun jointsFromLandmarks(p: (Int) -> Vec3?): Map<HumanJoint, Vec3> {
     put(HumanJoint.R_ELBOW, p(PoseIdx.R_ELBOW)); put(HumanJoint.R_WRIST, p(PoseIdx.R_WRIST))
     put(HumanJoint.L_KNEE, p(PoseIdx.L_KNEE)); put(HumanJoint.L_ANKLE, p(PoseIdx.L_ANKLE)); put(HumanJoint.L_TOE, p(PoseIdx.L_FOOT_INDEX))
     put(HumanJoint.R_KNEE, p(PoseIdx.R_KNEE)); put(HumanJoint.R_ANKLE, p(PoseIdx.R_ANKLE)); put(HumanJoint.R_TOE, p(PoseIdx.R_FOOT_INDEX))
+    put(HumanJoint.L_HEEL, p(PoseIdx.L_HEEL)); put(HumanJoint.R_HEEL, p(PoseIdx.R_HEEL))
     return out
 }
 
@@ -616,9 +641,12 @@ fun liftShins(m: MutableMap<HumanJoint, Vec3>, ballHeight: Double) {
         val k = m[knee] ?: continue; val t = m[toe] ?: m[ankle] ?: continue
         if (t.y >= floor + ballHeight) continue
         val q = swingTo(k, t, floor + ballHeight) ?: continue
-        for (j in listOf(ankle, toe)) m[j]?.let { m[j] = k + q.rotate(it - k) }
+        for (j in listOf(ankle, toe, heelOf(ankle))) m[j]?.let { m[j] = k + q.rotate(it - k) } // the foot swings whole, heel too
     }
 }
+
+/** The heel of the foot whose ankle is [ankle]. */
+fun heelOf(ankle: HumanJoint): HumanJoint = if (ankle == HumanJoint.L_ANKLE) HumanJoint.L_HEEL else HumanJoint.R_HEEL
 
 /**
  * A forearm plank's floor found from the body itself, for when gravity can't be trusted: the detector's 3D points don't follow the
