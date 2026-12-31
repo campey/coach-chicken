@@ -91,7 +91,7 @@ jobs:
           path: aura-farm-assets
           sparse-checkout: built
       - name: Get the heavy pose model (downloaded and checksummed by the Android build; ios/project.yml bundles it)
-        if: steps.secrets.outputs.skip != 'true'
+        if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'
         run: gradle -p android :app:downloadPoseModels
       - name: Generate the Xcode project and install MediaPipe
         if: steps.secrets.outputs.skip != 'true' && steps.version.outputs.skip_build != 'true'

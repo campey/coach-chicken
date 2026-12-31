@@ -127,7 +127,7 @@ Signing is Xcode's automatic signing through an **App Store Connect API key**: n
 Without them the workflow says so and stops (it doesn't fail). Keep the `.p8` in the password manager; never commit it.
 
 After the upload the workflow sends the build to the testers outside the team (`tools/testflight_distribute.py`, through the same
-API key): it waits for Apple to process it, sets **What to Test** from the release notes' opening line, adds it to **every external
+API key): it waits for Apple to process it, sets **What to Test** from the release notes' opening line (unless one was already written in App Store Connect, which is kept), adds it to **every external
 tester group** (the public link's group among them; to limit it, set the repository variable `TESTFLIGHT_GROUPS` to group names,
 comma-separated) and **submits it for beta review**. Internal testers see a build at once; external testers once Apple approves it,
 usually within a day. Anyone can join through the **public link**, https://testflight.apple.com/join/wnNdTvkX (in the README and

@@ -134,14 +134,19 @@ def main() -> int:
     if whats_new:
         status, locs = api.call("GET", f"/v1/builds/{build_id}/betaBuildLocalizations")
         mine = next((l for l in locs.get("data", []) if l["attributes"].get("locale") == "en-US"), None)
-        if mine:
+        if mine and (mine["attributes"].get("whatsNew") or "").strip():
+            # someone wrote one already (in App Store Connect): theirs stands
+            status, r = None, {}
+            print("What to Test already set; left as it is.")
+        elif mine:
             status, r = api.call("PATCH", f"/v1/betaBuildLocalizations/{mine['id']}",
                                  {"data": {"type": "betaBuildLocalizations", "id": mine["id"], "attributes": {"whatsNew": whats_new}}})
         else:
             status, r = api.call("POST", "/v1/betaBuildLocalizations", {"data": {"type": "betaBuildLocalizations",
                                  "attributes": {"locale": "en-US", "whatsNew": whats_new},
                                  "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}})
-        print("What to Test set." if status in (200, 201) else f"::warning::What to Test not set ({detail(r)}); the review doesn't need it.")
+        if status is not None:
+            print("What to Test set." if status in (200, 201) else f"::warning::What to Test not set ({detail(r)}); the review doesn't need it.")
 
     # 3. The external groups
     status, groups = api.call("GET", f"/v1/apps/{app}/betaGroups?" + q({"limit": 200}))
