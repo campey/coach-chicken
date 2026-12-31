@@ -6,6 +6,8 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-31
+
 ### Fixed
 - **A plank's card replays it even when the detector was unsure of parts of you.** The card dropped every point rated under 0.3, so
   a tester whose far arm was hidden and knees past the picture's edge got a card with no skeleton and an empty hip chart, though the
