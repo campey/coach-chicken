@@ -1,0 +1,14 @@
+Aura Farm (formerly Coach Chicken)
+Copyright 2023-2027 David Campey
+
+Developed by David Campey in the Afrolabs Experimental Software (Pty) Ltd indie collective.
+
+The source code in this repository is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The app's content (its art, characters, skins, scenes, sounds, music, models, animations and store items) is not covered by
+that licence: it is licensed separately (see CONTENT.md). The name "Aura Farm", the rubber chicken mascot and the app icon
+are trademarks and are not licensed either (see TRADEMARKS.md).
+
+This product includes software developed by others:
+- MediaPipe (Google LLC), including its pose landmarker models, under the Apache License, Version 2.0.
+- Filament (Google LLC), under the Apache License, Version 2.0.

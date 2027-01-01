@@ -8,8 +8,10 @@ building v0.6.0. Everything after that is a proposal, ordered by how much it unl
 
 These change what gets built, and only the maintainer can make them:
 
-1. **Licence.** There is none, so by default nobody else may reuse the code, which does not suit "collaborators". Common choices are
-   MIT or Apache-2.0 (permissive), or GPL-3.0 (changes must stay open). Not chosen yet.
+1. **Licence.** *Decided (Jan 2027, #5):* the code is Apache-2.0 ([LICENSE](../LICENSE)); content (art, characters, skins,
+   scenes, sounds, models, store items) is licensed separately and kept out of the open licence ([CONTENT.md](../CONTENT.md)),
+   ahead of an in-app store; the name, mascot and icon are trademarks ([TRADEMARKS.md](../TRADEMARKS.md)). GPL was ruled out
+   as it sits badly with the App Store.
 2. **The next exercise (or two), and timed or counted.** The plank is a timed hold. Push-ups or squats are *reps* and need a different
    kind of timeline and card. See *Next*.
 3. **Google Play?** Sideloaded APKs from GitHub work today. Play needs the application id to be final (it now is: `com.aurafarm`), a
@@ -28,7 +30,7 @@ These change what gets built, and only the maintainer can make them:
 | **CI on every pull request**: run `:core:test` and the screenshot tests. Today tests run only when a release is built, so a broken change is found late. | S |
 | Update the published **v0.6.0 release page** with the real notes: it still has the generic text and no upgrade steps, and the package change needs them. The text is drafted in [release-notes/v0.6.0.md](release-notes/v0.6.0.md). | S |
 | **Audit the network.** The APK holds the Internet permission through MediaPipe's telemetry dependency ([DESIGN.md](DESIGN.md#privacy)). Capture the app's traffic to see what, if anything, it sends; try removing `INTERNET` (`tools:node="remove"`) and test on a device that pose detection and everything else still work; then state the privacy claim precisely. | S-M |
-| Add a **Gradle wrapper** (so `./gradlew` works and the version is pinned), a licence (decision 1), and issue templates. | S |
+| Add a **Gradle wrapper** (so `./gradlew` works and the version is pinned) and issue templates. (The licence is done: decision 1.) | S |
 
 ## Next
 

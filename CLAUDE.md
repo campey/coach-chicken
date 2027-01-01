@@ -70,5 +70,6 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
 | The 3D character (issue #14) | `core/Rig.kt`, `core/CharacterRig.kt`; `ui/CharacterPlayer.kt` (+ `androidMain`, `iosMain`), `ios/AuraFarm/CharacterView.mm`; [docs/CHARACTERS.md](docs/CHARACTERS.md) |
 | The card | `core/PlankCard.kt`, `ui/PlankCard.kt` |
 | Formats | `core/PlankRecording.kt`, `Backup.kt`, `Zip.kt`, `SessionLog.kt`, `PoseLog.kt` |
+| Licence | Code: Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Content (art, sounds, models, characters, store items): separately licensed, not open ([CONTENT.md](CONTENT.md)); new content goes in the private assets repository |
 | Roadmap and open decisions | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | What to check on a phone | [docs/DEVICE-CHECKLIST.md](docs/DEVICE-CHECKLIST.md) |
