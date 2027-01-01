@@ -97,8 +97,14 @@ Xcode's build runs Gradle to build the shared Kotlin framework first. See [docs/
 ## Contributing
 
 Issues and ideas are welcome on the [issue tracker](https://github.com/campey/coach-chicken/issues). Start with
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). There is no licence file yet, so by default nobody has the right to reuse the code;
-adding one is on the [roadmap](docs/ROADMAP.md).
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Licence
+
+The **code** is open source under the [Apache License 2.0](LICENSE). The app's **content** (art, characters, skins, scenes,
+sounds, models and store items) is licensed separately and is not open source: see [CONTENT.md](CONTENT.md). "Aura Farm", the
+rubber chicken and the app icon are trademarks ([TRADEMARKS.md](TRADEMARKS.md)), so a fork needs its own name and art.
+Copyright 2023-2027 David Campey ([NOTICE](NOTICE)).
 
 ## Credits
 
