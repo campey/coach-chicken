@@ -4,7 +4,7 @@ Sizes are rough: **S** is under a day, **M** a few days, **L** a week or more. R
 **medium** or **low**.
 
 **1.0 means:** in both stores (Google Play and the App Store), push-ups as well as the plank, a first Battle Pass and item store,
-a league, Coach Chicken in 3D with his real squeak, a privacy statement that is exact, and a 3D body people trust.
+a league, Coach Chicken in 3D with his real squeak, a website at aurafarm.af, a privacy statement that is exact, and a 3D body people trust.
 
 ## Where it is (v0.9.3)
 
@@ -69,6 +69,7 @@ All the store and release admin.
 | The debug readout into Options (on by default until 1.0; decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
 | The application id: Android to `ws.labs.aurafarm`, or `af.aurafarm` on both (decision 4), with a very clear back up and restore so nobody loses their planks; before the store listings fix it for good | [#11](https://github.com/campey/coach-chicken/issues/11) | M | medium |
 | Google Play: internal test, the 12-tester 14-day closed test, a beta track, release, **with the existing signing key** | [#34](https://github.com/campey/coach-chicken/issues/34) | M, plus ~3 weeks of waiting | high |
+| The website at aurafarm.af, first pages: home with the download links, the privacy policy (#36), support (both listings need these URLs) | [#44](https://github.com/campey/coach-chicken/issues/44) | S-M | high |
 | App Store release: listing, privacy answers, App Review | [#35](https://github.com/campey/coach-chicken/issues/35) | M | high |
 | Xcode 27 / the iOS 27 SDK (deadline April 2027, see above) | [#38](https://github.com/campey/coach-chicken/issues/38) | S | required |
 
@@ -95,6 +96,7 @@ privacy policy (#36) and the stores' privacy answers must cover it.
 | Item | Issue | Effort | ROI |
 |---|---|---|---|
 | The league and leaderboards (above) | | L | high |
+| The website's account deletion page (Google Play requires one for apps with accounts) | [#44](https://github.com/campey/coach-chicken/issues/44) | S | required |
 | Streak repair | [#19](https://github.com/campey/coach-chicken/issues/19) | S-M | medium |
 | Aura sparkles for others' milestones | | M | medium |
 
@@ -114,11 +116,13 @@ and the skeleton options, bought through Apple's and Google's in-app purchases (
 | Item | Issue | Effort | ROI |
 |---|---|---|---|
 | The first Battle Pass and the item store, with the lobby, locker, store, pass, quest and stats screens, StoreKit 2 and Play Billing, and the content pipeline for the packs | [#41](https://github.com/campey/coach-chicken/issues/41) | L (several times over: split it when it starts) | high |
+| The website's terms: terms of use, and the terms for the pass and store items | [#44](https://github.com/campey/coach-chicken/issues/44) | S | required |
 
 ### 1.0
 
 | Item | Issue | Effort | ROI |
 |---|---|---|---|
+| The website complete: press and credits, linked from the app, the listings and the README | [#44](https://github.com/campey/coach-chicken/issues/44) | S | medium |
 | The repository renamed to `aura-farm` (decision 3) | | S | low |
 | The debug readout off by default (decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
 
