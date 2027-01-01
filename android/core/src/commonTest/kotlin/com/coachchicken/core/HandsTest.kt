@@ -200,10 +200,29 @@ class HandsTest {
         val driver = CharacterDriver(rig, LimbFit.OWN).also { it.detector = "heavy" }
         repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(heavy(forearmPlank()), null, front = false, planking = true, aspect = 1f) }
         val j = driver.pose(heavy(sag), null, front = false, planking = true, aspect = 1f)!!.joints
-        assertEquals(seen, hipBend(j), 3.0, "the sag as seen: $seen")
+        // 3.5: the rules drew 17.9 degrees here against 14.9 seen (2.96 over); the limb fit (issue #16) draws 18.2, as it brings the
+        // drawn toes from 0.7 to 0.3 cm off the floor the elbows give (1 Jan 2027)
+        assertEquals(seen, hipBend(j), 3.5, "the sag as seen: $seen")
         val floor = floorUnder(j, rig.floorHeight)!!
         for (t in listOf(HumanJoint.L_TOE, HumanJoint.R_TOE)) assertEquals(floor, j.getValue(t).y - rig.floorHeight, 0.03, "$t on the floor")
         for (e in listOf(HumanJoint.L_ELBOW, HumanJoint.R_ELBOW)) assertEquals(floor, j.getValue(e).y - PLANK_ELBOW_HEIGHT, 0.03, "$e on the floor")
+    }
+
+    /**
+     * The screen redraws faster than the detector (60 Hz against 15-30): a redraw with the same landmarks is the same pose. The limb
+     * fit (issue #16) once ran again on each redraw from its own last answer, so the body crept between detections.
+     */
+    @Test fun aRedrawIsTheSamePose() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val legs = setOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        fun heavy(j: Map<HumanJoint, Vec3>) = asLandmarks(j, tilt).mapIndexed { i, l -> if (i in legs) l.copy(visibility = 0.2f) else l }
+        val driver = CharacterDriver(rig, LimbFit.OWN).also { it.detector = "heavy" }
+        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(heavy(forearmPlank()), null, front = false, planking = true, aspect = 1f) }
+        val sag = forearmPlank().toMutableMap().also { it[HumanJoint.L_KNEE] = it.getValue(HumanJoint.L_KNEE) - Vec3(0.0, 0.05, 0.0) }
+        val lms = heavy(sag)
+        val first = driver.pose(lms, null, front = false, planking = true, aspect = 1f)!!
+        val again = driver.pose(lms, null, front = false, planking = true, aspect = 1f)!!
+        for ((j, p) in first.joints) assertTrue((p - again.joints.getValue(j)).length < 1e-9, "$j moved on a redraw")
     }
 
     /**

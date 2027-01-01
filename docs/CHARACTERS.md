@@ -257,6 +257,27 @@ renderers set these matrices. Measuring the player instead (`LimbFit.PLAYER`, th
 since foreshortening only shortens) is there but not the default: from the 30 Nov log's 2D points it shrank every limb by about a
 fifth (foreshortening and perspective), so it waits for logs with the detector's 3D points.
 
+### The limbs fitted to the floor (heavy, issue #16)
+
+With the heavy detector, a held plank's limbs are fitted rather than drawn as the rules leave them (`fitPlankLimbs`, core
+`LimbFit.kt`; `CharacterDriver.fitLimbs`, on). Each drawn bone points along its held joints' direction with the skeleton's own
+length, so a Gauss–Newton least-squares fit solves, each frame, for the upper arms', forearms', thighs' and shins' directions, each
+foot's turn (toe and heel together) and the floor's height:
+
+- each segment the detector is trusted on stays where it was seen (the rules' guesses for lost legs are only a weak prior: a
+  straight knee, the foot as guessed);
+- both front contacts (elbows, or wrists on the hands) and both back ones (the balls of the feet, or the knees) rest on one floor;
+- the floor stays at least 0.8 of the arm below the shoulders (left free, it rose to a badly seen torso and laid the skeleton flat);
+- each foot keeps its seen angle to the shin, so a turned shin carries the foot with it;
+- last frame's solution is kept (a fixed memory of one frame).
+
+On the two fixture logs (the replay, `BodyReplayTest`, 1 Jan 2027), median / 90th percentile: floating 0.8 / 1.9 cm → 0.2 / 0.3
+with the whole body seen, 6.2 / 22.4 → 0.4 / 0.6 with the feet past the picture's edge, 13.5 / 19.1 → 0.2 / 0.5 on the hands; one
+elbow or hand off the floor 2.9 / 6.6 → 0.5 / 1.1 cm; foot roll 0-1 degrees. It adds 0.1-0.5 ms to each new detection on the JVM
+(redraws between detections reuse the fitted joints). The three
+approaches tried first (the legs alone, the whole body, smoothing the points' paths) and their numbers are on issue #16. The lite
+detector's path is unchanged.
+
 ### Hands
 
 The detector doesn't see fingers, so the hands are posed: fists by default (`Hands.FIST`), as a plank is held. Each finger segment
