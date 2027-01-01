@@ -52,8 +52,17 @@ Logs go in `core/src/jvmTest/resources/replay/`, read as files: the common fixtu
 
 - The two fixture logs: 25 Dec 2026 (a forearm plank, whole body in the picture) and 26 Dec 2026 (forearm, high, forearm; feet at the
   picture's edge), both 0.9.3-34.1, heavy on the GPU. Pose logs only: none of their pictures.
-- Limits: each metric's value now, rounded up, plus a margin (10%, or 1 cm / 2° / 1 point where that's larger), so noise doesn't fail a
-  pull request but a real regression does.
+- Limits: each metric's value now, plus a margin (10%, or 1 cm / 2° / 1 point where that's larger; jitter 0.2 cm, as 1 cm on a 0.2 cm
+  jitter would hide a sixfold rise), so noise doesn't fail a pull request but a real regression does. Set 1 Jan 2027, on plank types
+  with 50 frames or more (median / 90th percentile; all 0% unposed, foot roll 0° / 0°):
+
+  | Fixture, type | floating cm | contact gap cm | jitter cm |
+  |---|---|---|---|
+  | forearm, forearm (423 frames) | 1.3 / 2.8 | 2.1 / 3.9 | 0.2 |
+  | forearm-high-forearm, forearm (355) | 5.8 / 20.8 | 2.7 / 6.3 | 0.4 |
+  | forearm-high-forearm, high (82) | 13.5 / 19.1 | 1.7 / 5.1 | 1.4 |
+
+  The 26 Dec log's floating (feet past the picture's edge) and the high plank's are the numbers the Gauss–Newton work should bring down.
 
 ## Left to the builder
 

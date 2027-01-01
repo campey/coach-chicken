@@ -41,8 +41,9 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    planned change (#11: `ws.labs.aurafarm` to match iOS, or `af.aurafarm` on both) goes with a clear back up and restore, before the store listings. The Kotlin
    package `com.coachchicken` is the old name and is not what Android sees; leave it.
 6. **Do not edit the `RELEASE` file on a branch**: a change to it on any branch starts a release. Releases are cut from `main` ([docs/RELEASING.md](docs/RELEASING.md)).
-7. **Never commit** signing keys or passwords, logs or backups from real people, videos, or anything personal. `.gitignore` excludes `*.csv` except
-   the fixtures. Do not paste any of it into outside services.
+7. **Never commit** signing keys or passwords, backups of anyone's data, or **photos or videos of people (the debug camera pictures included) without
+   the explicit permission of the person in them**. Pose logs are not personal data and may be fixtures; their headers are held to an allow-list
+   (`replay/FixtureHeadersTest`). `.gitignore` excludes `*.csv` except the fixtures. Do not paste photos, videos or backups into outside services.
 8. **Keep the docs true.** When behaviour changes, update the matching doc in the same change: a threshold or rule is [DESIGN.md](docs/DESIGN.md); a
    file format is [DATA.md](docs/DATA.md); the release process is [RELEASING.md](docs/RELEASING.md); a user-visible change is [CHANGELOG.md](CHANGELOG.md).
 9. **Do not claim "no network" or "nothing leaves the phone"** anywhere. Our code makes no requests, but the APK holds the Internet permission through a MediaPipe dependency ([docs/DESIGN.md](docs/DESIGN.md#privacy)).

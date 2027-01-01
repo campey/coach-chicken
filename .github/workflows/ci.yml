@@ -23,7 +23,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
-      - run: gradle -p android :core:test :ui:testDebugUnitTest
+      - name: Check access to the private assets repository (the 3D character, for the body replay; docs/DEVELOPMENT.md)
+        id: assets
+        env:
+          KEY: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+        run: |
+          # without it (a fork) the body replay's checks skip; everything else runs
+          if [ -z "$KEY" ]; then
+            echo "::warning::No AURA_FARM_ASSETS_KEY: the body replay (replay/BodyReplayTest) skips without the 3D character."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Get the 3D character
+        if: steps.assets.outputs.ok == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: campey/aura-farm-assets
+          ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
+          path: aura-farm-assets
+          sparse-checkout: built
+      - name: Point the body replay at the character
+        if: steps.assets.outputs.ok == 'true'
+        run: echo "CHARACTER_RIG=$GITHUB_WORKSPACE/aura-farm-assets/built/stylized-skeleton/rig.txt" >> "$GITHUB_ENV"
+      - name: Core and UI tests (with the body replay on the fixture logs when the character is there)
+        run: gradle -p android :core:test :ui:testDebugUnitTest
       # Shared code compiled against the pure Kotlin library: catches java.*/Android calls in commonMain without a Mac.
       - run: gradle -p android :core:compileCommonMainKotlinMetadata :ui:compileCommonMainKotlinMetadata
 
