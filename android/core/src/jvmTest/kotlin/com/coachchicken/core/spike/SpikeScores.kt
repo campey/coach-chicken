@@ -16,6 +16,8 @@ class SpikeScores {
             val scores = when (spike) {
                 "legs" -> { val fit = LegFit(rig, wFloor = System.getenv("W_FLOOR")?.toDouble() ?: 20.0, wTime = System.getenv("W_TIME")?.toDouble() ?: 0.5); replayBody(log, rig) { it.heldFix = fit::fix }.also {
                     val dv = fit.deviation.sorted(); println("SPIKE seen-leg deviation ° n=${dv.size} median=%.1f p90=%.1f".format(dv[dv.size / 2], dv[dv.size * 9 / 10])) } }
+                "body" -> { val fit = BodyFit(rig, wFloor = System.getenv("W_FLOOR")?.toDouble() ?: 5.0, wTime = System.getenv("W_TIME")?.toDouble() ?: 0.5); replayBody(log, rig) { it.heldFix = fit::fix }.also {
+                    val dv = fit.deviation.sorted(); println("SPIKE seen-limb deviation ° n=${dv.size} median=%.1f p90=%.1f".format(dv[dv.size / 2], dv[dv.size * 9 / 10])) } }
                 else -> error("spike $spike")
             }
             println("SPIKE $spike\n" + formatScores(f, scores))
