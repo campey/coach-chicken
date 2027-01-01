@@ -30,18 +30,23 @@ class PoseLogFileTest {
     }
 
     @Test fun aV3LogHasNoHeels() {
-        val text = javaClass.getResource("/replay/forearm.txt")!!.readText()
-        val lines = text.lines()
-        val header = lines.first { it.startsWith("t_ms,") }.split(',')
-        val keep = header.indices.filter { !header[it].startsWith("lheel_") && !header[it].startsWith("rheel_") }
-        val v3 = lines.joinToString("\n") { line ->
-            if (line.startsWith("t_ms,") || (line.isNotEmpty() && line[0].isDigit() && line.split(',').size == header.size)) {
-                val cells = line.split(','); keep.joinToString(",") { cells[it] }
-            } else line
-        }
-        val log = PoseLogFile.parse("v3", v3)
+        val log = PoseLogFile.parse("v3", withoutHeels(fixtureText("forearm.txt")))
         val f = log.frames.first { it.phase == "PLANKING" }
         assertNull(f.landmarks[PoseIdx.L_HEEL].world)
         assertNotNull(f.landmarks[PoseIdx.L_ANKLE].world)
+    }
+}
+
+internal fun fixtureText(file: String): String = PoseLogFile::class.java.getResource("/replay/$file")!!.readText()
+
+/** [text], a v4 pose log, as a v3 one would have it: without the heels' columns. */
+internal fun withoutHeels(text: String): String {
+    val lines = text.lines()
+    val header = lines.first { it.startsWith("t_ms,") }.split(',')
+    val keep = header.indices.filter { !header[it].startsWith("lheel_") && !header[it].startsWith("rheel_") }
+    return lines.joinToString("\n") { line ->
+        if (line.startsWith("t_ms,") || (line.isNotEmpty() && line[0].isDigit() && line.split(',').size == header.size)) {
+            val cells = line.split(','); keep.joinToString(",") { cells[it] }
+        } else line
     }
 }

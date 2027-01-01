@@ -290,7 +290,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
     }
 
     /** Every node's rest orientation and position in model space (from the rest rotations and translations). */
-    private val bindWorld: Map<String, Pair<Quat, Vec3>> by lazy {
+    internal val bindWorld: Map<String, Pair<Quat, Vec3>> by lazy {
         val out = HashMap<String, Pair<Quat, Vec3>>()
         for (b in bones) {
             val p = b.parent?.let { out[it] }
@@ -379,7 +379,7 @@ class CharacterRig(val bones: List<RigBone>, val rest: Map<HumanJoint, Vec3>, va
     fun nodeOrigins(pose: CharacterPose): Map<String, Vec3> = nodeWorlds(pose).mapValues { (_, a) -> Vec3(a[12], a[13], a[14]) }
 
     /** Each bone's node's world matrix for [pose] (column-major), from the matrices the renderers set. */
-    private fun nodeWorlds(pose: CharacterPose): Map<String, DoubleArray> {
+    internal fun nodeWorlds(pose: CharacterPose): Map<String, DoubleArray> {
         val m = nodeMatrices(bones, pose.locals, pose.stretch, pose.offset)
         val w = HashMap<String, DoubleArray>()
         for (b in bones) {
