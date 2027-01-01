@@ -101,4 +101,13 @@ class LimbFitTest {
         val toes = listOf(HumanJoint.L_TOE, HumanJoint.R_TOE).map { fit.getValue(it).y - floorHeight }
         assertTrue(abs(hands.min() - toes.min()) < 0.01, "hands' floor ${hands.min()} and toes' ${toes.min()}")
     }
+
+    @Test fun aZeroLengthSegmentDoesNotPoisonTheMemory() {
+        val held = plank().also { it[HumanJoint.L_KNEE] = it.getValue(HumanJoint.L_HIP) } // a thigh of no length
+        val memory = LimbFitMemory()
+        val once = fitPlankLimbs(held, emptySet(), held, floorHeight, Prop.FOREARMS, Base.FEET, memory)
+        val clean = plank()
+        val next = fitPlankLimbs(clean, emptySet(), clean, floorHeight, Prop.FOREARMS, Base.FEET, memory)
+        for (m in listOf(once, next)) for ((j, p) in m) assertTrue(p.x.isFinite() && p.y.isFinite() && p.z.isFinite(), "$j is $p")
+    }
 }

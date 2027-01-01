@@ -273,7 +273,8 @@ foot's turn (toe and heel together) and the floor's height:
 
 On the two fixture logs (the replay, `BodyReplayTest`, 1 Jan 2027), median / 90th percentile: floating 0.8 / 1.9 cm → 0.2 / 0.3
 with the whole body seen, 6.2 / 22.4 → 0.4 / 0.6 with the feet past the picture's edge, 13.5 / 19.1 → 0.2 / 0.5 on the hands; one
-elbow or hand off the floor 2.9 / 6.6 → 0.5 / 1.1 cm; foot roll 0-1 degrees. It adds about 0.5 ms a frame on the JVM. The three
+elbow or hand off the floor 2.9 / 6.6 → 0.5 / 1.1 cm; foot roll 0-1 degrees. It adds 0.1-0.5 ms to each new detection on the JVM
+(redraws between detections reuse the fitted joints). The three
 approaches tried first (the legs alone, the whole body, smoothing the points' paths) and their numbers are on issue #16. The lite
 detector's path is unchanged.
 

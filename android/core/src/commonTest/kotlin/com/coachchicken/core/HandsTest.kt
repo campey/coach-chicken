@@ -209,6 +209,23 @@ class HandsTest {
     }
 
     /**
+     * The screen redraws faster than the detector (60 Hz against 15-30): a redraw with the same landmarks is the same pose. The limb
+     * fit (issue #16) once ran again on each redraw from its own last answer, so the body crept between detections.
+     */
+    @Test fun aRedrawIsTheSamePose() {
+        val tilt = Quat.axisAngle(Vec3(0.0, 0.0, 1.0), 15 * PI / 180)
+        val legs = setOf(PoseIdx.L_KNEE, PoseIdx.R_KNEE, PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, PoseIdx.L_FOOT_INDEX, PoseIdx.R_FOOT_INDEX)
+        fun heavy(j: Map<HumanJoint, Vec3>) = asLandmarks(j, tilt).mapIndexed { i, l -> if (i in legs) l.copy(visibility = 0.2f) else l }
+        val driver = CharacterDriver(rig, LimbFit.OWN).also { it.detector = "heavy" }
+        repeat(PLANK_SEAT_FRAMES + 2) { driver.pose(heavy(forearmPlank()), null, front = false, planking = true, aspect = 1f) }
+        val sag = forearmPlank().toMutableMap().also { it[HumanJoint.L_KNEE] = it.getValue(HumanJoint.L_KNEE) - Vec3(0.0, 0.05, 0.0) }
+        val lms = heavy(sag)
+        val first = driver.pose(lms, null, front = false, planking = true, aspect = 1f)!!
+        val again = driver.pose(lms, null, front = false, planking = true, aspect = 1f)!!
+        for ((j, p) in first.joints) assertTrue((p - again.joints.getValue(j)).length < 1e-9, "$j moved on a redraw")
+    }
+
+    /**
      * The card replays what the session drew only if it keeps the points the detector was unsure of. A tester's plank (23 Dec,
      * iPhone, heavy) had the far elbow and wrist rated 0.01-0.02 and the knees and ankles 0.00-0.05 (past the picture's edge); the
      * recording dropped every point under 0.3, and the 3D driver posed 20 of its 242 plank frames, so the card drew no one. Replayed

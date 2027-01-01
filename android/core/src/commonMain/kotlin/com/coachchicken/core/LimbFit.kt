@@ -61,6 +61,8 @@ fun fitPlankLimbs(
     // per side: the shoulder and hip (fixed), the five lengths, the seen directions (upper arm, forearm, thigh, shin, toe), trust
     val shoulder = sides.map { drawn.getValue(it.shoulder) }; val hip = sides.map { drawn.getValue(it.hip) }
     fun len(m: Map<HumanJoint, Vec3>, a: HumanJoint, b: HumanJoint) = (m.getValue(b) - m.getValue(a)).length
+    // a segment of no length has no direction to fit (and would put NaN in the memory for the rest of the plank)
+    if (sides.any { s -> s.segments.any { (a, b) -> len(held, a, b) < 1e-9 || len(drawn, a, b) < 1e-9 } }) return held
     val lens = sides.map { s -> s.segments.map { (a, b) -> len(drawn, a, b) } }
     val seen = sides.map { s -> s.segments.map { (a, b) -> (held.getValue(b) - held.getValue(a)).normalized() } }
     val trusted = sides.map { s -> s.segments.map { (a, b) -> a !in unreliable && b !in unreliable } }
@@ -138,6 +140,10 @@ fun fitPlankLimbs(
         floor += dx[30]
     }
 
+    fun Vec3.finite() = x.isFinite() && y.isFinite() && z.isFinite()
+    if (!floor.isFinite() || dirs.any { !it.finite() || it.length < 1e-9 } || turns.any { !(it.w.isFinite() && it.x.isFinite() && it.y.isFinite() && it.z.isFinite()) }) {
+        memory.clear(); return held
+    }
     val out = LinkedHashMap(held)
     val solved = dirs.map { it.normalized() }
     for ((k, s) in sides.withIndex()) {
