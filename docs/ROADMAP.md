@@ -49,7 +49,7 @@ trademarks ([TRADEMARKS.md](../TRADEMARKS.md)).
 | A 3D body people trust: a replay tool measuring floating, foot roll and contact error on real logs, then floor contacts, speed limits and blended point sources as constraints (the Gauss–Newton direction) | [#16](https://github.com/campey/coach-chicken/issues/16) | L (first steps M) | high | should |
 | Share the card: the 3D player drawn into the shared picture | [#22](https://github.com/campey/coach-chicken/issues/22) | M-L | high | should |
 | Debug pictures on iPhone, so iPhone testers' reports can be diagnosed | [#29](https://github.com/campey/coach-chicken/issues/29) | M | medium | should |
-| The first league: accounts, a small server, planks this week (at most 3 a day, "3xP") on one league board, all-time totals, top-3 streaks (below) | | L | high | should |
+| The first league: accounts, a small server, planks this week (at most 3 a day, "3xP", ties by form score) on one league board, all-time totals, top-3 streaks (below) | | L | high | should |
 | Accessibility basics: screen reader labels, contrast, reduced motion | | M | medium | should |
 | Streak repair: forgiving a missed day (a simple rule first) | [#19](https://github.com/campey/coach-chicken/issues/19) | S-M | medium | nice |
 | Gold building up with sparkles through the 60 s | [#24](https://github.com/campey/coach-chicken/issues/24) | M | medium | nice |
@@ -70,9 +70,12 @@ that leaves the phone, so the privacy work (#36) and the stores' privacy answers
   league about the habit, and clear of the stores' rules on encouraging extreme physical challenges. No separate XP to explain.
 - **Boards:** **planks this week** (at most 21) drive the weekly league board; each person's **all-time planks** are their total; and the
   **top 3 current streaks** get their own board.
+- **Ties go to form.** The weekly board ranks by planks, then by **form score**: the share of that week's plank time graded perfect (the
+  card's "perfect" percentage, `CardStats.perfectFraction`), shown beside the count. Everyone who planks 3 a day ties at 21, so the form
+  score is what separates them, and it rewards holding well rather than holding longer. Plank seconds or reps can come later if needed.
 - **One league for everyone** until there are 20 or more regular users; then split into leagues with promotion and relegation.
 - **Needs:** sign-in (Sign in with Apple, and Google), a display name, a small server that receives each completed plank (time, duration,
-  grade, never the camera picture or the pose), the board's screen, and a fair-play stance (planks are graded on the phone, so the server trusts the
+  grade and form score, never the camera picture or the pose), the board's screen, and a fair-play stance (planks are graded on the phone, so the server trusts the
   app; checks such as the cap and plausible timings, and the card's replay for anything disputed).
 - **Size:** L. **ROI:** high (the streak calendar already brings people back; a league adds other people). Should, before or soon after 1.0.
 
