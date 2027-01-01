@@ -2,6 +2,7 @@ package com.coachchicken.core.replay
 
 import com.coachchicken.core.BoneMap
 import com.coachchicken.core.CharacterRig
+import com.coachchicken.core.fitPlankLimbs
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,6 +62,22 @@ class BodyReplayTest {
         assertTrue("n/a" in table && "n=0" in table, table)
     }
 
+    @Test fun theFitBeatsTheRules() {
+        val rig = rig ?: return println("SKIPPED: no CHARACTER_RIG")
+        // the rules' legs floated 6.2 / 22.4 cm (median / 90th percentile) here with the feet at the picture's edge (1 Jan 2027)
+        val s = replayBody(PoseLogFile.fixture("forearm-high-forearm.txt"), rig).getValue("forearm")
+        assertTrue(s.floatingCm.median < 1.0 && s.floatingCm.p90 < 2.0, "floating ${s.floatingCm}")
+        assertTrue(s.rollDeg!!.median < 2.0, "foot roll ${s.rollDeg}")
+    }
+
+    @Test fun timesTheFit() {
+        val rig = rig ?: return println("SKIPPED: no CHARACTER_RIG")
+        val log = PoseLogFile.fixture("forearm-high-forearm.txt")
+        fun ms(fit: Boolean): Double { repeat(2) { replayBody(log, rig) { it.fitLimbs = fit } }; val t = System.nanoTime(); replayBody(log, rig) { it.fitLimbs = fit }; return (System.nanoTime() - t) / 1e6 / log.frames.size }
+        val off = ms(false); val on = ms(true)
+        println("FIT TIME %.2f ms a frame with the fit, %.2f without (+%.2f)".format(on, off, on - off))
+    }
+
     @Test fun aV3LogScoresWithoutRoll() {
         val rig = rig ?: return println("SKIPPED: no CHARACTER_RIG")
         val s = replayBody(PoseLogFile.parse("v3", withoutHeels(fixtureText("forearm.txt"))), rig).getValue("forearm")
@@ -69,18 +86,18 @@ class BodyReplayTest {
     }
 
     /**
-     * The body as measured on the fixtures when this check was added (1 Jan 2027, the 0.9.3-34.1 driver, the assets' rig at the commit
-     * CI pins; median / 90th percentile).
+     * The body as measured on the fixtures with the limb fit (1 Jan 2027, [fitPlankLimbs]; the rules before it floated 0.8 / 1.9,
+     * 6.2 / 22.4 and 13.5 / 19.1 cm here), the assets' rig at the commit CI pins; median / 90th percentile.
      * It may only get better: each value's limit is this plus 10%, or plus [MARGIN] where that is larger. Only plank types with 50
      * frames or more (the untyped and knee frames of these logs are too few to hold steady). When the body gets better, lower these.
      */
     private val baseline = mapOf(
-        ("forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 0.8, "floating90" to 1.9, "roll" to 0.0, "roll90" to 1.0,
-            "gap" to 1.7, "gap90" to 3.3, "jitter" to 0.2),
-        ("forearm-high-forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 6.2, "floating90" to 22.4, "roll" to 0.0,
-            "roll90" to 0.0, "gap" to 2.9, "gap90" to 6.6, "jitter" to 0.4),
-        ("forearm-high-forearm.txt" to "high") to mapOf("unposed" to 0.0, "floating" to 13.5, "floating90" to 19.1, "roll" to 0.0,
-            "roll90" to 0.0, "gap" to 1.7, "gap90" to 4.6, "jitter" to 1.4),
+        ("forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 0.2, "floating90" to 0.3, "roll" to 0.0, "roll90" to 1.0,
+            "gap" to 0.4, "gap90" to 0.6, "jitter" to 0.2),
+        ("forearm-high-forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 0.4, "floating90" to 0.6, "roll" to 1.0,
+            "roll90" to 2.0, "gap" to 0.5, "gap90" to 1.1, "jitter" to 0.4),
+        ("forearm-high-forearm.txt" to "high") to mapOf("unposed" to 0.0, "floating" to 0.2, "floating90" to 0.5, "roll" to 0.0,
+            "roll90" to 1.0, "gap" to 0.3, "gap90" to 0.7, "jitter" to 0.6),
     )
     /** The least room each metric gets over its baseline: floating and contact gap cm, foot roll degrees, unposed a share, jitter cm. */
     private val MARGIN = mapOf("unposed" to 0.01, "floating" to 1.0, "roll" to 2.0, "gap" to 1.0, "jitter" to 0.2)

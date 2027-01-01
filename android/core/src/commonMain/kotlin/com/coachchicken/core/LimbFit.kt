@@ -75,8 +75,14 @@ fun fitPlankLimbs(
     val n = 31 // 8 directions x 3, 2 foot turns x 3, the floor
 
     repeat(LIMB_FIT_ITERATIONS) {
-        val rows = ArrayList<DoubleArray>(); val res = ArrayList<Double>()
-        fun row(value: Double, fill: (DoubleArray) -> Unit) { val g = DoubleArray(n); fill(g); rows += g; res += value }
+        // the normal equations built row by row, each row's few non-zero terms only (a row touches at most six of the 31)
+        val a = Array(n) { DoubleArray(n) }; val b = DoubleArray(n); val g = DoubleArray(n); val nz = IntArray(n); var count: Int
+        fun row(value: Double, fill: (DoubleArray) -> Unit) {
+            fill(g); count = 0
+            for (i in 0 until n) if (g[i] != 0.0) nz[count++] = i
+            for (x in 0 until count) { val i = nz[x]; b[i] -= g[i] * value; for (y in 0 until count) { val j = nz[y]; a[i][j] += g[i] * g[j] } }
+            for (x in 0 until count) g[nz[x]] = 0.0
+        }
         fun p(i: Int, c: Int) = 3 * i + c
         fun f(k: Int, c: Int) = 24 + 3 * k + c
         // a foot direction's change with its small turn: d(v)/d(w) = -[v]x
@@ -98,8 +104,11 @@ fun fitPlankLimbs(
         for (k in 0..1) {
             val toe = turns[k].rotate(seen[k][4])
             fun footToward(v: Vec3, target: Vec3, w: Double) { val e = v - target; for (c in 0..2) row(w * e.c(c)) { g -> footRow(k, v, c, w, g) } }
-            if (trusted[k][4]) footToward(toe, seen[k][4], LIMB_FIT_DATA) else footToward(toe, seen[k][4], LIMB_FIT_PRIOR)
-            if (heelTrusted[k]) heel0[k]?.let { h -> footToward(turns[k].rotate(h), h, LIMB_FIT_DATA) }
+            // the foot's seen pose is kept relative to the shin (the ankle's angle as seen): where the fit turns the shin, the foot's
+            // targets turn with it. Held to the world instead, the foot rolled 5 degrees (median) against the leg on the 26 Dec log.
+            val shinTurn = Quat.fromTo(seen[k][3], dirs[4 * k + 3].normalized())
+            footToward(toe, shinTurn.rotate(seen[k][4]), if (trusted[k][4]) LIMB_FIT_DATA else LIMB_FIT_PRIOR)
+            if (heelTrusted[k]) heel0[k]?.let { h -> footToward(turns[k].rotate(h), shinTurn.rotate(h), LIMB_FIT_DATA) }
             prevToes?.let { footToward(toe, it[k], LIMB_FIT_TIME) }
             // an unseen knee kept straight: the shin along the thigh
             if (!trusted[k][3]) { val e = dirs[4 * k + 3] - dirs[4 * k + 2]; for (c in 0..2) row(LIMB_FIT_PRIOR * e.c(c)) { g -> g[p(4 * k + 3, c)] = LIMB_FIT_PRIOR; g[p(4 * k + 2, c)] = -LIMB_FIT_PRIOR } }
@@ -119,8 +128,7 @@ fun fitPlankLimbs(
             val gap = reach - (shoulder[k].y - floor)
             if (gap > 0) row(LIMB_FIT_ANCHOR_WEIGHT * gap) { g -> g[30] = LIMB_FIT_ANCHOR_WEIGHT }
         }
-        val a = Array(n) { i -> DoubleArray(n) { j -> rows.sumOf { it[i] * it[j] } + if (i == j) 1e-6 else 0.0 } }
-        val b = DoubleArray(n) { i -> -rows.indices.sumOf { r -> rows[r][i] * res[r] } }
+        for (i in 0 until n) a[i][i] += 1e-6
         val dx = solveLinear(a, b) ?: return@repeat
         for (i in 0 until 8) dirs[i] = dirs[i] + Vec3(dx[3 * i], dx[3 * i + 1], dx[3 * i + 2])
         for (k in 0..1) {

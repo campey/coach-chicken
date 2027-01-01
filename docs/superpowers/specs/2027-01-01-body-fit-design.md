@@ -48,8 +48,10 @@ properly, so the app draws it.
 
 - The weights are the spike's: data 1, floor 20 per metre, time 0.5, prior 0.3. Each is a constant with a comment giving the
   replay numbers it was set on.
-- It replaces `rebuildPlankLegs`' straight-leg guess and `layForearms` on the heavy held path, because the fit covers both. Both
-  stay for the lite path.
+- `rebuildPlankLegs` and `layForearms` still run first on the heavy held path: their guesses are the fit's starting point and its
+  weak prior for unseen legs (as built; the fit supersedes them where the detector is trusted). Both are unchanged for the lite path.
+- As built: each foot's data are kept relative to the shin (held to the world, the foot rolled 5 degrees median against the leg);
+  the normal equations are built from each row's non-zero terms (+0.47 ms a frame on the JVM, against 2.1 dense).
 - The spike code (hook, `spike/`) is removed before merge. The solver and the fit move to `core`.
 
 ## Left to the builder

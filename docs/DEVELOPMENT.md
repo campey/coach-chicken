@@ -122,6 +122,19 @@ with the feet at the picture's edge), and `holdsTheLimits` fails a pull request 
 margin). When a change makes the body better, lower the baseline in `BodyReplayTest` in the same change. Pose logs are not personal
 data and may be fixtures; `FixtureHeadersTest` holds their header lines to what the app writes. Never commit the debug pictures.
 
+**Looking at it.** The numbers can't say whether a body looks right (a fit once scored 0.7 cm floating by laying the skeleton flat).
+`replay/RenderFrames` writes side-on poses of the rules' body and the fit's at the worst frame of each plank type in the fixtures;
+render them with Blender (Ubuntu's `apt install blender python3-numpy` works; its build has no denoiser):
+
+```
+cd android && RENDER_OUT=$PWD/../build/renders CHARACTER_RIG=<rig.txt> gradle :core:jvmTest --tests '*RenderFrames*' --rerun && cd ..
+# for each build/renders/<name>-{today,fit}.txt, with the floor height from build/renders/floors.txt:
+python3 -I tools/character/pose_glb.py <aura-farm-assets>/built/stylized-skeleton/character.glb build/renders/<name>.txt build/renders/<name>.glb
+blender -b --python tools/character/render_frame.py -- build/renders/<name>.glb build/renders/<name>.txt build/renders/<name>.png --no-dots --no-denoise --floor <height>
+```
+
+The pictures show licensed content (the skeleton): keep them out of the repository and out of issues.
+
 ## Building a test APK
 
 ```

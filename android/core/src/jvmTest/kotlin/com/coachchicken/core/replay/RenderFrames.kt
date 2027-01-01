@@ -1,21 +1,23 @@
-package com.coachchicken.core.spike
+package com.coachchicken.core.replay
 
 import com.coachchicken.core.*
-import com.coachchicken.core.replay.*
 import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 
 /**
- * Spike (issue #16): side-on pictures of today's body and the whole-body fit at the frames where today's floats worst. Writes, for
- * each fixture and chosen frame, `<out>/<fixture>-<t>-{today,fit}.txt` (render_frame.py's pose format, a side camera) and the
- * front contacts' floor height in `<out>/floors.txt`. RENDER_OUT=<dir>, CHARACTER_RIG=...
+ * Side-on pictures of the body drawn by the rules (`fitLimbs` off) and by the limb fit (on), issue #16: at the worst frame of each
+ * plank type in the fixtures (a second or more from a change of type) and a typical one. Writes `<out>/<fixture>-<t>-{today,fit}.txt`
+ * (render_frame.py's pose format, a side camera 15 degrees down, the farm hidden) and `<out>/floors.txt` (each picture's front
+ * floor height and floating, cm). RENDER_OUT=<dir> CHARACTER_RIG=...; then, per pose, pose_glb.py and
+ * `blender -b --python tools/character/render_frame.py -- <glb> <pose> <png> --no-dots --floor <height>` (docs/DEVELOPMENT.md).
+ * The pictures show licensed content: keep them out of the repository.
  */
 class RenderFrames {
     private class Drawn(val t: Long, val type: String, val pose: CharacterPose, val floating: Double, val floor: Double)
 
-    private fun run(log: PoseLogFile, rig: CharacterRig, fit: BodyFit?): List<Drawn> {
-        val driver = CharacterDriver(rig).also { it.detector = log.detector; if (fit != null) it.heldFix = fit::fix }
+    private fun run(log: PoseLogFile, rig: CharacterRig, fit: Boolean): List<Drawn> {
+        val driver = CharacterDriver(rig).also { it.detector = log.detector; it.fitLimbs = fit }
         val out = ArrayList<Drawn>()
         for (f in log.frames) {
             val pose = driver.pose(f.landmarks, f.screenUp, log.front, planking = drivesAsPlanking(f), aspect = f.aspect) ?: continue
@@ -50,8 +52,8 @@ class RenderFrames {
         val floors = StringBuilder()
         for (name in listOf("forearm.txt", "forearm-high-forearm.txt")) {
             val log = PoseLogFile.fixture(name)
-            val today = run(log, rig, null).associateBy { it.t }
-            val fitted = run(log, rig, BodyFit(rig, wFloor = 20.0)).associateBy { it.t }
+            val today = run(log, rig, false).associateBy { it.t }
+            val fitted = run(log, rig, true).associateBy { it.t }
             val worst = today.values.filter { it.t in fitted }.sortedByDescending { it.floating }
             // the worst of each plank type, away from a change of type (a second either side), and a typical frame
             val changes = log.eventLines.filter { " PLANK_TYPE " in it }.map { it.split(' ')[1].toLong() }

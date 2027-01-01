@@ -7,6 +7,9 @@ What changed in each release, newest first. The full text of each release, as it
 ## [Unreleased]
 
 ### Changed
+- **The 3D body stays on the floor** (with the heavy pose model, the default): its limbs are fitted to what the camera saw, with the
+  elbows or hands and the feet or knees on one floor. With the feet past the picture's edge they no longer float (6 cm typical, up
+  to 22 cm, on a real log; now under 1 cm), and one elbow no longer hovers. Measured on two real planks replayed in the tests.
 - **The roadmap plans the road to 1.0** ([docs/ROADMAP.md](docs/ROADMAP.md)) in releases: 0.10 the engine (a 3D body people trust,
   iPhone debug pictures), 0.11 push-ups, 0.12 polish (sharing the card), 0.13 the stores and privacy, 0.14 a league (planks this week, at
   most 3 a day), 0.15 Coach Chicken (real squeaks, the 3D chicken), 0.16 the Battle Pass and the store, then 1.0 (with the website at aurafarm.af, built up from 0.13).
