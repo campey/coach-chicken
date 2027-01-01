@@ -67,7 +67,7 @@ All the store and release admin.
 |---|---|---|---|
 | Privacy policy and network audit: find what MediaPipe's telemetry sends, try shipping without `INTERNET`, state it exactly | [#36](https://github.com/campey/coach-chicken/issues/36) | S-M | high |
 | The debug readout into Options (on by default until 1.0; decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
-| The Android application id to `ws.labs.aurafarm` (matching iOS), with a very clear back up and restore so nobody loses their planks; before the Play listing fixes the id for good | [#11](https://github.com/campey/coach-chicken/issues/11) | M | medium |
+| The application id: Android to `ws.labs.aurafarm`, or `af.aurafarm` on both (decision 4), with a very clear back up and restore so nobody loses their planks; before the store listings fix it for good | [#11](https://github.com/campey/coach-chicken/issues/11) | M | medium |
 | Google Play: internal test, the 12-tester 14-day closed test, a beta track, release, **with the existing signing key** | [#34](https://github.com/campey/coach-chicken/issues/34) | M, plus ~3 weeks of waiting | high |
 | App Store release: listing, privacy answers, App Review | [#35](https://github.com/campey/coach-chicken/issues/35) | M | high |
 | Xcode 27 / the iOS 27 SDK (deadline April 2027, see above) | [#38](https://github.com/campey/coach-chicken/issues/38) | S | required |
@@ -159,7 +159,10 @@ and the skeleton options, bought through Apple's and Google's in-app purchases (
 2. **The debug readout** (`t= y p r` and the camera corners): moves into Options, **on by default until 1.0** (it has been really useful in
    testing), off by default from 1.0 (#37).
 3. **The repository's name:** renamed from `coach-chicken` to `aura-farm` for 1.0 (GitHub redirects old links).
-4. **Testing stays open.** The GitHub APK and the TestFlight public link stay open. Google Play's test tracks are to make installing
+4. **The application id** (#11), before the store listings fix it: Android to `ws.labs.aurafarm` to match iOS, or **`af.aurafarm` on both**
+   now that the project has **aurafarm.af** (iPhone would then move too: a new App Store Connect record, TestFlight testers re-invited).
+   Either way with a very clear back up and restore. aurafarm.af can also host the privacy policy (#36) and the support page (#35).
+5. **Testing stays open.** The GitHub APK and the TestFlight public link stay open. Google Play's test tracks are to make installing
    easier; a beta track gets new features earlier than the store release.
 
 ## Ideas, not scheduled
