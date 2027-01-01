@@ -20,7 +20,7 @@ class OverlayReplay {
             PoseIdx.L_ANKLE to "lank", PoseIdx.R_ANKLE to "rank", PoseIdx.L_EAR to "lear", PoseIdx.R_EAR to "rear", PoseIdx.L_FOOT_INDEX to "lfoot", PoseIdx.R_FOOT_INDEX to "rfoot")
         val parts = listOf("sho" to Triple(PoseIdx.L_SHOULDER, PoseIdx.R_SHOULDER, "Upperarm"), "hip" to Triple(PoseIdx.L_HIP, PoseIdx.R_HIP, "Thigh"),
             "kne" to Triple(PoseIdx.L_KNEE, PoseIdx.R_KNEE, "Calf"), "ank" to Triple(PoseIdx.L_ANKLE, PoseIdx.R_ANKLE, "Foot"))
-        val driver = CharacterDriver(rig)
+        val driver = CharacterDriver(rig).also { it.detector = if (lines.any { l -> "detector=heavy" in l }) "heavy" else "lite"; it.fitLimbs = System.getenv("FIT") != "0" }
         val steady = SteadyCamera(System.getenv("TAU")?.toDouble() ?: STEADY_TAU_SEC)
         var lastHip: DoubleArray? = null; var jit = 0.0; var pinErr = 0.0; val perJ = DoubleArray(6)
         var nextPrint = 0L

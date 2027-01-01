@@ -50,8 +50,10 @@ class RenderFrames {
         val rig = CharacterRig.parse(File(System.getenv("CHARACTER_RIG") ?: return).readText(), BoneMap.CC_BASE)
         val dir = File(System.getenv("RENDER_OUT") ?: return).also { it.mkdirs() }
         val floors = StringBuilder()
-        for (name in listOf("forearm.txt", "forearm-high-forearm.txt")) {
-            val log = PoseLogFile.fixture(name)
+        // RENDER_LOG=<path>: one log of your own instead of the fixtures
+        val logs = System.getenv("RENDER_LOG")?.let { val f = File(it); listOf(f.name to PoseLogFile.parse(f.name, f.readText())) }
+            ?: listOf("forearm.txt", "forearm-high-forearm.txt").map { it to PoseLogFile.fixture(it) }
+        for ((name, log) in logs) {
             val today = run(log, rig, false).associateBy { it.t }
             val fitted = run(log, rig, true).associateBy { it.t }
             val worst = today.values.filter { it.t in fitted }.sortedByDescending { it.floating }

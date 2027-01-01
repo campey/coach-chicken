@@ -23,7 +23,8 @@ class BodyReplayTest {
         val rig = rig ?: return println("SKIPPED: no CHARACTER_RIG")
         val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".txt") }!!.sortedBy { it.name }
         println("BODY REPLAY of ${files.size} logs in $dir")
-        for (f in files) println(formatScores(f.name, replayBody(PoseLogFile.parse(f.name, f.readText()), rig)))
+        val fit = System.getenv("FIT") != "0" // FIT=0: as the rules drew it, to compare
+        for (f in files) println(formatScores(f.name, replayBody(PoseLogFile.parse(f.name, f.readText()), rig) { it.fitLimbs = fit }))
     }
 
     @Test fun scoresTheFixtures() {
