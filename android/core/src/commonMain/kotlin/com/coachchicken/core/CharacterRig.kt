@@ -718,6 +718,12 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
      * high plank: 21 and 21 degrees at 56.6 s, 25 and 21.5 at 69.7 s), while the corrections drew the body straight and the feet
      * 6-22 cm in the air. Lite keeps the corrections it was tuned with.
      */
+    /**
+     * Experiments only (issue #16 spikes, null in the app): rewrites a held plank's joints before they are posed. Given the held
+     * joints, the joints the picture lost, and a way to pose a set of joints as this frame would be, it returns the joints to pose.
+     */
+    internal var heldFix: ((held: Map<HumanJoint, Vec3>, unreliable: Set<HumanJoint>, poseOf: (Map<HumanJoint, Vec3>) -> CharacterPose) -> Map<HumanJoint, Vec3>)? = null
+
     var detector: String = "lite"
         set(value) { field = value; legMinVisibility = unreliableVisibilityFor(value); asSeen = value == "heavy" }
 
@@ -753,8 +759,11 @@ class CharacterDriver(val rig: CharacterRig, var fit: LimbFit = LimbFit.AVERAGE_
             val seen = jointsToPose(landmarks, unreliableJoints(landmarks, legMinVisibility))
             if (asSeen) {
                 // the forearms on the floor (heavy's depth for them wobbles: one fist drawn lowest, the elbows 6-19 cm up, 26.30)...
-                val held = heldPlank(seen, unreliableJoints(landmarks, legMinVisibility), rig.rest, turn, prop, base) ?: return null
-                val pose = rig.poseFrom(held, turn, stretch, hands = hands, planking = true, seat = false, prop = prop, base = base, settle = false)
+                val bad = unreliableJoints(landmarks, legMinVisibility)
+                val held0 = heldPlank(seen, bad, rig.rest, turn, prop, base) ?: return null
+                fun poseOf(j: Map<HumanJoint, Vec3>) = rig.poseFrom(j, turn, stretch, hands = hands, planking = true, seat = false, prop = prop, base = base, settle = false)
+                val held = heldFix?.invoke(held0, bad, ::poseOf) ?: held0
+                val pose = poseOf(held)
                 return onContacts(pose, fresh)
             }
             val held = heldPlank(seen, unreliableJoints(landmarks), rig.rest, turn, prop, base) ?: return null

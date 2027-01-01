@@ -65,10 +65,10 @@ const val JITTER_OVER_CM = 2.0
  */
 fun drivesAsPlanking(f: LogFrame): Boolean = f.phase != "POSING" && f.grade in setOf("OK", "PERFECT")
 
-fun replayBody(log: PoseLogFile, rig: CharacterRig): Map<String, BodyScores> {
+fun replayBody(log: PoseLogFile, rig: CharacterRig, configure: (CharacterDriver) -> Unit = {}): Map<String, BodyScores> {
     class Acc { var frames = 0; var unposed = 0; val floating = ArrayList<Double>(); val roll = ArrayList<Double>(); val gap = ArrayList<Double>(); val jitter = ArrayList<Double>() }
     val accs = LinkedHashMap<String, Acc>()
-    val driver = CharacterDriver(rig).also { it.detector = log.detector }
+    val driver = CharacterDriver(rig).also { it.detector = log.detector; configure(it) }
     var last: Pair<Vec3, Vec3>? = null
     for (f in log.frames) {
         val planking = f.phase == "PLANKING"
