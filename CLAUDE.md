@@ -48,7 +48,7 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    file format is [DATA.md](docs/DATA.md); the release process is [RELEASING.md](docs/RELEASING.md); a user-visible change is [CHANGELOG.md](CHANGELOG.md).
 9. **Do not claim "no network" or "nothing leaves the phone"** anywhere. Our code makes no requests, but the APK holds the Internet permission through a MediaPipe dependency ([docs/DESIGN.md](docs/DESIGN.md#privacy)).
 10. **Do not invent lore.** The mascot's story is in [docs/DESIGN.md](docs/DESIGN.md#brand); an invented line was removed once.
-11. **Limit work in progress: finishing beats starting.** Follow the workflow below. Open a pull request only when asked.
+11. **Limit work in progress: finishing beats starting.** Follow the workflow below: when the work is done, open the pull request and merge it once CI is green.
 
 ## Workflow
 
@@ -64,8 +64,9 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    `.worktrees/` is git-ignored. A new worktree has no `android/local.properties` (git-ignored; it holds `sdk.dir`): copy it from the main
    checkout, or Gradle can't find the Android SDK.
 4. **Work in the open:** test first on real data (rule 2), the docs in the same change (rule 8), small commits, **pushed as you go**.
-5. **Done:** say what was checked and what wasn't (on a phone, in CI). When asked, open the pull request; merge when CI is green and the
-   maintainer says so. Then remove the worktree and delete the branch, locally and on GitHub. Releases are cut from `main` (rule 6).
+5. **Done:** open the pull request (say what was checked and what wasn't: on a phone, in CI) and merge it when CI is green, then
+   carry on with the next piece of work (the maintainer's standing steer, Jan 2027). GitHub deletes the merged branch; remove the
+   worktree and the local branch. Releases are cut from `main` (rule 6), and only when the maintainer asks.
 
 ## Things that have bitten before, or nearly did
 
