@@ -33,8 +33,32 @@ class BodyReplayTest {
         val f = forearm.getValue("forearm")
         assertEquals(0.0, f.unposed, "every planking frame of the whole-body forearm plank poses")
         assertTrue(f.floatingCm.n > 300, "frames measured: ${f.floatingCm.n}")
+        assertTrue(f.rollDeg!!.n > 300, "feet measured: ${f.rollDeg!!.n} (a roll on no feet would read 0)")
         assertTrue(f.rollDeg!!.median < 3.0, "the heels turn the feet (25 Dec: 27 and 51 degrees before, 0 after): ${f.rollDeg}")
         assertTrue("high" in fhf, "the high plank in the middle of the 26 Dec log is scored on its own")
+    }
+
+    @Test fun seatsThePlankAsTheAppDoes() {
+        // the app seats the plank on any OK or PERFECT frame that isn't free posing (PoseScene), READY ones before the plank included
+        fun f(phase: String, grade: String) = LogFrame(0, phase, grade, null, 1.333f, emptyList(), null)
+        assertTrue(drivesAsPlanking(f("READY", "PERFECT")))
+        assertTrue(drivesAsPlanking(f("PLANKING", "OK")))
+        assertTrue(!drivesAsPlanking(f("PLANKING", "WARN")))
+        assertTrue(!drivesAsPlanking(f("POSING", "PERFECT")))
+    }
+
+    @Test fun rollCountsTheHeelsTheDriverUses() {
+        val rig = rig ?: return println("SKIPPED: no CHARACTER_RIG")
+        // heavy trusts a heel down to 0.1 visibility (unreliableVisibilityFor), not lite's 0.5: 412 feet of the 502 planking rows
+        // measured at 0.1 against 201 at 0.5 (1 Jan 2027). A heel whose ankle or toe is out of the picture isn't trusted at either.
+        val s = replayBody(PoseLogFile.fixture("forearm-high-forearm.txt"), rig).getValue("all")
+        assertTrue(s.rollDeg!!.n > 350, "feet measured: ${s.rollDeg!!.n}")
+    }
+
+    @Test fun anUnmeasuredRollShowsNotAScore() {
+        val empty = Summary.of(emptyList(), ROLL_OVER_DEG)
+        val table = formatScores("x", mapOf("forearm" to BodyScores(10, 0.0, empty, empty, empty, empty)))
+        assertTrue("n/a" in table && "n=0" in table, table)
     }
 
     @Test fun aV3LogScoresWithoutRoll() {
@@ -45,17 +69,18 @@ class BodyReplayTest {
     }
 
     /**
-     * The body as measured on the fixtures when this check was added (1 Jan 2027, the 0.9.3-34.1 driver; median / 90th percentile).
+     * The body as measured on the fixtures when this check was added (1 Jan 2027, the 0.9.3-34.1 driver, the assets' rig at the commit
+     * CI pins; median / 90th percentile).
      * It may only get better: each value's limit is this plus 10%, or plus [MARGIN] where that is larger. Only plank types with 50
      * frames or more (the untyped and knee frames of these logs are too few to hold steady). When the body gets better, lower these.
      */
     private val baseline = mapOf(
-        ("forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 1.3, "floating90" to 2.8, "roll" to 0.0, "roll90" to 0.0,
-            "gap" to 2.1, "gap90" to 3.9, "jitter" to 0.2),
-        ("forearm-high-forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 5.8, "floating90" to 20.8, "roll" to 0.0,
-            "roll90" to 0.0, "gap" to 2.7, "gap90" to 6.3, "jitter" to 0.4),
+        ("forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 0.8, "floating90" to 1.9, "roll" to 0.0, "roll90" to 1.0,
+            "gap" to 1.7, "gap90" to 3.3, "jitter" to 0.2),
+        ("forearm-high-forearm.txt" to "forearm") to mapOf("unposed" to 0.0, "floating" to 6.2, "floating90" to 22.4, "roll" to 0.0,
+            "roll90" to 0.0, "gap" to 2.9, "gap90" to 6.6, "jitter" to 0.4),
         ("forearm-high-forearm.txt" to "high") to mapOf("unposed" to 0.0, "floating" to 13.5, "floating90" to 19.1, "roll" to 0.0,
-            "roll90" to 0.0, "gap" to 1.7, "gap90" to 5.1, "jitter" to 1.4),
+            "roll90" to 0.0, "gap" to 1.7, "gap90" to 4.6, "jitter" to 1.4),
     )
     /** The least room each metric gets over its baseline: floating and contact gap cm, foot roll degrees, unposed a share, jitter cm. */
     private val MARGIN = mapOf("unposed" to 0.01, "floating" to 1.0, "roll" to 2.0, "gap" to 1.0, "jitter" to 0.2)

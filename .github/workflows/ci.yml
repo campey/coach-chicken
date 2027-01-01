@@ -42,6 +42,9 @@ jobs:
           ssh-key: ${{ secrets.AURA_FARM_ASSETS_KEY }}
           path: aura-farm-assets
           sparse-checkout: built
+          # the body replay's baselines (BodyReplayTest) were taken on this rig: move it only together with them
+          ref: a97df6ddcaa355093b63883efdf255fb70b531b0
+          persist-credentials: false
       - name: Point the body replay at the character
         if: steps.assets.outputs.ok == 'true'
         run: echo "CHARACTER_RIG=$GITHUB_WORKSPACE/aura-farm-assets/built/stylized-skeleton/rig.txt" >> "$GITHUB_ENV"

@@ -58,6 +58,13 @@ const val JITTER_OVER_CM = 2.0
  * - **unposed**: the share of planking frames the driver returned no pose for.
  * Keyed by plank type (`forearm`, `high`, `knee`, `high-knee`, `-` for none) and `all`; a type with no planking frames is left out.
  */
+/**
+ * Whether [f] is fed to the driver as planking, as the app does (PoseScene): any OK or PERFECT frame that isn't free posing, the
+ * READY frames before the plank included. The driver learns its held ground from the first [com.coachchicken.core.PLANK_SEAT_FRAMES]
+ * of these, so the replay must seat where the app does.
+ */
+fun drivesAsPlanking(f: LogFrame): Boolean = f.phase != "POSING" && f.grade in setOf("OK", "PERFECT")
+
 fun replayBody(log: PoseLogFile, rig: CharacterRig): Map<String, BodyScores> {
     class Acc { var frames = 0; var unposed = 0; val floating = ArrayList<Double>(); val roll = ArrayList<Double>(); val gap = ArrayList<Double>(); val jitter = ArrayList<Double>() }
     val accs = LinkedHashMap<String, Acc>()
@@ -65,7 +72,7 @@ fun replayBody(log: PoseLogFile, rig: CharacterRig): Map<String, BodyScores> {
     var last: Pair<Vec3, Vec3>? = null
     for (f in log.frames) {
         val planking = f.phase == "PLANKING"
-        val pose = driver.pose(f.landmarks, f.screenUp, log.front, planking = planking && f.grade in setOf("OK", "PERFECT"), aspect = f.aspect)
+        val pose = driver.pose(f.landmarks, f.screenUp, log.front, planking = drivesAsPlanking(f), aspect = f.aspect)
         if (!planking) { last = null; continue }
         val type = f.type ?: "-"
         val here = listOf(accs.getOrPut(type) { Acc() }, accs.getOrPut("all") { Acc() })
@@ -84,7 +91,7 @@ fun replayBody(log: PoseLogFile, rig: CharacterRig): Map<String, BodyScores> {
             base?.let { b -> here.forEach { it.floating += abs(b - floor) * 100 } }
             here.forEach { it.gap += abs(front[0] - front[1]) * 100 }
         }
-        for (side in listOf("L", "R")) footRoll(rig, pose, d, f.landmarks, side)?.let { r -> here.forEach { it.roll += r } }
+        for (side in listOf("L", "R")) footRoll(rig, pose, d, f.landmarks, side, driver.legMinVisibility)?.let { r -> here.forEach { it.roll += r } }
         val sh = mid(d, HumanJoint.L_SHOULDER, HumanJoint.R_SHOULDER); val hp = mid(d, HumanJoint.L_HIP, HumanJoint.R_HIP)
         if (sh != null && hp != null) {
             last?.let { (ps, ph) -> here.forEach { it.jitter += ((sh - ps).length + (hp - ph).length) / 2 * 100 } }
@@ -105,12 +112,12 @@ private fun mid(d: Map<HumanJoint, Vec3>, a: HumanJoint, b: HumanJoint): Vec3? {
 
 /**
  * The drawn foot's roll against the seen one, degrees (see [replayBody]); null where the app doesn't trust the heel
- * ([unreliableJoints]). Each foot's roll is read in its own space, against its own knee-ankle-toe plane, so the seen foot (the
+ * ([unreliableJoints], at the driver's cutoff). Each foot's roll is read in its own space, against its own knee-ankle-toe plane, so the seen foot (the
  * detector's world points) and the drawn one (the rig's nodes) need not be brought into one space.
  */
-private fun footRoll(rig: CharacterRig, pose: CharacterPose, drawn: Map<HumanJoint, Vec3>, landmarks: List<Landmark>, side: String): Double? {
+private fun footRoll(rig: CharacterRig, pose: CharacterPose, drawn: Map<HumanJoint, Vec3>, landmarks: List<Landmark>, side: String, minVisibility: Float): Double? {
     fun j(n: String) = HumanJoint.valueOf("${side}_$n")
-    if (j("HEEL") in unreliableJoints(landmarks)) return null
+    if (j("HEEL") in unreliableJoints(landmarks, minVisibility)) return null // the heels the driver trusts (0.1 for heavy)
     val seen = jointsFromWorldLandmarks(landmarks)
     val seenRoll = roll(seen[j("KNEE")], seen[j("ANKLE")], seen[j("TOE")], seen[j("ANKLE")]?.let { a -> seen[j("HEEL")]?.let { a - it } }) ?: return null
     val node = "CC_Base_${side}_Foot"
@@ -138,11 +145,13 @@ private fun roll(knee: Vec3?, ankle: Vec3?, toe: Vec3?, up: Vec3?): Double? {
 /** [scores] as a table, one row per plank type. */
 fun formatScores(name: String, scores: Map<String, BodyScores>): String = buildString {
     append("$name\n")
-    append(String.format("  %-10s %6s %8s %18s %18s %18s %12s\n", "type", "frames", "unposed", "floating cm (>5)", "foot roll ° (>10)", "contact gap cm", "jitter cm"))
+    append(String.format("  %-10s %6s %8s %18s %24s %18s %12s\n", "type", "frames", "unposed", "floating cm (>5)", "foot roll ° (>10)    n", "contact gap cm", "jitter cm"))
     for ((type, s) in scores) {
         fun cm(x: Summary) = String.format("%5.1f %5.1f %3.0f%%", x.median, x.p90, x.overShare * 100)
-        val roll = s.rollDeg?.let { String.format("%5.0f %5.0f %3.0f%%", it.median, it.p90, it.overShare * 100) } ?: "n/a"
-        append(String.format("  %-10s %6d %7.0f%% %18s %18s %18s %12s\n", type, s.frames, s.unposed * 100, cm(s.floatingCm), roll, cm(s.contactGapCm),
+        // a roll measured on no feet is not a score of 0
+        val roll = s.rollDeg?.takeIf { it.n > 0 }?.let { String.format("%5.0f %5.0f %3.0f%% %5d", it.median, it.p90, it.overShare * 100, it.n) }
+            ?: "n/a (n=${s.rollDeg?.n ?: 0})"
+        append(String.format("  %-10s %6d %7.0f%% %18s %24s %18s %12s\n", type, s.frames, s.unposed * 100, cm(s.floatingCm), roll, cm(s.contactGapCm),
             String.format("%5.1f", s.jitterCm.median)))
     }
 }

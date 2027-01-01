@@ -58,9 +58,12 @@ Logs go in `core/src/jvmTest/resources/replay/`, read as files: the common fixtu
 
   | Fixture, type | floating cm | contact gap cm | jitter cm |
   |---|---|---|---|
-  | forearm, forearm (423 frames) | 1.3 / 2.8 | 2.1 / 3.9 | 0.2 |
-  | forearm-high-forearm, forearm (355) | 5.8 / 20.8 | 2.7 / 6.3 | 0.4 |
-  | forearm-high-forearm, high (82) | 13.5 / 19.1 | 1.7 / 5.1 | 1.4 |
+  | forearm, forearm (423 frames) | 0.8 / 1.9 | 1.7 / 3.3 | 0.2 |
+  | forearm-high-forearm, forearm (355) | 6.2 / 22.4 | 2.9 / 6.6 | 0.4 |
+  | forearm-high-forearm, high (82) | 13.5 / 19.1 | 1.7 / 4.6 | 1.4 |
+
+  Seated as the app seats (from the READY frames before the plank); foot roll over the heels the driver trusts (0.1 visibility for
+  heavy). CI pins the assets' rig to the commit these were taken on (`ci.yml`, `ref:`); move it only together with them.
 
   The 26 Dec log's floating (feet past the picture's edge) and the high plank's are the numbers the Gauss–Newton work should bring down.
 
