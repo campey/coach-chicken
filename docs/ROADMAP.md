@@ -3,8 +3,8 @@
 Sizes are rough: **S** is under a day, **M** a few days, **L** a week or more. ROI is what it gives people for the effort: **high**,
 **medium** or **low**.
 
-**1.0 means:** in both stores (Google Play and the App Store), push-ups as well as the plank, a first Battle Pass through in-app purchases,
-a league, a privacy statement that is exact, and a 3D body people trust.
+**1.0 means:** in both stores (Google Play and the App Store), push-ups as well as the plank, a first Battle Pass and item store,
+a league, Coach Chicken in 3D with his real squeak, a privacy statement that is exact, and a 3D body people trust.
 
 ## Where it is (v0.9.3)
 
@@ -29,7 +29,7 @@ pictures zipped after each run; a testers' WhatsApp group; "Log an issue" in the
 ## Decisions (for discussion with the collective)
 
 1. **Monetisation.** A **Battle Pass and cosmetics** (skins, scenes) through Apple's and Google's in-app purchases, like Fortnite's
-   store: decided, with a first pass in 1.0. Content is licensed separately from the code ([CONTENT.md](../CONTENT.md)). A **real-money
+   store: decided, with the first pass in 0.16 (#41). Content is licensed separately from the code ([CONTENT.md](../CONTENT.md)). A **real-money
    league** (losers fund winners) is still to be decided: both stores require it to run outside their billing, on our own payments
    rails, and it is gambling-adjacent, so it needs legal advice first (skill-game rules differ by country and US state; South Africa's
    National Gambling Act), likely geo-fencing, age and identity checks, a payments provider, and the stores' approvals.
@@ -109,11 +109,27 @@ privacy policy (#36) and the stores' privacy answers must cover it.
 | Streak repair | [#19](https://github.com/campey/coach-chicken/issues/19) | S-M | medium |
 | Aura sparkles for others' milestones | | M | medium |
 
+### 0.15: Coach Chicken
+
+The coach gets a real voice and a body. Both are content, kept in the private assets repository (CONTENT.md).
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| Record the real rubber chicken's squeaks to replace the synthesised placeholders; bring in the Meshy rubber chicken model as the 3D coach | [#40](https://github.com/campey/coach-chicken/issues/40) | M | medium |
+
+### 0.16: the Battle Pass and the store
+
+The game around the plank, like Fortnite: a lobby, a locker, the item store, the Battle Pass, quests and stats. Items from the Gamerz pack
+and the skeleton options, bought through Apple's and Google's in-app purchases (decision 1), with entitlements kept on the phone.
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| The first Battle Pass and the item store, with the lobby, locker, store, pass, quest and stats screens, StoreKit 2 and Play Billing, and the content pipeline for the packs | [#41](https://github.com/campey/coach-chicken/issues/41) | L (several times over: split it when it starts) | high |
+
 ### 1.0
 
 | Item | Issue | Effort | ROI |
 |---|---|---|---|
-| A first Battle Pass and cosmetics through the stores' in-app purchases (decision 1) | | L | high |
 | The repository renamed to `aura-farm` (decision 3) | | S | low |
 | The debug readout off by default (decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
 
@@ -128,7 +144,6 @@ privacy policy (#36) and the stores' privacy answers must cover it.
 | Video loop tests: drive the whole app from a recorded video, on both phones | [#13](https://github.com/campey/coach-chicken/issues/13) | L | medium |
 | HIIT workouts: exercise slots in the HUD | [#23](https://github.com/campey/coach-chicken/issues/23) | L | medium |
 | A second location and a scene chooser (the scenes are already pluggable and saved per plank) | | M | medium |
-| Real chicken sounds (recordings of the actual squeaky chicken, in the private content repository) | | S | medium |
 | Restyle the remaining screens in the game HUD: past-day cards, the "A chicken?" page, the reminder dialog, the menu | | S-M | medium |
 | Confirm on a phone which way the scene pans when it turns ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | | S | low |
 | A Gradle wrapper and issue templates | | S | low |
@@ -138,7 +153,6 @@ working (#9, pull request #10).
 
 ## Later
 
-- **Stats and history:** totals, best streak, longest plank, share of perfect form, a trend over time, from the stored recordings.
 - **Localisation**, after accessibility.
 - **A session that survives leaving the app** (a foreground service).
 - **Layouts:** a light theme, tablets and foldables, a portrait session from a distance.

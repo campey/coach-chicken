@@ -9,7 +9,7 @@ What changed in each release, newest first. The full text of each release, as it
 ### Changed
 - **The roadmap plans the road to 1.0** ([docs/ROADMAP.md](docs/ROADMAP.md)) in releases: 0.10 the engine (a 3D body people trust,
   iPhone debug pictures), 0.11 push-ups, 0.12 polish (sharing the card), 0.13 the stores and privacy, 0.14 a league (planks this week, at
-  most 3 a day), then 1.0 with a first Battle Pass.
+  most 3 a day), 0.15 Coach Chicken (real squeaks, the 3D chicken), 0.16 the Battle Pass and the store, then 1.0.
 
 ### Added
 - **A licence.** The code is open source under the Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). The app's content
