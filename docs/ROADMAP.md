@@ -67,6 +67,7 @@ All the store and release admin.
 |---|---|---|---|
 | Privacy policy and network audit: find what MediaPipe's telemetry sends, try shipping without `INTERNET`, state it exactly | [#36](https://github.com/campey/coach-chicken/issues/36) | S-M | high |
 | The debug readout into Options (on by default until 1.0; decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
+| The Android application id to `ws.labs.aurafarm` (matching iOS), with a very clear back up and restore so nobody loses their planks; before the Play listing fixes the id for good | [#11](https://github.com/campey/coach-chicken/issues/11) | M | medium |
 | Google Play: internal test, the 12-tester 14-day closed test, a beta track, release, **with the existing signing key** | [#34](https://github.com/campey/coach-chicken/issues/34) | M, plus ~3 weeks of waiting | high |
 | App Store release: listing, privacy answers, App Review | [#35](https://github.com/campey/coach-chicken/issues/35) | M | high |
 | Xcode 27 / the iOS 27 SDK (deadline April 2027, see above) | [#38](https://github.com/campey/coach-chicken/issues/38) | S | required |
@@ -136,8 +137,6 @@ and the skeleton options, bought through Apple's and Google's in-app purchases (
 | Confirm on a phone which way the scene pans when it turns ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | | S | low |
 | A Gradle wrapper and issue templates | | S | low |
 
-Housekeeping: close the application id change (#11, pull request #12: it would strand everyone's data, rule 5), and decide the ways of
-working (#9, pull request #10).
 
 ## Later
 
