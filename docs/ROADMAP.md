@@ -42,8 +42,9 @@ Getting the body right, and being able to see why when it isn't.
 
 ### 0.11: push-ups
 
-Wanted by users (the maintainer included). Reps need a counter, a different timeline and a different card; the mode strip and `Exercise`
-are ready for it.
+Wanted by users (the maintainer included). Decided (Dec 2026): a **push-up counter** that can grow to recognise sets, and a push-up session of
+**at least a minute counts for the day's streak**. Still open: whether knee push-ups count, and what ends a set. Reps need a counter, a
+different timeline and a different card; the mode strip and `Exercise` are ready for it.
 
 | Item | Issue | Effort | ROI |
 |---|---|---|---|

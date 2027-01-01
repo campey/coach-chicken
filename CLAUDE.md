@@ -46,7 +46,24 @@ There is **no Gradle wrapper**: use `gradle` (8.14.3). The app is **arm64 only**
    file format is [DATA.md](docs/DATA.md); the release process is [RELEASING.md](docs/RELEASING.md); a user-visible change is [CHANGELOG.md](CHANGELOG.md).
 9. **Do not claim "no network" or "nothing leaves the phone"** anywhere. Our code makes no requests, but the APK holds the Internet permission through a MediaPipe dependency ([docs/DESIGN.md](docs/DESIGN.md#privacy)).
 10. **Do not invent lore.** The mascot's story is in [docs/DESIGN.md](docs/DESIGN.md#brand); an invented line was removed once.
-11. Open a pull request only when asked.
+11. **Limit work in progress: finishing beats starting.** Follow the workflow below. Open a pull request only when asked.
+
+## Workflow
+
+1. **Finish before starting.** Before new work, bring what is open to an end: merge it, close it, or write down why it waits. Keep one
+   branch in progress at a time unless the maintainer asks for more. A branch that won't be merged is closed and deleted, not left.
+2. **Issue first.** A GitHub issue says what and why, the plan as a checklist, what is needed from the maintainer, and open questions. Steers
+   from the maintainer go into the issue, so it stays the record. (The collective discusses decisions there too.)
+3. **A branch in its own worktree**, named `<issue number>-<short-slug>`, from the latest `main`:
+   ```
+   git fetch origin main
+   git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main
+   ```
+   `.worktrees/` is git-ignored. A new worktree has no `android/local.properties` (git-ignored; it holds `sdk.dir`): copy it from the main
+   checkout, or Gradle can't find the Android SDK.
+4. **Work in the open:** test first on real data (rule 2), the docs in the same change (rule 8), small commits, **pushed as you go**.
+5. **Done:** say what was checked and what wasn't (on a phone, in CI). When asked, open the pull request; merge when CI is green and the
+   maintainer says so. Then remove the worktree and delete the branch, locally and on GitHub. Releases are cut from `main` (rule 6).
 
 ## Things that have bitten before, or nearly did
 

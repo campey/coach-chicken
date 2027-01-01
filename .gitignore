@@ -17,3 +17,6 @@ ios/build/
 
 # built characters (from the private assets repository; never committed)
 build/
+
+# per-issue worktrees (CLAUDE.md, Workflow)
+.worktrees/
