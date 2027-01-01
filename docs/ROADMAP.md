@@ -1,82 +1,166 @@
-# Roadmap
+# Roadmap: the road to 1.0
 
-**Status: draft, written at v0.6.0 for the maintainer to edit.** The *Now* items come from checks and gaps we found while
-building v0.6.0. Everything after that is a proposal, ordered by how much it unlocks, not a commitment. Sizes are rough:
-**S** is under a day, **M** a few days, **L** a week or more.
+Sizes are rough: **S** is under a day, **M** a few days, **L** a week or more. ROI is what it gives people for the effort: **high**,
+**medium** or **low**.
 
-## Decisions needed
+**1.0 means:** in both stores (Google Play and the App Store), push-ups as well as the plank, a first Battle Pass and item store,
+a league, Coach Chicken in 3D with his real squeak, a privacy statement that is exact, and a 3D body people trust.
 
-These change what gets built, and only the maintainer can make them:
+## Where it is (v0.9.3)
 
-1. **Licence.** *Decided (Jan 2027, #5):* the code is Apache-2.0 ([LICENSE](../LICENSE)); content (art, characters, skins,
-   scenes, sounds, models, store items) is licensed separately and kept out of the open licence ([CONTENT.md](../CONTENT.md)),
-   ahead of an in-app store; the name, mascot and icon are trademarks ([TRADEMARKS.md](../TRADEMARKS.md)). GPL was ruled out
-   as it sits badly with the App Store.
-2. **The next exercise (or two), and timed or counted.** The plank is a timed hold. Push-ups or squats are *reps* and need a different
-   kind of timeline and card. See *Next*.
-3. **Google Play?** Sideloaded APKs from GitHub work today. Play needs the application id to be final (it now is: `com.aurafarm`), a
-   privacy policy, a current target SDK, Play App Signing (which changes how the key is held), and a store listing.
-4. **The repository's name.** It is still `coach-chicken`. Renaming it to `aura-farm` keeps old links working (GitHub redirects); the
-   app's "Log an issue" link would follow the redirect.
-5. **What the on-screen debug readout does.** The `y p r` numbers and `t=` clock were for hunting bugs. Remove, or hide behind a switch?
+**Mocap:** MediaPipe Pose on the phone, the heavy model on the GPU by default (lite on the CPU as the fallback). Forearm, high and knee
+planks told apart; hip height and knee rules; every detector point kept with its confidence. See [DESIGN.md](DESIGN.md).
 
-## Now: hardening v0.6.x
+**Rendering:** a 3D skeleton (Filament on Android, Metal on iPhone) in a farm field, its ground calibrated as the plank settles and then
+held, so a lifted leg shows; feet turned by the heels. Known weak spots: legs outside the picture are guessed, and a foot crossing the
+picture's edge can jump (#16). See [CHARACTERS.md](CHARACTERS.md).
 
-| Item | Size |
-|---|---|
-| Walk the [device checklist](DEVICE-CHECKLIST.md) and confirm the open item: **which way the scene pans** when the phone turns (never confirmed on a device). Fix the yaw sign if it is backwards. | S |
-| Collect pose logs from a few people and body types, and check the **150° thigh-line limit** holds on a good plank (it is tuned on three runs of one person). | S, ongoing |
-| Remove or hide the `y p r` readout and the 3D view's camera corners (decision 5). Keep the `VIEW` lines in the pose log. | S |
-| **CI on every pull request**: run `:core:test` and the screenshot tests. Today tests run only when a release is built, so a broken change is found late. | S |
-| Update the published **v0.6.0 release page** with the real notes: it still has the generic text and no upgrade steps, and the package change needs them. The text is drafted in [release-notes/v0.6.0.md](release-notes/v0.6.0.md). | S |
-| **Audit the network.** The APK holds the Internet permission through MediaPipe's telemetry dependency ([DESIGN.md](DESIGN.md#privacy)). Capture the app's traffic to see what, if anything, it sends; try removing `INTERNET` (`tools:node="remove"`) and test on a device that pose detection and everything else still work; then state the privacy claim precisely. | S-M |
-| Add a **Gradle wrapper** (so `./gradlew` works and the version is pinned) and issue templates. (The licence is done: decision 1.) | S |
+**Exercises:** the plank, a 60 s timed hold. A free Pose mode follows you without judging.
 
-## Next
+**Behavioural:** a card after each plank that replays it in 3D, with a hip chart and form stats; a streak calendar with golden eggs;
+reminders three times a day, on by default.
 
-**Automated full-loop test.** A test that launches the app, starts a session, feeds it a recorded plank, and checks the win beat, the rotation to
-portrait, the card and the calendar, so regressions like the win-beat crash are caught before a phone sees them. The agreed shape is two tiers:
-a fast one on the JVM (Compose UI test with Robolectric, no emulator) run on every build, and an emulator one on GitHub for releases. Needs:
-a test-only way to feed recorded frames into `CoachViewModel.onPose`; and, for the emulator tier, **an x86_64 build**, because the app is arm64
-only today and GitHub's emulators are x86. (A development machine without hardware virtualisation cannot run an emulator at all.) **L.**
+**Distribution:** Android as a signed APK on GitHub releases; iPhone on TestFlight, each upload sent to the external testers (the public
+link) automatically.
 
-**The 3D character, then better pose modelling** ([#14](https://github.com/campey/coach-chicken/issues/14), then
-[#16](https://github.com/campey/coach-chicken/issues/16)). #14 puts a rigged character in place of the bones, made believable by
-cheats that use what we know about a plank: the floor found from the elbows and toes, feet past the picture's edge rebuilt along the
-legs, forearms flat, fists, toes on the floor (see [CHARACTERS.md](CHARACTERS.md)). #16 is the parent for doing better than raw
-landmarks: a small learned pose prior to complete hidden and out-of-frame joints (extrapolation), fitting the skeleton to the
-points with bone lengths, contacts and smoothness (error minimisation), wiring in the existing temporal clean-up, correcting the
-close camera's perspective with the logged field of view, and a consented capture set with metrics to measure it all. The base for
-cosmetics. **L** each.
+**Testing:** Options behind a cog (the pose model, where it runs, saving each run's pose log, debug pictures on Android); pose logs and
+pictures zipped after each run; a testers' WhatsApp group; "Log an issue" in the app.
 
-**A second exercise and the switcher.** The mode strip and the ghost template are ready; the rest is plank-only. Doing it properly means:
-move grading, the timeline and the target onto `Exercise`; add `exercise=` to the recording header and show it on the card; make the mode
-strip selectable; give each exercise its own ghost. `sessions.csv` already has an `exercise` column. Candidates, roughly easiest first:
-*high plank* (straight arms: a different elbow rule, same timer), *side plank* (a different body line, the camera view changes),
-*wall sit* (timed, no arms), then the rep-counted ones (*squats*, which the original Python prototype counted, and *push-ups*) which need
-a rep counter and a different card. **L** for the first, **M** for each after.
+## The releases
 
-**A second location and a chooser** at session start (the scenes are already pluggable and saved per plank). A barn interior, a beach, night;
-a chooser could share the mode-strip area. **M.**
+**#38 (Xcode 27) has a deadline:** Apple requires the iOS 27 SDK for uploads from April 2027, which may come before 0.13. Do it whenever it is
+needed, ahead of its release if so.
 
-**Restyle the remaining screens** in the game HUD: the past-day cards, the "A chicken?" page, the reminder dialog, the menu. **S-M.**
+### 0.10: the engine
 
-**Real sounds.** Replace the four synthesised placeholders with recordings of the actual squeaky chicken. Needs the recordings. **S.**
+Getting the body right, and being able to see why when it isn't.
 
-**A pause** during a plank, if wanted. Needs a decision on what pausing does to a 60 s hold. **S-M.**
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| A 3D body people trust: a replay tool measuring floating, foot roll and contact error on real logs; then floor contacts, speed limits and blended point sources as constraints (Gauss–Newton, with polynomial filters as the baseline) | [#16](https://github.com/campey/coach-chicken/issues/16) | L | high |
+| Debug pictures on iPhone, so iPhone testers' reports can be diagnosed | [#29](https://github.com/campey/coach-chicken/issues/29) | M | medium |
+
+### 0.11: push-ups
+
+Wanted by users (the maintainer included). Reps need a counter, a different timeline and a different card; the mode strip and `Exercise`
+are ready for it.
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| Push-ups and the exercise chooser on the session start screen | [#6](https://github.com/campey/coach-chicken/issues/6) | L | high |
+
+### 0.12: polish
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| Share the card: the 3D player drawn into the shared picture | [#22](https://github.com/campey/coach-chicken/issues/22) | M-L | high |
+| Card stats in the session HUD (the HIIT slots are after 1.0) | [#23](https://github.com/campey/coach-chicken/issues/23) | S-M | medium |
+| Gold building up with sparkles through the hold | [#24](https://github.com/campey/coach-chicken/issues/24) | M | medium |
+| Accessibility basics: screen reader labels, contrast, reduced motion | | M | medium |
+
+### 0.13: the cursed release
+
+All the store and release admin.
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| Privacy policy and network audit: find what MediaPipe's telemetry sends, try shipping without `INTERNET`, state it exactly | [#36](https://github.com/campey/coach-chicken/issues/36) | S-M | high |
+| The debug readout into Options (on by default until 1.0; decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
+| Google Play: internal test, the 12-tester 14-day closed test, a beta track, release, **with the existing signing key** | [#34](https://github.com/campey/coach-chicken/issues/34) | M, plus ~3 weeks of waiting | high |
+| App Store release: listing, privacy answers, App Review | [#35](https://github.com/campey/coach-chicken/issues/35) | M | high |
+| Xcode 27 / the iOS 27 SDK (deadline April 2027, see above) | [#38](https://github.com/campey/coach-chicken/issues/38) | S | required |
+
+Google Play's 14-day closed test is the slow part: it can start before 0.13.
+
+### 0.14: the league
+
+The first social layer, and the first thing that needs accounts and a server of ours. It is also the first data that leaves the phone, so the
+privacy policy (#36) and the stores' privacy answers must cover it.
+
+- **The score is planks.** Each completed plank counts 1, **at most 3 a day** ("3xP"), like Duolingo's or Fortnite's dailies: it keeps the
+  league about the habit, and clear of the stores' rules on encouraging extreme physical challenges.
+- **Boards:** **planks this week** (at most 21) drive the weekly league board; each person's **all-time planks** are their total; the
+  **top 3 current streaks** get their own board.
+- **Ties go to form.** The weekly board ranks by planks, then by **form score**: the share of that week's plank time graded perfect (the
+  card's "perfect" percentage, `CardStats.perfectFraction`), shown beside the count. Plank seconds or reps can come later if needed.
+- **One league for everyone** until there are 20 or more regular users; then leagues with promotion and relegation.
+- **Needs:** sign-in (Sign in with Apple, and Google), a display name, a small server that receives each completed plank (time, duration,
+  grade and form score, never the camera picture or the pose), the boards' screens, and a fair-play stance (planks are graded on the phone,
+  so the server trusts the app; it checks the cap and plausible timings, and the card's replay settles disputes).
+- **Also likely:** streak repair (forgiving a missed day, [#19](https://github.com/campey/coach-chicken/issues/19)), and light socials such
+  as giving aura sparkles for other people's milestones.
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| The league and leaderboards (above) | | L | high |
+| Streak repair | [#19](https://github.com/campey/coach-chicken/issues/19) | S-M | medium |
+| Aura sparkles for others' milestones | | M | medium |
+
+### 0.15: Coach Chicken
+
+The coach gets a real voice and a body. Both are content, kept in the private assets repository (CONTENT.md).
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| Record the real rubber chicken's squeaks to replace the synthesised placeholders; bring in the Meshy rubber chicken model as the 3D coach | [#40](https://github.com/campey/coach-chicken/issues/40) | M | medium |
+
+### 0.16: the Battle Pass and the store
+
+The game around the plank, like Fortnite: a lobby, a locker, the item store, the Battle Pass, quests and stats. Items from the Gamerz pack
+and the skeleton options, bought through Apple's and Google's in-app purchases (decision 1), with entitlements kept on the phone.
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| The first Battle Pass and the item store, with the lobby, locker, store, pass, quest and stats screens, StoreKit 2 and Play Billing, and the content pipeline for the packs | [#41](https://github.com/campey/coach-chicken/issues/41) | L (several times over: split it when it starts) | high |
+
+### 1.0
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| The repository renamed to `aura-farm` (decision 3) | | S | low |
+| The debug readout off by default (decision 2) | [#37](https://github.com/campey/coach-chicken/issues/37) | S | medium |
+
+## After 1.0
+
+| Item | Issue | Effort | ROI |
+|---|---|---|---|
+| League growth: leagues with promotion and relegation at 20+ regular users | | M | medium |
+| A real-money league, on our own payments rails, after legal advice (decision 1) | | L | high, if it's legal where it runs |
+| More exercises after push-ups (squats, side plank, wall sit) | [#6](https://github.com/campey/coach-chicken/issues/6) | M each | high |
+| The full Gauss–Newton fit of the skeleton over a window, then a learned pose prior | [#16](https://github.com/campey/coach-chicken/issues/16) | L | high |
+| Video loop tests: drive the whole app from a recorded video, on both phones | [#13](https://github.com/campey/coach-chicken/issues/13) | L | medium |
+| HIIT workouts: exercise slots in the HUD | [#23](https://github.com/campey/coach-chicken/issues/23) | L | medium |
+| A second location and a scene chooser (the scenes are already pluggable and saved per plank) | | M | medium |
+| Restyle the remaining screens in the game HUD: past-day cards, the "A chicken?" page, the reminder dialog, the menu | | S-M | medium |
+| Confirm on a phone which way the scene pans when it turns ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | | S | low |
+| A Gradle wrapper and issue templates | | S | low |
+
+Housekeeping: close the application id change (#11, pull request #12: it would strand everyone's data, rule 5), and decide the ways of
+working (#9, pull request #10).
 
 ## Later
 
-- **Stats and history:** totals, best streak, longest plank, share of perfect form, a trend over time, built from the stored recordings.
-- **Accessibility:** TalkBack labels for every control, contrast checks, reduced-motion support (the start sequence and the glow are
-  motion-heavy). Then localisation.
-- **A session that survives leaving the app** (a foreground service). Today leaving the app winds it up.
-- **Layouts:** a light theme for the home screen, tablets and foldables, a portrait session from a distance (works from about 2 m, never tested on a person).
-- **Storage housekeeping:** a replay is about 50 KB (a year of daily planks is about 18 MB) and nothing is ever pruned. Fine for now; an
-  export or archive would be kind later.
-- **Form feedback:** spoken or sounded hints when form slips ("pakak"), beyond the existing warning.
-- **Optional rename** of the Kotlin package from `com.coachchicken` to match the app. Cosmetic and invasive; only if it bothers contributors.
-- **Dependency upkeep:** MediaPipe is pinned at 0.10.21 and target SDK at 35; both need to move on a schedule (Play requires a recent target SDK each year).
+- **Localisation**, after accessibility.
+- **A session that survives leaving the app** (a foreground service).
+- **Layouts:** a light theme, tablets and foldables, a portrait session from a distance.
+- **Storage housekeeping:** a plank recording with its 3D points is 300-400 KB (Dec 2026), more since v3 keeps all 33 points, so a year of
+  daily planks is well over 100 MB, and nothing is pruned. Compress or thin old recordings, or offer an export or archive.
+- **Form feedback:** spoken or sounded hints when form slips.
+- **Dependency upkeep on a schedule:** MediaPipe, the target SDK (Play requires a recent one each year), Xcode (#38).
+- **Optional rename** of the Kotlin package from `com.coachchicken`: cosmetic and invasive.
+
+## Decisions (for discussion with the collective)
+
+1. **Monetisation.** A **Battle Pass and cosmetics** (skins, scenes) through Apple's and Google's in-app purchases, like Fortnite's
+   store: decided, with the first pass in 0.16 (#41). Content is licensed separately from the code ([CONTENT.md](../CONTENT.md)). A **real-money
+   league** (losers fund winners) is still to be decided: both stores require it to run outside their billing, on our own payments
+   rails, and it is gambling-adjacent, so it needs legal advice first (skill-game rules differ by country and US state; South Africa's
+   National Gambling Act), likely geo-fencing, age and identity checks, a payments provider, and the stores' approvals.
+2. **The debug readout** (`t= y p r` and the camera corners): moves into Options, **on by default until 1.0** (it has been really useful in
+   testing), off by default from 1.0 (#37).
+3. **The repository's name:** renamed from `coach-chicken` to `aura-farm` for 1.0 (GitHub redirects old links).
+4. **Testing stays open.** The GitHub APK and the TestFlight public link stay open. Google Play's test tracks are to make installing
+   easier; a beta track gets new features earlier than the store release.
 
 ## Ideas, not scheduled
 
@@ -85,5 +169,5 @@ streak, backing up to a cloud drive you choose.
 
 ## Not planned
 
-Anything that needs a server or an account (leaderboards, sync): it would contradict the privacy principle that the app keeps your data on the phone.
-Ads and analytics.
+Ads and analytics. Accounts and a server only for the league (0.14) and, if decided, a real-money league: the plank itself, the camera
+and the pose stay on the phone.
