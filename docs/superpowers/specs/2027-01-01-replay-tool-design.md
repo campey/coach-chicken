@@ -31,7 +31,7 @@ body fails its pull request.
 
 ## Constraints
 
-- Pose logs are not personal data and may be committed (maintainer's decision, Jan 2027, on #16); **photos stay private**. CLAUDE.md
+- Pose logs are not personal data and may be committed (maintainer's decision, Jan 2027, on #16); **photos never without the explicit permission of the person in them**. CLAUDE.md
   rule 7 is updated to say so.
 - The real rig is private (the assets repository). CI fetches it with the existing `AURA_FARM_ASSETS_KEY`; without it (forks), the check
   skips and says so.

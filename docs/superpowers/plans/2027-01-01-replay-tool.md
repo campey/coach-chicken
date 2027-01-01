@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Pose logs may be committed; photos never (CLAUDE.md rule 7, updated in Task 4). Fixture logs are renamed without dates and pass the header allow-list.
+- Pose logs may be committed; photos never without explicit permission (CLAUDE.md rule 7, updated in Task 4). Fixture logs are renamed without dates and pass the header allow-list.
 - The real rig is private: read from `CHARACTER_RIG` (a path to `rig.txt`); with it unset, the rig tests print `SKIPPED: no CHARACTER_RIG` and pass.
 - No change to how the app draws the body. The only production change: `CharacterRig.nodeWorlds` and `CharacterRig.bindWorld` go from `private` to `internal`, so the tests can read the drawn foot's orientation.
 - Units in the report: cm (1 decimal), degrees (whole), percent (whole).
@@ -114,6 +114,6 @@ Definitions (per PLANKING frame, fed to a fresh `CharacterDriver(rig)` with `det
 - [ ] **Step 2: Write** `holdsTheLimits`: for each fixture and type present, assert each value ≤ its limit; the limits are the Step 1 values rounded up plus max(10%, 1 cm / 2° / 1 point), as constants in a table in the test with a comment naming the logs and date. Failure message: fixture, type, metric, value, limit ("the body got worse; if it got better, lower the limit").
 - [ ] **Step 3: Run** → PASS.
 - [ ] **Step 4: CI:** in `ci.yml`'s JVM core tests job, before the tests: if `secrets.AURA_FARM_ASSETS_KEY` is set, `actions/checkout@v4` `campey/aura-farm-assets` into `aura-farm-assets` with that ssh key (as the iOS job does), and set `CHARACTER_RIG: ${{ github.workspace }}/aura-farm-assets/built/stylized-skeleton/rig.txt` for the test step. Without the key, the rig tests skip.
-- [ ] **Step 5: Docs:** CLAUDE.md rule 7 → "Never commit signing keys or passwords, **photos or videos of people** (the debug camera pictures included) unless the person explicitly releases them, or backups of anyone's data. Pose logs are not personal data and may be fixtures; their headers are held to an allow-list (`replay/FixtureHeadersTest`)." Keep the `.gitignore`/`*.csv` sentence and "do not paste any of it into outside services" (for photos). DEVELOPMENT.md: a "Replaying pose logs" section with the local command and what each metric means. The spec: the limits as set.
+- [ ] **Step 5: Docs:** CLAUDE.md rule 7 → "Never commit signing keys or passwords, backups of anyone's data, or **photos or videos of people (the debug camera pictures included) without the explicit permission of the person in them**. Pose logs are not personal data and may be fixtures; their headers are held to an allow-list (`replay/FixtureHeadersTest`)." Keep the `.gitignore`/`*.csv` sentence and "do not paste any of it into outside services" (for photos). DEVELOPMENT.md: a "Replaying pose logs" section with the local command and what each metric means. The spec: the limits as set.
 - [ ] **Step 6: Run** all of `:core:jvmTest` and the shared compile: `gradle :core:jvmTest :core:compileCommonMainKotlinMetadata -Pkotlin.compiler.execution.strategy=in-process` → PASS.
-- [ ] **Step 7: Commit** `"Replay: limits in CI on two fixture logs; rule 7: pose logs may be fixtures, photos never (#16)"`, push; check the CI run passes with the rig fetched (the JVM job's log shows the tables, not `SKIPPED`).
+- [ ] **Step 7: Commit** `"Replay: limits in CI on two fixture logs; rule 7: pose logs may be fixtures, photos never without explicit permission (#16)"`, push; check the CI run passes with the rig fetched (the JVM job's log shows the tables, not `SKIPPED`).
