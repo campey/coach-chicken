@@ -6,6 +6,11 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+### Added
+- **A licence.** The code is open source under the Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). The app's content
+  (art, characters, skins, scenes, sounds, models and store items) is licensed separately and is not open source
+  ([CONTENT.md](CONTENT.md)); the name "Aura Farm", the rubber chicken and the icon are trademarks ([TRADEMARKS.md](TRADEMARKS.md)).
+
 ## [0.9.3] - 2026-12-31
 
 ### Fixed
