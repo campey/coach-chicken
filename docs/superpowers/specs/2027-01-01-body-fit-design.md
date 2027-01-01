@@ -16,14 +16,19 @@ properly, so the app draws it.
   - last frame's solution is kept (a fixed memory of one frame);
   - a straight knee where a leg isn't seen.
   The torso stays as drawn, and the skeleton's own bone lengths are used.
+- **The floor anchored to the body.** The shoulders may not come nearer the floor than the arms allow: an upper arm's length in a
+  forearm plank, the whole arm in a high plank (a one-sided residual). The spike left the floor free, and on the 26 Dec log at
+  36.99 s it scored 0.7 cm floating by lifting the floor to the torso: the skeleton lay flat, chest down (render sheet, 1 Jan 2027).
 - **The foot fitted as a rigid body** (toe and heel together), with the seen heel as data, to win back the foot roll the spike lost
   (0° today, 1-5° median in the spike). Target: a foot roll median under 2°.
 - **An analytic Jacobian** (the spike estimated it numerically: about 2 ms a frame on the JVM against 0.4 today). Target: under 1 ms
   a frame on the JVM.
 - Drawn in the app on the held-plank path, for the heavy detector (as seen), on both phones.
 - The replay's baselines lowered to the new numbers in the same change, so CI holds them.
-- **A look before it ships:** side-on stick figures of the drawn skeleton with the floor line, today's and the fit's, at the
-  worst-floating frames of both fixtures. The maintainer looks, and then it is checked on a phone before the next release.
+- **A look before it ships:** side-on renders of the real skeleton (Blender, `tools/character/render_frame.py --floor Y
+  --no-denoise`), today's and the fit's, at the worst frame of each plank type in both fixtures (away from a change of type), and
+  at a typical one. The maintainer looks, and then it is checked on a phone before the next release. The renders stay out of the
+  public repository (the skeleton is licensed content).
 
 ## Non-goals
 
@@ -51,4 +56,4 @@ properly, so the app draws it.
 
 - The parameterisation of directions (unit vectors with a norm residual, as the spike did, or two angles).
 - The solver's iteration count.
-- How the stick-figure pictures are drawn (a jvmTest export plus a small Python script).
+- The anchor's exact margin (a fraction of the arm), set on the replay and the renders.
