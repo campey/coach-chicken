@@ -26,19 +26,6 @@ link) automatically.
 **Testing:** Options behind a cog (the pose model, where it runs, saving each run's pose log, debug pictures on Android); pose logs and
 pictures zipped after each run; a testers' WhatsApp group; "Log an issue" in the app.
 
-## Decisions (for discussion with the collective)
-
-1. **Monetisation.** A **Battle Pass and cosmetics** (skins, scenes) through Apple's and Google's in-app purchases, like Fortnite's
-   store: decided, with the first pass in 0.16 (#41). Content is licensed separately from the code ([CONTENT.md](../CONTENT.md)). A **real-money
-   league** (losers fund winners) is still to be decided: both stores require it to run outside their billing, on our own payments
-   rails, and it is gambling-adjacent, so it needs legal advice first (skill-game rules differ by country and US state; South Africa's
-   National Gambling Act), likely geo-fencing, age and identity checks, a payments provider, and the stores' approvals.
-2. **The debug readout** (`t= y p r` and the camera corners): moves into Options, **on by default until 1.0** (it has been really useful in
-   testing), off by default from 1.0 (#37).
-3. **The repository's name:** renamed from `coach-chicken` to `aura-farm` for 1.0 (GitHub redirects old links).
-4. **Testing stays open.** The GitHub APK and the TestFlight public link stay open. Google Play's test tracks are to make installing
-   easier; a beta track gets new features earlier than the store release.
-
 ## The releases
 
 **#38 (Xcode 27) has a deadline:** Apple requires the iOS 27 SDK for uploads from April 2027, which may come before 0.13. Do it whenever it is
@@ -161,6 +148,19 @@ working (#9, pull request #10).
 - **Form feedback:** spoken or sounded hints when form slips.
 - **Dependency upkeep on a schedule:** MediaPipe, the target SDK (Play requires a recent one each year), Xcode (#38).
 - **Optional rename** of the Kotlin package from `com.coachchicken`: cosmetic and invasive.
+
+## Decisions (for discussion with the collective)
+
+1. **Monetisation.** A **Battle Pass and cosmetics** (skins, scenes) through Apple's and Google's in-app purchases, like Fortnite's
+   store: decided, with the first pass in 0.16 (#41). Content is licensed separately from the code ([CONTENT.md](../CONTENT.md)). A **real-money
+   league** (losers fund winners) is still to be decided: both stores require it to run outside their billing, on our own payments
+   rails, and it is gambling-adjacent, so it needs legal advice first (skill-game rules differ by country and US state; South Africa's
+   National Gambling Act), likely geo-fencing, age and identity checks, a payments provider, and the stores' approvals.
+2. **The debug readout** (`t= y p r` and the camera corners): moves into Options, **on by default until 1.0** (it has been really useful in
+   testing), off by default from 1.0 (#37).
+3. **The repository's name:** renamed from `coach-chicken` to `aura-farm` for 1.0 (GitHub redirects old links).
+4. **Testing stays open.** The GitHub APK and the TestFlight public link stay open. Google Play's test tracks are to make installing
+   easier; a beta track gets new features earlier than the store release.
 
 ## Ideas, not scheduled
 
