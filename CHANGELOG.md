@@ -6,6 +6,8 @@ What changed in each release, newest first. The full text of each release, as it
 
 ## [Unreleased]
 
+## [0.9.4] - 2027-01-01
+
 ### Changed
 - **The 3D body stays on the floor** (with the heavy pose model, the default): its limbs are fitted to what the camera saw, with the
   elbows or hands and the feet or knees on one floor. With the feet past the picture's edge they no longer float (6 cm typical, up
