@@ -89,7 +89,8 @@ data class PoseLogFile(
                     Landmark(x.toFloat(), y.toFloat(), (d("${n}_v") ?: 1.0).toFloat(), (d("${n}_p") ?: 1.0).toFloat(),
                         world = if (wx != null && wy != null && wz != null) Vec3(wx, wy, wz) else null)
                 }
-                frames += LogFrame(t, row[1], row[2], row.getOrNull(col["type"] ?: -1)?.takeIf { it.isNotEmpty() },
+                fun s(c: String) = col[c]?.let { row[it] }?.takeIf { it.isNotEmpty() }
+                frames += LogFrame(t, s("phase") ?: "", s("grade") ?: "", s("type"),
                     (d("aspect") ?: (4.0 / 3)).toFloat(), lms, if (vi >= 0) views[vi].second else null)
             }
             return PoseLogFile(name, meta, headerLines, events, frames)
