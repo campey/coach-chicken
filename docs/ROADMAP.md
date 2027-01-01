@@ -17,9 +17,18 @@ plank in 3D with a hip chart; a streak calendar with reminders; Options behind a
 
 Only the maintainer can make these:
 
-1. **The store and the "no server" principle.** An in-app store for content (skins, scenes, like Fortnite's) is planned, and content is
-   already licensed separately from the code ([CONTENT.md](../CONTENT.md)). Buying through Apple's and Google's in-app purchases needs no
-   server of ours; downloading new content later, accounts, or cross-platform purchases would. Which, and when?
+1. **Monetisation.** Content is already licensed separately from the code ([CONTENT.md](../CONTENT.md)). Three parts, each with its own
+   rules:
+   - **A Battle Pass and cosmetics** (skins, scenes), sold through Apple's and Google's in-app purchases, like Fortnite's store. Needs no
+     server of ours while the content ships in the app. After 1.0.
+   - **A real-money league** (losers fund winners). Both stores require real-money contests to run outside their billing, on our own
+     payments rails. It is gambling-adjacent: it needs legal advice first (skill-game rules differ by country and US state; South Africa's
+     National Gambling Act), likely geo-fencing, age and identity checks, a payments provider with payouts, the stores' own approvals for
+     real-money contests, and servers and accounts. A separate track, well after 1.0.
+   - **A free pass with the league.** Digital content unlocked in the app must be bought through the stores' billing; giving the pass for a
+     payment made outside it risks being treated as circumvention, and the whole app being pulled. Outside-payment rules are shifting by
+     region (US court rulings, the EU's Digital Markets Act), so check them, region by region, at the time, with advice. Keep the pass always
+     buyable in the app.
 2. **The debug readout** (`t= y p r` and the camera corners): remove it, or keep it behind the Options screen's debugging section (#37).
 3. **The repository's name.** It is still `coach-chicken`; renaming to `aura-farm` keeps old links working (GitHub redirects).
 4. **Who may test what:** how testers are found for Google Play's 14-day closed test (#34), and whether external TestFlight testers and
@@ -40,6 +49,7 @@ trademarks ([TRADEMARKS.md](../TRADEMARKS.md)).
 | A 3D body people trust: a replay tool measuring floating, foot roll and contact error on real logs, then floor contacts, speed limits and blended point sources as constraints (the Gauss–Newton direction) | [#16](https://github.com/campey/coach-chicken/issues/16) | L (first steps M) | high | should |
 | Share the card: the 3D player drawn into the shared picture | [#22](https://github.com/campey/coach-chicken/issues/22) | M-L | high | should |
 | Debug pictures on iPhone, so iPhone testers' reports can be diagnosed | [#29](https://github.com/campey/coach-chicken/issues/29) | M | medium | should |
+| The first league: accounts, a small server, top-3 streaks and weekly dailies (capped 3 a day) for XP on one league board (below) | | L | high | should |
 | Accessibility basics: screen reader labels, contrast, reduced motion | | M | medium | should |
 | Streak repair: forgiving a missed day (a simple rule first) | [#19](https://github.com/campey/coach-chicken/issues/19) | S-M | medium | nice |
 | Gold building up with sparkles through the 60 s | [#24](https://github.com/campey/coach-chicken/issues/24) | M | medium | nice |
@@ -51,11 +61,28 @@ trademarks ([TRADEMARKS.md](../TRADEMARKS.md)).
 Housekeeping: close the application id change (#11, pull request #12: it would strand everyone's data, rule 5), and decide the ways of
 working (#9, pull request #10).
 
+## The first league (accounts and a server, MVP)
+
+A small social layer early on, like Duolingo's leagues. It is the first thing that needs accounts and a server of ours, and the first data
+that leaves the phone, so the privacy work (#36) and the stores' privacy answers must cover it.
+
+- **Leaderboards:** the **top 3 current streaks**, and **dailies planked this week**.
+- **Dailies are capped at 3 a day** (like Duolingo's or Fortnite's dailies): it keeps the league about the habit, and it keeps the app clear of
+  the stores' rules on encouraging extreme physical challenges.
+- **XP** from dailies (and streaks) on a **league board**. **One league for everyone** until there are 20 or more regular users; then split
+  into leagues with promotion and relegation.
+- **Needs:** sign-in (Sign in with Apple, and Google), a display name, a small server that receives each completed plank (time, duration,
+  grade, not the camera or the pose), the board's screen, and a fair-play stance (planks are graded on the phone, so the server trusts the
+  app; checks such as the cap and plausible timings, and the card's replay for anything disputed).
+- **Size:** L. **ROI:** high (the streak calendar already brings people back; a league adds other people). Should, before or soon after 1.0.
+
 ## After 1.0
 
 | Item | Issue | Effort | ROI |
 |---|---|---|---|
-| The in-app store for content (decision 1) | | L | high |
+| The in-app store: a Battle Pass and cosmetics through the stores' in-app purchases (decision 1) | | L | high |
+| League growth: split into leagues with promotion and relegation at 20+ regular users | | M | medium |
+| A real-money league, on our own payments rails, after legal advice (decision 1) | | L | high, if it's legal where it runs |
 | A second exercise and the chooser, starting with push-ups (reps need a counter and a different card) | [#6](https://github.com/campey/coach-chicken/issues/6) | L for the first, M for each after | high |
 | The full Gauss–Newton fit of the skeleton over a window, then a learned pose prior | [#16](https://github.com/campey/coach-chicken/issues/16) | L | high |
 | Video loop tests: drive the whole app from a recorded video, on both phones | [#13](https://github.com/campey/coach-chicken/issues/13) | L | medium |
@@ -85,5 +112,5 @@ streak, backing up to a cloud drive you choose.
 
 ## Not planned
 
-Ads and analytics. Accounts, leaderboards and sync are not planned either, as they would need a server and contradict keeping your data on
-the phone; the store (decision 1) is where that principle gets decided.
+Ads and analytics. Accounts and a server only for the league (above) and, later, a real-money league (decision 1): the plank itself, the
+camera and the pose stay on the phone.
