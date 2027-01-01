@@ -10,7 +10,8 @@ import com.coachchicken.core.*
  * - last frame's solution ([wTime]); a straight knee and the rule's foot where the leg isn't seen ([wPrior]).
  * The torso stays as drawn; the skeleton's own bone lengths, read off the drawn body.
  */
-class BodyFit(private val rig: CharacterRig, val wData: Double = 1.0, val wFloor: Double = 5.0, val wTime: Double = 0.5, val wPrior: Double = 0.3) {
+class BodyFit(private val rig: CharacterRig, val wData: Double = 1.0, val wFloor: Double = 5.0, val wTime: Double = 0.5, val wPrior: Double = 0.3,
+    val wAnchor: Double = System.getenv("W_ANCHOR")?.toDouble() ?: 20.0, val anchor: Double = System.getenv("ANCHOR")?.toDouble() ?: 0.8) {
     private var last: DoubleArray? = null
     val deviation = ArrayList<Double>()
 
@@ -45,6 +46,9 @@ class BodyFit(private val rig: CharacterRig, val wData: Double = 1.0, val wFloor
                 if (!seen[side + 3]) { val e = dir[side + 3] - dir[side + 2]; r += wPrior * e.x; r += wPrior * e.y; r += wPrior * e.z }
                 if (!seen[side + 4]) { val e = dir[side + 4] - seenDir[side + 4]; r += wPrior * e.x; r += wPrior * e.y; r += wPrior * e.z }
             }
+            // the floor anchored to the body: the shoulders no nearer it than the arms allow (one-sided)
+            val reach = if (high) lens[0] + lens[1] else lens[0]
+            for (sh in listOf(HumanJoint.L_SHOULDER, HumanJoint.R_SHOULDER)) r += wAnchor * maxOf(0.0, anchor * reach - (d.getValue(sh).y - floor))
             if (prev != null) for (k in 0 until 30) r += wTime * (x[k] - prev[k])
             r.toDoubleArray()
         }
