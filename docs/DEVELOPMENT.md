@@ -94,6 +94,34 @@ When a plank grades wrongly, the pose log has the evidence. The loop that produc
    noticed a hip lift a second earlier), change its window **and say why in a comment**.
 6. Write the data you used into the comment on the threshold. The next person will want to know.
 
+## Replaying pose logs through the 3D body
+
+`core/src/jvmTest/.../replay/` replays pose logs through the app's own 3D path (`CharacterDriver` with the real skeleton) and puts a
+number on each way the drawn body has gone wrong (issue #16). It needs the 3D character's `rig.txt` from the private assets repository
+(docs/CHARACTERS.md); without it these tests skip.
+
+```
+cd android
+# your own logs (exported from the app's menu), one table per log:
+REPLAY_LOGS=<folder of pose logs> CHARACTER_RIG=<aura-farm-assets>/built/stylized-skeleton/rig.txt \
+  gradle :core:jvmTest --tests '*BodyReplayTest*' -i
+```
+
+Each plank type gets a row (and `all`), over its PLANKING frames: median, 90th percentile, and the share over a threshold.
+
+| Measure | What it is |
+|---|---|
+| unposed | the share of frames the driver drew nothing for |
+| floating (cm, > 5) | the lower drawn toe's distance from the floor the front contacts (elbows; wrists in a high plank) rest on; the lower knee in a knee plank |
+| foot roll (°, > 10) | each foot's turn about its ankle-to-toe line, drawn against seen (the heel); n/a for logs without heels (before v4) |
+| contact gap (cm, > 3) | the two front contacts' height difference: one elbow or hand off the floor |
+| jitter (cm) | how far the drawn shoulders and hips move frame to frame |
+
+**In CI** the same replay runs on two committed logs (`core/src/jvmTest/resources/replay/`: a forearm plank, and forearm-high-forearm
+with the feet at the picture's edge), and `holdsTheLimits` fails a pull request that makes any measure worse than its baseline (plus a
+margin). When a change makes the body better, lower the baseline in `BodyReplayTest` in the same change. Pose logs are not personal
+data and may be fixtures; `FixtureHeadersTest` holds their header lines to what the app writes. Never commit the debug pictures.
+
 ## Building a test APK
 
 ```
