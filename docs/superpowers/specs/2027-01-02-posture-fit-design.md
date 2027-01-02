@@ -114,19 +114,23 @@ the ground, but its form stays right.
 
 ## The order of work
 
-1. The capture rate option and the full-rate log, so the maintainer can record the protocol while the rest is built. A small
-   release.
-2. The evaluation: the form measures in the replay, and the three-up sheet tool (scratch tooling, with the photos kept out of git).
-3. The posture stage as a spike, judged on the sheets with the maintainer.
-4. Placement.
-5. Built properly, drawn in the app in place of the v0.9.4 limb fit, CI baselines set, a release for a phone check.
+1. The evaluation: the form measures in the replay, the test-set logs as fixtures, and the three-up sheet tool (scratch tooling,
+   with the photos kept out of git).
+2. The posture stage as a spike, judged on the sheets with the maintainer.
+3. Placement.
+4. Built properly as the driver's one path, CI baselines set, a release for a phone check.
+5. The capture rate option and the full-rate log, when the maintainer can record again.
 
 ## Calls made in writing this (the maintainer can overrule any)
 
 - **The camera.** The solved pinhole camera measures the picture error, and the sheets' camera-view render uses it. The app's
   display camera (frameFor, SteadyCamera, FramingPull) keeps framing the view; replacing it is a later step.
-- **Bone lengths.** The app's default, the average adult's proportions on the skeleton (`LimbFit.AVERAGE_ADULT`). MediaPipe's
-  shoulder and hip points aren't the skeleton's joint centres; a fixed offset per joint is for the builder, set on the sheets.
+- **Proportions, learned from the player (the maintainer's choice).** The thigh, shin, upper arm and forearm against the torso are
+  unknowns shared across many detections, solved as the player planks and kept for next time. The average adult's
+  (`BoneProportions.AVERAGE_ADULT`) is only the starting guess, and the data pulls away from it. The overall size matters little (it
+  trades against distance from the camera). No calibration step. The old `LimbFit.PLAYER` measured the 2D points alone and came out a
+  fifth short, foreshortened; with the camera in the fit, that bias goes. MediaPipe's shoulder and hip points aren't the skeleton's
+  joint centres; a fixed offset per joint is for the builder, set on the sheets.
 - **Placement.**
   - Gravity (the phone's sensor) sets the floor's direction and holds the body's attitude.
   - The contacts only tip the body about the line through them, within a few degrees of gravity's answer.
@@ -134,7 +138,12 @@ the ground, but its form stays right.
   - A lifted limb (more than `LIFTED_FOOT` above the others) doesn't count as a contact.
   - Off a plank, the lowest joint rests on the floor.
   - In the replay, gravity comes from the latest `VIEW` line, as now.
-- **Acceptance, on the two fixture logs and the maintainer's v0.9.4 log (added as a fixture; pose log only):**
+- **The data (the maintainer can't record more for now).** Tuned on the two fixture logs and the maintainer's v0.9.4 log (added
+  as a fixture; pose log only). Checked on a **test set it is never tuned on**: the maintainer's ten other debug zips from 0.8.0-26.23
+  to 0.9.3-34.1. They were recorded in five or more rooms, with forearm and high planks, the camera nearer and farther, the feet in and
+  out of the picture, one facing the other way (head to the left) and one with the lite detector; each has about 30 photos. The pose
+  logs may become fixtures; the photos stay off git. New camera places and poses (the protocol) come later, as more test data.
+- **Acceptance, on the tuning logs, holding on the test set:**
   - the drawn hip bend, seen through the solved camera, within 3 degrees (median) of the picture's;
   - the picture error below today's;
   - floating no worse than 2 cm median and 5 cm for the worst tenth (v0.9.3: 6.2 / 22.4; v0.9.4: 0.4 / 0.6). The floor may give a
