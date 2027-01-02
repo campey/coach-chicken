@@ -33,7 +33,8 @@ The camera frames in the maintainer's debug zips (one every 2 s on the pose log'
 ### 1. Posture: the skeleton from the picture, no floor
 
 For each new detection, solve the skeleton's pose (core, commonMain) so that the drawn joints, seen through the phone's camera,
-land on MediaPipe's 2D points. Least squares (Gauss–Newton, analytic Jacobian, as `LimbFit`), with:
+land on MediaPipe's 2D points. "The picture" here means those 2D points (each joint's x, y in the camera's frame), which MediaPipe
+returns with every detection and the app already has. The app never needs the photos: they are only for checking, off the phone. Least squares (Gauss–Newton, analytic Jacobian, as `LimbFit`), with:
 
 - **The picture.** For every body point inside the picture (with a margin), the error between the drawn joint projected through
   the camera and MediaPipe's 2D point. Each is weighted by a floored visibility (a point rated 0.03 still counts, less than a sure
@@ -45,13 +46,18 @@ land on MediaPipe's 2D points. Least squares (Gauss–Newton, analytic Jacobian,
   - The skeleton's own bone lengths.
   - Knees and elbows bend one way only, within their range.
   - The torso bends little.
-- **Mirroring.** The far arm or leg mirrors the near one across the body's middle when it is the less sure of the pair (by a margin)
-  or outside the picture, so a hidden limb copies the seen one instead of being guessed.
+- **Mirroring, soft (the maintainer's choice).** The far arm or leg is pulled toward the near one's mirror across the body's
+  middle, more strongly the less sure MediaPipe is of it. Where the far limb is inside the picture and its 2D points clearly disagree
+  with the mirror, the picture wins, so a lifted far leg or a reached far arm still shows. It copies the near limb outright only when
+  it is outside the picture or MediaPipe has almost nothing for it.
 - **MediaPipe's 3D points as a weak hint** for what the picture can't show: depth, such as a knee bending toward or away from the
   camera.
 - **Time.** The last solution is kept (a fixed memory of one detection), and a redraw reuses the last detection's solution.
 
-The posture stage is not plank-specific. It should pose free posing and push-ups as well.
+**Scope: the whole driver (the maintainer's choice).** One path for every detector (heavy and lite) and phase (READY, planking,
+free posing), replacing the v0.9.4 limb fit, the held-plank rebuild and the lite path's rules. The existing tests and fixture logs
+guard what the old machinery was tuned for: the seating bugs of #26, lifted feet, knee planks and prop switches. Each must pass, or
+be changed with its reason on the record.
 
 ### 2. Placement: that body set on the floor, whole
 
@@ -114,6 +120,35 @@ the ground, but its form stays right.
 3. The posture stage as a spike, judged on the sheets with the maintainer.
 4. Placement.
 5. Built properly, drawn in the app in place of the v0.9.4 limb fit, CI baselines set, a release for a phone check.
+
+## Calls made in writing this (the maintainer can overrule any)
+
+- **The camera.** The solved pinhole camera measures the picture error, and the sheets' camera-view render uses it. The app's
+  display camera (frameFor, SteadyCamera, FramingPull) keeps framing the view; replacing it is a later step.
+- **Bone lengths.** The app's default, the average adult's proportions on the skeleton (`LimbFit.AVERAGE_ADULT`). MediaPipe's
+  shoulder and hip points aren't the skeleton's joint centres; a fixed offset per joint is for the builder, set on the sheets.
+- **Placement.**
+  - Gravity (the phone's sensor) sets the floor's direction and holds the body's attitude.
+  - The contacts only tip the body about the line through them, within a few degrees of gravity's answer.
+  - The tip is learned as the plank settles and then follows slowly, as the ground is held today, never snapped each frame (#26).
+  - A lifted limb (more than `LIFTED_FOOT` above the others) doesn't count as a contact.
+  - Off a plank, the lowest joint rests on the floor.
+  - In the replay, gravity comes from the latest `VIEW` line, as now.
+- **Acceptance, on the two fixture logs and the maintainer's v0.9.4 log (added as a fixture; pose log only):**
+  - the drawn hip bend, seen through the solved camera, within 3 degrees (median) of the picture's;
+  - the picture error below today's;
+  - floating no worse than 2 cm median and 5 cm for the worst tenth (v0.9.3: 6.2 / 22.4; v0.9.4: 0.4 / 0.6). The floor may give a
+    little for the form;
+  - one elbow off the floor no worse than 2 / 5 cm;
+  - jitter no worse than today;
+  - and the sheets judged right by the maintainer.
+- **The lens.** The detector's picture is cropped to its `aspect` from the sensor the `CAMERA_FOV` line describes. Its angle follows
+  from that, with the 54 / 68.3 degree defaults for logs without the line. If the picture error shows a misfit, the app logs the
+  picture's own angle.
+- **Capture.**
+  - The burst is 10 s of frames, written into the debug zip, capped at 300 frames.
+  - The log's buffer grows to 20 000 rows (10 minutes at 30 a second).
+  - Releases still happen only when the maintainer asks (rule 6).
 
 ## Left to the builder
 
